@@ -1,0 +1,1690 @@
+# 本地 Adobe 媒体制作 Agent 需求与技术规格
+
+> 归档状态：历史需求版本，当前需求基线为 [Agent-Media-Production-Requirements-v0.2.md](../../Agent-Media-Production-Requirements-v0.2.md)。本文件仅用于追溯与差异对照。
+>
+> 文档版本：0.1  
+> 日期：2026-08-10  
+> 状态：需求汇总稿，进入技术验证前  
+> 需求负责人：繁星  
+> 文档维护：安蕊阿晨星 / Codex  
+> 基线状态：尚未冻结，M0A 与 M0B 完成后记录文档 SHA-256  
+> 目标平台：Windows 11 x64、Adobe Premiere Pro 2025、Adobe After Effects 2025  
+> 关联结构：[Agent-Media-Production-Overall-Structure-v0.1.md](./Agent-Media-Production-Overall-Structure-v0.1.md)
+
+### 变更记录
+
+| 版本 | 日期 | 内容 |
+| --- | --- | --- |
+| 0.1 | 2026-08-10 | 汇总产品需求、Phase 5 自检、技术栈、验收和实施路线 |
+
+## 1. 文档目的
+
+本文档汇总此前关于本地媒体制作 Agent 的全部讨论，并将产品目标、功能范围、交互方式、系统架构、Adobe 集成、媒体分析、人物身份、数据模型、权限、撤销、开源复用、测试和实施路线统一为可执行需求。
+
+本文档使用以下约束词：
+
+- **必须**：V1 不满足即不能验收。
+- **应该**：默认实现，除非技术验证证明成本或风险不可接受。
+- **可以**：扩展能力，不阻塞 V1。
+- **待验证**：必须通过技术 Spike 或样本集评测后才能成为正式承诺。
+
+## 2. 产品摘要
+
+本产品是一款运行在 Windows 11 上的本地开源 Agent 应用。用户通过自然语言搜索、浏览和组织视频、音频、图片与文档素材，AI 在本地完成媒体解析、转写、时间轴对齐、NG 候选识别、人物聚类、画面分析和剪辑计划生成，并通过 Adobe Premiere Pro 与 After Effects 完成实际粗剪、动效、脚本和工程整理。
+
+产品不自研剪辑软件，不提供替代 Premiere 的多轨时间线，也不提供替代 After Effects 的关键帧或合成编辑器。应用负责分析、计划、审核、编排、执行、审计和恢复，Adobe 工程始终是最终编辑事实来源。
+
+## 3. 已确定的产品决策
+
+| 决策项 | 当前决定 |
+| --- | --- |
+| 操作系统 | Windows 11 x64 |
+| Premiere | 目标验收基线为 Adobe Premiere Pro 25.6.x，实际能力由 S1 冻结 |
+| After Effects | 目标验收基线为 Adobe After Effects 25.x，实际能力由 S2 冻结 |
+| Premiere 桥接 | 目标使用 UXP 主桥；若 S1 不通过则降级为 EDL/XML/工件导出 |
+| AE 桥接 | 目标使用 ExtendScript、`afterfx.exe -r`、`aerender`；能力由 S2 探测 |
+| AE CEP | CEP 12 仅作为薄桥，必须可替换 |
+| 编辑工作区 | Premiere 和 AE 是唯一正式剪辑、动效工作区 |
+| 本地模型 | ASR、对齐、视觉、OCR、声纹、人脸等默认本地运行 |
+| LLM | 只考虑用户配置的 API，不内置本地 LLM |
+| 云端使用 | 可选，且与执行权限正交 |
+| UI | 紧凑、直角、工业风，禁止圆角 |
+| 素材组织 | V1 采用虚拟集合、标签和关系，不移动或重命名源文件 |
+| AI 工具 | 渐进式披露，禁止一次向 LLM 暴露数百个工具 |
+| 操作历史 | AI、人工、系统、Adobe 操作分别标记 |
+| 撤销 | 有限复合撤销，默认 50 步；Adobe 快照默认保留 10 个 |
+| 人物身份 | V1 仅项目内匿名声纹簇、人脸簇和人工命名 |
+| 开源方向 | 核心项目使用 OSI 意义上的开源许可证 |
+| 开发流程 | 整体结构与契约草案 → UI 设计 → Mock 原型 → 契约冻结 → 真实功能接入 |
+
+## 4. Phase 5 方案自检与修正
+
+### 4.1 不商业化与开源许可证
+
+“项目不考虑商业化”是项目运营选择，不等于许可证禁止商业使用。若核心项目采用 OSI 认可的开源许可证，则不能以使用领域为由禁止商业使用。
+
+核心仓库暂定优先评估 `Apache-2.0`。如果社区希望所有衍生版本继续开源，可以改选 `GPL-3.0-or-later`，但必须重新审计插件、链接方式和分发结构。
+
+模型权重可以采用 `CC-BY`、`CC-BY-NC`、research-only 等独立条款，但这些权重必须与核心代码分开登记。禁止把非商业或仅研究权重描述为 OSI 开源组件。
+
+### 4.2 V1 不做隐性 NLE
+
+素材预览、片段播放、逐帧查看、文稿选择和候选区间展示属于分析与审核能力，不构成自研时间线。
+
+以下能力明确不进入本应用：
+
+- 多轨时间线编辑。
+- 转场拖放和时间线修剪工具。
+- AE 关键帧曲线编辑。
+- 完整调色、混音和特效参数面板。
+- 替代 Premiere 或 AE 的工程事实状态。
+
+### 4.3 自动判断只产生候选
+
+以下结果在 V1 中必须被视为“候选判断”，不能静默删除素材或强制绑定人物：
+
+- NG 识别。
+- 声纹与真实人物的对应关系。
+- 人脸与真实人物的对应关系。
+- Active Speaker 判断。
+- 画外音、配音和音画不同步判断。
+- 基于内容的自动剪口播。
+
+系统可以在用户授权后执行由这些候选生成的粗剪计划，但必须展示证据、置信度、受影响范围和可恢复点。
+
+### 4.4 撤销采用补偿事件
+
+操作日志必须追加写入。撤销不得删除历史，而是追加对应的反向操作或补偿操作。
+
+Adobe 外部副作用不承诺绝对可逆。系统必须区分：
+
+- 可直接反向执行的本地数据操作。
+- 可通过删除 Agent 新建对象补偿的 Adobe 操作。
+- 只能通过项目副本或快照恢复的操作。
+- API 调用、渲染消耗等无法真正撤销的行为。
+
+### 4.5 身份识别采用高精度优先
+
+人物关联采用“宁可未知，也不要认错人”的策略。自动接受阈值必须高于人工审核阈值；中间置信区间进入审核队列；低置信度保持匿名或未知。
+
+## 5. 产品目标
+
+### 5.1 核心目标
+
+- 让用户用自然语言查找跨媒体素材，并返回可验证的时间码、页码或证据。
+- 让 AI 与用户在同一个素材工作区中协同浏览、标记、分组和纠正。
+- 将文稿、语音、NG 和人物信息转化为可审核的 Premiere 粗剪计划。
+- 将动效需求转化为可审核的 AE MotionPlan、脚本和工程整理动作。
+- 让用户清楚看到 AI 正在做什么、为什么这样做，以及具体改动。
+- 让所有可变更状态具备来源、版本、冲突和有限撤销能力。
+- 尽可能复用成熟开源项目，避免自研媒体编解码、ASR、检测、跟踪和 Adobe 基础桥接。
+
+### 5.2 成功标准
+
+用户应能够完成以下闭环：
+
+1. 导入本地素材目录。
+2. 本地建立媒体索引。
+3. 通过自然语言找到候选素材和证据。
+4. 查看、播放、纠正和组织结果。
+5. 生成文稿、NG 候选、人物信息和粗剪计划。
+6. 根据权限预览或批准执行。
+7. 在 Premiere 或 AE 中得到可继续人工编辑的工程结果。
+8. 查看完整操作过程，并在支持范围内撤销。
+
+## 6. 用户角色
+
+| 用户角色 | 主要目标 |
+| --- | --- |
+| 剪辑师 | 搜索素材、筛选 NG、生成文稿和口播粗剪 |
+| 内容创作者 | 快速找到可用片段，并在 Premiere 中继续编辑 |
+| 导演或制片 | 按人物、台词、场景和质量审阅素材 |
+| 动效师 | 生成 AE 动效计划、脚本和工程整理建议 |
+| 社区开发者 | 添加模型 Provider、Skill 和 Adobe 适配器 |
+| 技术维护者 | 管理模型、日志、版本、诊断和恢复 |
+
+## 7. 核心使用场景
+
+### 7.1 自然语言素材搜索
+
+示例：
+
+- “找出繁星讲到 Agent 权限设计的所有片段。”
+- “找出画面里有 A，但声音是 B 的反应镜头。”
+- “找出同一个旁白声音出现的全部素材。”
+- “找出前 20 秒静止、随后出现明显动作的镜头。”
+- “找出所有包含某段文稿内容的音频和视频。”
+- “找出模糊、黑帧、爆音或重复说错的素材。”
+
+### 7.2 文稿和口播粗剪
+
+用户可以提供：
+
+- 已有文稿。
+- 视频或音频。
+- 文稿与录音的组合。
+
+系统输出：
+
+- 逐字或逐词时间轴。
+- 说话人和不确定标记。
+- NG 候选。
+- 可保留片段。
+- 删除、替换和重排建议。
+- Premiere EditPlan。
+
+### 7.3 人物身份整理
+
+系统先生成匿名声纹簇和匿名人脸簇。用户可以命名、合并、拆分、关联或标记未知。
+
+系统必须区分：
+
+- 谁的声音正在出现。
+- 画面中出现了谁。
+- 画面中的谁正在发出当前可闻声音。
+- 当前声音是否为画外音。
+- 当前是否多人重叠讲话。
+- 当前结论是否不确定。
+
+### 7.4 AE 动效与工程整理
+
+用户可以请求：
+
+- 根据文稿生成字幕、标题、信息图或简单动效计划。
+- 根据品牌或模板生成 AE 合成。
+- 批量整理 Comp、Footage、Precomp 和输出目录。
+- 生成受限 ExtendScript。
+- 调用 `aerender` 进行可审计渲染。
+
+## 8. 功能范围
+
+### 8.1 V1 必须包含
+
+V1 目标包含以下能力。标记为“条件性必须”的能力只有在对应 Spike 通过后才启用直接执行；Spike 不通过时，V1 必须交付可审阅计划和标准工件导出作为降级闭环。
+
+- 本地项目和素材目录管理。
+- 视频、音频、图片、文档索引。
+- 统一自然语言搜索和结构化筛选。
+- 素材播放、查看、跳帧和证据浏览。
+- 本地 ASR 和逐字或逐词对齐。
+- NG 候选和文稿输出。
+- 自适应视频采样和 Temporal Contact Sheet。
+- 项目内声纹簇、人脸簇和 Active Speaker 候选。
+- 用户与 AI 协同命名、合并、拆分和审核。
+- Premiere 粗剪计划，以及 S1 通过后的条件性执行。
+- AE MotionPlan、脚本工件，以及 S2 通过后的条件性受限执行和基础工程整理。
+- 三档执行权限和独立云数据权限。
+- AI 过程可视化、审计、冲突和有限撤销。
+- Windows 安装、诊断和离线降级。
+
+### 8.2 V1 明确不包含
+
+- 自研多轨时间线。
+- 自研关键帧或曲线编辑器。
+- 跨项目全局人物识别库。
+- 多人实时协作和云项目同步。
+- 自动覆盖用户已有 Premiere 序列或 AE 合成。
+- 无审核地执行任意 LLM 生成脚本。
+- 默认上传整段视频、完整音频、人脸或声纹向量。
+- 替代专业 DAM、文档编辑器或素材生成平台。
+
+### 8.3 V2 候选
+
+- 显式授权的跨项目人物库。
+- 更复杂的重叠说话和配音检测。
+- 用户纠正后的主动学习。
+- Premiere 双向变更同步。
+- AE 模板市场和社区 Skill。
+- 多项目分支、选择性合并和高级冲突解决。
+- 团队权限、评论和任务分派。
+
+### 8.4 V1 首发支持基线
+
+以下范围作为 M0A 的默认产品基线。M0B 技术 Spike 可以缩小范围，但不得在没有变更记录的情况下扩大正式验收范围。
+
+| 类别 | V1 正式验收范围 |
+| --- | --- |
+| 视频 | MP4/H.264/AAC、MOV/ProRes/PCM |
+| 音频 | WAV、MP3、M4A/AAC |
+| 图片 | JPEG、PNG、WebP |
+| 文档 | PDF、DOCX、TXT、Markdown、SRT、VTT |
+| 语言 | 普通话中文和中英混语 |
+| 单素材时长 | 正式测试覆盖不超过 2 小时；更长素材为 best-effort |
+| 单项目规模 | 正式测试覆盖不超过 100 GB；更大项目为 best-effort |
+| 用户模型 | Windows 单用户、本机项目，不提供团队共享权限 |
+| 云默认值 | 禁用 |
+| 身份分析 | 功能存在，但首次项目启用前必须由用户显式开启 |
+
+损坏、加密或带密码的文档必须返回明确状态，不得静默跳过。V1 不承诺解析宏、嵌入对象或复杂 Office 版式。
+
+### 8.5 首次启动与项目生命周期
+
+V1 必须覆盖以下流程：
+
+1. 安装并启动桌面应用。
+2. 检测 Adobe 安装、版本和桥接状态。
+3. 创建本地项目并授权素材目录。
+4. 检测 CPU、GPU、磁盘空间和模型运行条件。
+5. 显示模型许可证，下载、导入或跳过模型包。
+6. 选择执行权限，云数据权限默认为禁用。
+7. 选择是否启用人物身份分析。
+8. 初始化 SQLite、项目密钥和缓存目录。
+9. 开始扫描并显示失败项、暂停、继续和取消状态。
+10. 升级或卸载时保留用户项目，并提供缓存、模型和身份数据的独立删除选项。
+
+## 9. UI 与交互需求
+
+### 9.1 视觉规范
+
+- 所有面板、按钮、表格、输入框和菜单必须使用直角，`border-radius: 0`。
+- 第三方原生控件如果无法去除圆角，必须使用自绘外壳或记录为 UI 例外，不得无说明混用。
+- UI 应保持紧凑、专业、工业化，适合长时间素材整理。
+- 主色应使用中性深灰、黑、白，并使用有限的蓝、青、琥珀和红色表达状态。
+- AI、人工、系统和 Adobe 来源必须使用稳定、可区分的视觉标记。
+- 禁止大面积营销式 Hero、装饰性卡片和不必要留白。
+- 文本、时间码、状态和按钮不得重叠或被截断。
+- 文字与背景对比度必须达到 WCAG AA。
+
+### 9.2 主工作区
+
+主界面采用四区布局：
+
+1. **左侧资源树**：项目、目录、集合、人物、声纹簇、人脸簇、待审核。
+2. **中间素材区**：紧凑网格或列表，支持多选、过滤、排序和播放。
+3. **右侧检查器**：媒体信息、文稿、NG、OCR、人物、证据、版本和历史。
+4. **底部 AI 活动抽屉**：计划、步骤、执行状态、冲突、错误和撤销。
+
+### 9.3 素材浏览
+
+- 用户必须可以直接播放视频和音频。
+- 用户必须可以拖动进度、输入时间码、逐帧查看和跳到证据位置。
+- 图片必须支持原图查看、OCR 和人物标记。
+- 文档必须支持页码、段落和命中高亮。
+- 素材浏览不提供多轨剪辑能力。
+- 列表超过 500 项时必须使用虚拟化或分页。
+- 所有主要操作必须可通过键盘到达，并具有清晰焦点状态。
+- 加载、空结果、解析失败、离线素材和权限拒绝必须有独立状态。
+
+### 9.4 AI 操作过程
+
+每个 AI 任务必须展示：
+
+- 当前阶段。
+- 使用的 Skill 和模型。
+- 输入范围。
+- 已完成步骤。
+- 当前正在处理的素材。
+- 预计产生的本地和 Adobe 变化。
+- 置信度、证据和降级状态。
+- 是否可取消、重试或撤销。
+
+## 10. 权限模型
+
+### 10.1 执行权限
+
+| 权限 | 允许 | 禁止 |
+| --- | --- | --- |
+| 只读计划 | 读取素材、建立私有缓存、分析、搜索、生成 pending 建议和计划 | 修改用户素材、确认权威标签、修改 Adobe 工程 |
+| 执行前询问 | 在用户确认后提交本地变更和调用 Adobe | 未确认的写入、覆盖、删除和脚本执行 |
+| 完全访问 | 在授权项目和已签名工具范围内自动执行非破坏性任务 | OS 管理员级任意访问、静默删除、覆盖人工确认、绕过云数据权限 |
+
+只读计划模式允许写入应用私有缓存和临时索引，但这些结果必须保持 `pending`，不得成为用户项目的权威状态。
+
+#### 动作级权限矩阵
+
+| 动作 | 只读计划 | 执行前询问 | 完全访问 |
+| --- | --- | --- | --- |
+| 读取和分析素材 | ALLOW | ALLOW | ALLOW |
+| 写入应用私有缓存 | ALLOW | ALLOW | ALLOW |
+| 确认本地标签、人物关系和集合 | PLAN_ONLY | ASK | ALLOW |
+| 创建新的 Premiere 序列或 AE Comp | PLAN_ONLY | ASK | ALLOW |
+| 修改 Agent 已创建对象 | PLAN_ONLY | ASK | ALLOW |
+| 修改用户既有 Adobe 对象 | PLAN_ONLY | ASK | ASK |
+| 删除、覆盖、物理移动或重命名 | DENY | ASK | ASK |
+| 执行 LLM 生成脚本或外部命令 | DENY | ASK | ASK |
+| 上传云端 | 由云数据权限再次决定 | 由云数据权限再次决定 | 由云数据权限再次决定 |
+
+策略冲突时按 `DENY > ASK > PLAN_ONLY > ALLOW` 处理。完全访问不能覆盖脚本、删除、覆盖和云数据的独立限制。
+
+### 10.2 云数据权限
+
+云数据权限必须独立于执行权限：
+
+| 级别 | 可发送内容 |
+| --- | --- |
+| 禁用 | 不发送任何项目数据 |
+| 文本与元数据 | 发送经用户允许的文稿、标签、时间码和摘要 |
+| 选定关键帧 | 发送用户或 Agent 选定的截图或 Contact Sheet |
+| 选定媒体片段 | 发送用户明确选择的短音频或视频片段 |
+
+默认必须为“禁用”。用户启用其他等级时，系统必须显示字段、媒体范围、Provider、预计字节数和保留说明。
+
+以下内容默认禁止上传：
+
+- 人脸 embedding。
+- 声纹 embedding。
+- 全局人物映射表。
+- 未经选择的原始视频或音频。
+- API 密钥和本地绝对路径。
+
+### 10.3 权限决策
+
+所有动作必须经过统一策略：
+
+```text
+ALLOW | PLAN_ONLY | ASK | DENY
+```
+
+权限 Grant 必须绑定项目、任务、动作范围、有效期、确认记录和计划哈希。
+
+每个云请求必须记录出站 manifest 和实际发送字节数。禁云模式的自动测试必须证明项目数据离机字节数为 0。
+
+## 11. 项目与素材管理需求
+
+### FR-ASSET-001 导入与扫描
+
+系统必须支持扫描用户选择的目录，并识别视频、音频、图片和文档。
+
+### FR-ASSET-002 增量索引
+
+系统必须使用内容哈希、文件元数据和管线版本识别新增、修改、移动和删除的素材，避免无意义全量重跑。
+
+### FR-ASSET-003 虚拟组织
+
+V1 必须提供集合、标签、人物、状态和智能筛选。V1 不移动、不重命名源文件。
+
+### FR-ASSET-004 离线媒体
+
+素材丢失、移动或外接盘离线时，系统必须保留索引并清楚标记，不得阻塞其他素材。
+
+### FR-ASSET-005 重复素材
+
+系统应该使用内容哈希和感知哈希识别完全重复或近似重复素材。
+
+### FR-ASSET-006 统一证据
+
+所有搜索、分析和剪辑建议必须回指 `assetId`、时间码或页码以及证据引用。
+
+## 12. 搜索需求
+
+### FR-SEARCH-001 统一查询
+
+一个查询必须可以同时搜索视频、音频、图片和文档。
+
+### FR-SEARCH-002 混合检索
+
+系统应该组合：
+
+- SQLite FTS5 文本检索。
+- 元数据和标签过滤。
+- 本地视觉或文本 embedding 检索。
+- 人物、说话人和事件索引。
+- LLM 对候选结果的语义重排。
+
+LLM 不得直接遍历全部原始素材。
+
+### FR-SEARCH-003 可解释结果
+
+每个结果必须包含：
+
+- 命中素材。
+- 时间码、页码或字符范围。
+- 命中原因。
+- 证据预览。
+- 置信度。
+- 模型或规则来源。
+
+### FR-SEARCH-004 无云降级
+
+云 LLM 不可用时，系统必须继续提供关键词、过滤、FTS 和本地 embedding 检索。
+
+### FR-SEARCH-005 查询与结果契约
+
+统一查询请求必须至少包含：
+
+```json
+{
+  "query": "找出繁星正在讲话的片段",
+  "projectId": "project-id",
+  "assetTypes": ["video", "audio"],
+  "filters": {},
+  "sort": "relevance",
+  "cursor": null,
+  "limit": 50
+}
+```
+
+统一结果必须至少包含：
+
+```json
+{
+  "resultId": "result-id",
+  "assetId": "asset-id",
+  "range": {"startUs": 0, "endUs": 0, "page": null},
+  "score": 0.0,
+  "reasonCodes": [],
+  "evidenceRefs": [],
+  "sourceRevisionId": "revision-id",
+  "nextCursor": null
+}
+```
+
+排序必须稳定。相同查询、相同索引 revision 和相同配置必须返回可复现的排序。空结果必须显示已使用的过滤器、降级状态和可调整条件。
+
+## 13. 转写与时间轴需求
+
+### 13.1 处理链
+
+```text
+音频提取
+→ VAD
+→ ASR
+→ 标点与断句
+→ Forced Alignment
+→ 说话人聚类
+→ token/segment 时间轴
+```
+
+### 13.2 时间表示
+
+- 系统内部必须使用整数微秒。
+- 必须保留原始 PTS 和 timebase。
+- Premiere ticks 只能出现在 Adobe Adapter 层。
+- 中文转写必须在归一化层拆分为字符 token。
+- 英文转写必须在归一化层拆分为单词 token。
+- 标点必须在归一化层保存为独立 token。
+- 转写和对齐结果必须使用不可变 revision。
+- CFR、VFR、drop-frame、音频采样时钟和 Premiere ticks 的映射规则必须由 S3 验证并版本化。
+
+### 13.3 输出格式
+
+系统必须支持输出：
+
+- 结构化 JSON。
+- TXT。
+- Markdown。
+- SRT。
+- VTT。
+- Adobe 兼容转写或字幕数据。
+- Premiere EditPlan。
+
+### 13.4 不确定性
+
+ASR、断句、对齐和说话人结果必须分别记录置信度。对齐失败时，系统必须降级为句级或段级时间轴，而不是伪造逐字时间。
+
+## 14. NG 识别需求
+
+### 14.1 NG 分类
+
+V1 至少包含：
+
+- 静音和过长停顿。
+- 语气词和填充词。
+- 重复、重录和改口。
+- 不完整句和明显口误候选。
+- 文稿偏离。
+- 噪声、爆音、掉音和削波。
+- 黑帧、冻结帧和损坏帧。
+- 模糊、失焦、遮挡和曝光异常。
+- 明显音画不同步。
+
+### 14.2 判定边界
+
+- 规则和本地模型负责时间范围和技术指标。
+- LLM 可以做语义判断，但不得生成时间戳。
+- 所有 NG 必须包含类型、时间范围、证据、置信度和判定来源。
+- V1 中 NG 只能生成候选，不直接删除源素材。
+
+### 14.3 口播粗剪
+
+粗剪算法必须：
+
+- 基于逐字时间轴和 NG 候选构造保留区间。
+- 支持按文稿匹配或按音频内容整理。
+- 为切点增加可配置前后保护时间。
+- 标记存在歧义、重叠说话或低置信度的区间。
+- 输出非破坏性的 EditPlan。
+- 默认创建新序列，不覆盖用户序列。
+
+## 15. 视频理解与自适应截图
+
+### 15.1 基本原则
+
+默认采用截图优先的混合视频理解方式，不上传完整视频。
+
+多帧带时间码拼接的 Temporal Contact Sheet 用于让多模态 LLM 理解连续变化和筛选候选区间。它不能替代原帧、连续帧、光流、口型或人脸 embedding 分析。
+
+### 15.2 采样管线
+
+```text
+低分辨率探测
+→ 直方图 / SSIM / scdet
+→ 全局运动补偿
+→ 残差光流
+→ OCR / 人物 / embedding 确认
+→ 自适应保留关键帧
+→ Contact Sheet
+→ 原帧或短片段复核
+```
+
+### 15.3 比较策略
+
+每个探测帧必须同时比较：
+
+- 当前帧与上一个探测帧。
+- 当前帧与上一个已保留关键帧。
+
+这样可以同时发现瞬时变化和缓慢累积变化。
+
+### 15.4 状态机
+
+```text
+STATIC → WATCH → ACTIVE → BURST → COOLDOWN
+```
+
+- `STATIC`：低频探测，长时间静止时只保留少量代表帧。
+- `WATCH`：变化开始增加，但尚未确认重要事件。
+- `ACTIVE`：持续发生构图、主体、OCR 或动作变化。
+- `BURST`：镜头切换、动作峰值或重要事件附近短时高密度采样。
+- `COOLDOWN`：事件结束后逐步降低采样率，防止反复抖动。
+
+状态变化必须记录触发指标、阈值、采样率和管线版本。
+
+### 15.5 不同素材策略
+
+- 口播和采访：语音、文稿和人物轨迹优先，抑制嘴部微运动造成的无效截图。
+- 屏幕录制：OCR、区域变化和指针活动优先。
+- 幻灯片：页面变化优先，静止页长间隔保留。
+- 快动作：残差光流和短时 BURST 优先。
+- 摇镜或推拉：使用全局运动补偿，按累计构图变化保留。
+- 低照度和噪声：提高变化阈值并使用时间平滑。
+
+### 15.6 Contact Sheet
+
+- 推荐 4x3 或 4x4 排列。
+- 每张通常包含 12 至 16 帧。
+- 每帧必须有独立 Frame ID 和绝对时间码。
+- 时间码必须位于预留区域，不覆盖画面主体。
+- 请求中必须同时发送文本形式的 Frame ID 与时间映射。
+- LLM 选择候选区间后，系统必须回到原帧或短片段复核。
+- 是否节约 token 必须按具体 API 的图像计费规则计算，不能假设拼图必然更便宜。
+
+## 16. 人物身份层
+
+### 16.1 三条独立事实
+
+系统必须独立保存：
+
+1. **声纹轨**：当前声音属于哪个匿名说话人簇。
+2. **人脸轨**：当前画面出现了哪些人脸轨迹和人物簇。
+3. **关联轨**：哪个可见人物正在发出当前可闻声音。
+
+不得直接写成“画面中有人脸，所以声音属于该人物”。
+
+### 16.2 声纹处理
+
+```text
+VAD
+→ speech segment
+→ speaker embedding
+→ 匿名聚类
+→ 项目内注册样本匹配
+→ 人工命名或确认
+```
+
+系统必须区分：
+
+- Diarization：匿名地回答“谁在什么时候说话”。
+- Verification：判断两段声音是否属于同一个人。
+- Identification：与当前项目中用户明确创建的已命名声纹样本进行一对多匹配。
+
+没有注册样本或人工命名时，系统只能输出匿名说话人簇。
+
+V1 不建立跨项目注册声纹库，也不允许把项目内样本隐式复制到其他项目。
+
+### 16.3 人脸处理
+
+```text
+人脸检测
+→ 关键点和对齐
+→ 质量筛选
+→ 镜头内跟踪
+→ tracklet embedding
+→ 跨镜头聚类
+→ 人工命名或确认
+```
+
+- Tracker ID 只表示镜头内轨迹，不表示人物身份。
+- 低清、侧脸、遮挡、过小人脸和严重模糊必须降权或拒绝识别。
+- Embedding 只从高质量代表帧提取。
+- 用户必须可以合并、拆分、命名、取消关联和标记未知。
+
+### 16.4 Active Speaker
+
+系统必须支持以下状态：
+
+```text
+visible_audible
+visible_inaudible
+offscreen
+overlap
+ambiguous
+unknown
+```
+
+系统应该组合：
+
+- 音频 VAD。
+- 声纹结果。
+- 人脸轨迹。
+- Active Speaker 模型。
+- 口型和音频同步分数。
+- 轨迹稳定性。
+
+当多个候选接近时，必须输出候选列表和分数，而不是强行选择一人。
+
+### 16.5 独立采样通道
+
+人物身份分析必须具有独立的 `Identity Sampling Lane`：
+
+- 人脸存在和身份检测可以使用低频检测加持续跟踪。
+- 语音活动区间需要为 Active Speaker 恢复连续脸部帧。
+- 静态镜头不能因为全局画面变化小而跳过人物分析。
+- Contact Sheet 只用于 LLM 语义查看，不用于提取生物向量。
+
+### 16.6 人物 UI
+
+左侧资源树必须包含：
+
+- 人物。
+- 声纹簇。
+- 人脸簇。
+- 待审核。
+
+右侧检查器必须同步展示：
+
+- 声音片段。
+- 文稿。
+- 人脸轨迹缩略图。
+- Active Speaker 结果。
+- 候选人物。
+- 分项置信度。
+- 证据和模型版本。
+
+### 16.7 人工优先
+
+- 人工确认必须进入 `confirmed` 状态。
+- 人工确认可以设置为 `locked`。
+- 模型重跑不得覆盖锁定结果。
+- 新模型结果只能产生新的 proposal。
+- 人工覆盖 AI 时必须保留原始 AI 证据。
+
+## 17. Agent 与工具渐进式披露
+
+### 17.1 四层工具结构
+
+| 层级 | 内容 | LLM 可见性 |
+| --- | --- | --- |
+| L0 | 5 至 9 个永久元工具 | 始终可见 |
+| L1 | 按任务激活的 Skill Bundle | 仅显示 Bundle 摘要 |
+| L2 | 8 至 16 个任务级工具 | 激活后可见 |
+| L3 | 数百个 Adobe、FFmpeg、模型原语 | 永不直接可见 |
+
+### 17.2 永久元工具
+
+建议包含：
+
+- `capability_search`
+- `skill_prepare`
+- `context_read`
+- `plan_create`
+- `plan_patch`
+- `plan_submit`
+- `task_get`
+- `task_cancel`
+
+### 17.3 典型 Skill Bundle
+
+- `asset.search`
+- `transcript.prepare`
+- `roughcut.dialogue`
+- `video.understand`
+- `identity.resolve`
+- `premiere.execute`
+- `aftereffects.motion`
+- `project.audit`
+
+### 17.4 人物身份工具
+
+激活 `identity.resolve` 后，建议只披露：
+
+- `identity_search`
+- `identity_inspect`
+- `identity_analyze`
+- `identity_propose_links`
+- `identity_review`
+- `identity_apply`
+- `identity_undo`
+
+LLM 不得读取原始 embedding，也不得直接调用人脸检测、聚类或 Adobe primitive。
+
+### 17.5 工具调用原则
+
+- Progressive disclosure 必须由 Agent Host 管理。
+- 禁止通过一次工具调用动态塞入数百个新工具。
+- 每个任务工具必须使用 JSON Schema。
+- 每个写工具必须支持计划级 preview；能够估算副作用的工具还必须支持 dry-run。
+- 每个写工具必须声明权限、外部副作用、幂等键和撤销能力。
+- 无法真实 dry-run 的渲染、API 调用和外部脚本必须预览输入、输出、成本和不可撤销项，并保持 `ASK`。
+
+## 18. EditPlan 与 MotionPlan
+
+### 18.1 计划原则
+
+LLM 只生成不可信的结构化提案。确定性执行器负责校验、编译和调用底层 Adobe 原语。
+
+LLM 不得直接输出任意系统命令、任意文件路径或可直接执行的 Adobe 脚本。
+
+### 18.2 顶层字段
+
+```json
+{
+  "planVersion": "1",
+  "schemaVersion": "1",
+  "intent": "roughcut_dialogue",
+  "sourceSnapshot": {"projectFingerprint": "sha256:..."},
+  "assumptions": [],
+  "steps": [],
+  "outputs": [],
+  "riskClass": "low",
+  "requiredPermissions": [],
+  "rollbackStrategy": {"mode": "compensate"},
+  "expiresAt": "2026-08-10T12:00:00Z"
+}
+```
+
+### 18.3 Step 字段
+
+```json
+{
+  "id": "step-001",
+  "type": "premiere.create_roughcut_sequence",
+  "inputs": {},
+  "preconditions": [],
+  "expectedEffects": [],
+  "idempotencyKey": "",
+  "timeoutMs": 30000,
+  "retryPolicy": {},
+  "compensation": {},
+  "evidenceRequired": []
+}
+```
+
+计划必须按照带版本号的 canonicalization 规则计算 JSON SHA-256。执行前必须验证 `canonicalizationVersion` 和计划哈希，防止批准后被修改。
+
+## 19. Premiere Pro 集成
+
+### 19.1 桥接方式
+
+- Premiere 2025 的目标主桥为 UXP 插件。S1 必须先证明所需写 API、错误回传和对象 ID 可用，才能启用直接执行。
+- 官方 `AdobeDocs/uxp-premiere-pro-samples` 作为插件脚手架和 API 参考。
+- `premiere-pro-mcp` 作为命令映射、安装和诊断代码 donor，不作为产品 Agent 框架。
+- `PProPanel` 仅作旧 ExtendScript 参考。
+
+### 19.2 BridgeCapabilities
+
+桥接握手必须返回：
+
+```json
+{
+  "bridgeType": "premiere-uxp",
+  "hostVersion": "",
+  "apiVersion": "",
+  "projectFingerprint": "",
+  "supportedTasks": [],
+  "maxConcurrency": 1,
+  "supportsDryRun": false,
+  "supportsCompensation": false
+}
+```
+
+`supportsDryRun` 和 `supportsCompensation` 必须由实际桥接能力动态报告，示例值不构成承诺。
+
+### 19.3 非破坏性执行
+
+- 粗剪默认创建 `Agent Rough Cut v001`。
+- 名称冲突时递增版本号。
+- 不覆盖用户现有序列。
+- 写操作执行前后必须比较 `projectFingerprint`。
+- 发现用户或 Adobe 外部修改时，必须返回 `PROJECT_DRIFT` 并停止后续写操作。
+
+`projectFingerprint` 至少由项目路径或 GUID、宿主版本、活动序列或 Comp ID、关键对象 revision、项目文件修改时间和 Agent 已知外部对象 ID 组成。系统必须在计划生成、用户批准、执行前和每个写步骤后重新采样。
+
+桥接状态必须使用：
+
+```text
+UNAVAILABLE
+DETECTED
+CONNECTING
+READY_READONLY
+READY_WRITE
+VERSION_UNSUPPORTED
+DISCONNECTED
+PROJECT_DRIFT
+RECOVERY_REQUIRED
+```
+
+未安装、版本不支持、多实例歧义或桥接断开时，应用必须保留本地分析能力，并降级为计划、EDL、XML、JSON 或 JSX 工件导出。
+
+### 19.4 V1 Premiere 任务
+
+- 读取项目和当前序列摘要。
+- 导入或定位素材。
+- 创建 Bin。
+- 创建粗剪序列。
+- 放置片段和设置入出点。
+- 添加 marker、speaker、NG 或审核信息。
+- 导入字幕或转写。
+- 跳转到素材时间码。
+- 输出 EDL/XML/JSON 作为降级方案。
+
+## 20. After Effects 集成
+
+### 20.1 桥接方式
+
+- ExtendScript 是受限工程操作的目标实现，实际支持范围由 S2 验证。
+- `afterfx.exe -r` 是目标脚本入口，其单实例、错误回传和进程归属由 S2 验证。
+- `aerender` 是目标渲染入口，其退出码、日志和取消行为由 S2 验证。
+- CEP 12 只作为薄桥，不承载核心业务状态。
+
+### 20.2 非破坏性执行
+
+- 编辑前默认创建项目副本或新 Comp。
+- 建议命名 `Agent Copy yyyyMMdd-HHmm` 和 `Agent Comp v001`。
+- 不覆盖用户已有 Comp。
+- `aerender` 只读取受控项目副本或已确认工程。
+
+### 20.3 脚本安全
+
+- LLM 生成的 JSX 默认只作为代码工件。
+- 任意生成脚本即使在完全访问模式下也不得静默执行。
+- 执行器必须使用受限模板、AST 检查、命令白名单和路径白名单。
+- 删除、覆盖和外部命令必须单独确认。
+
+### 20.4 V1 AE 任务
+
+- 创建或复制 Comp。
+- 导入和整理 Footage。
+- 按模板创建标题、字幕或简单信息图。
+- 批量重命名和分组。
+- 检查缺失素材、表达式和字体。
+- 生成渲染任务并调用 `aerender`。
+- 返回日志、产物和失败位置。
+
+## 21. 系统架构
+
+```mermaid
+flowchart LR
+    UI["Desktop UI"] --> CORE["Agent Host / Orchestrator"]
+    CORE --> LLM["LLM API Gateway"]
+    CORE --> MODEL["Local Model Service"]
+    CORE --> DATA["SQLite + Artifact Store"]
+    CORE --> EXEC["Plan Compiler / Executor"]
+    EXEC --> PR["Premiere UXP Bridge"]
+    EXEC --> AE["AE Script Bridge"]
+    MODEL --> MEDIA["FFmpeg / OpenCV / ONNX Runtime"]
+```
+
+### 21.1 进程边界
+
+建议进程：
+
+- Desktop Shell。
+- Agent Host 和任务编排器。
+- 本地模型服务。
+- Adobe Bridge Host。
+- 受控的 `afterfx` 与 `aerender` 子进程。
+
+每个任务必须使用独立 `jobId`、临时目录、日志上下文和资源配额。
+
+桌面主进程必须为每个本任务启动的 Sidecar 记录 PID、父 PID、启动命令、启动时间、端口和用途。Windows 端优先使用 Job Object 管理可归属子进程；不得终止用户提前启动或无法证明归属的 Adobe 进程。
+
+### 21.2 IPC
+
+优先方案：
+
+- Windows Named Pipe，ACL 限当前用户。
+- 或 localhost gRPC/HTTP，绑定 loopback 并使用会话令牌。
+
+所有消息必须包含：
+
+- `protocolVersion`
+- `jobId`
+- `correlationId`
+- `idempotencyKey`
+
+### 21.3 任务状态机
+
+所有长任务必须使用：
+
+```text
+QUEUED
+PREPARING
+RUNNING
+CANCEL_REQUESTED
+CANCELLED
+PARTIAL
+FAILED
+RECOVERY_REQUIRED
+SUCCEEDED
+```
+
+- `CANCEL_REQUESTED` 必须停止创建新的副作用。
+- 已发送到 Adobe 的步骤必须等待明确结果，或进入 `PARTIAL` / `RECOVERY_REQUIRED`。
+- 应用重启后必须检测孤儿 Job、端口、临时目录和本任务可归属进程。
+- 资源配额超限时任务必须暂停或失败，不得无界增长。
+
+### 21.4 桌面技术栈
+
+候选推荐，只有在 M0B 桌面壳 Spike 通过后才转为固定主栈：
+
+- Tauri 2。
+- React 和 TypeScript。
+- Rust 负责权限、进程、文件系统、更新和核心编排。
+- Python 3.11 或 3.12 负责本地媒体模型。
+- UXP JavaScript/TypeScript 负责 Premiere 插件。
+- ExtendScript 负责 AE 原子操作。
+- SQLite WAL 负责本地状态。
+
+Electron 可以作为 Spike 对照方案。如果 Tauri sidecar、GPU worker 或 UXP 调试成本明显高于收益，可以改用 Electron，但不得同时长期维护两套桌面壳。
+
+## 22. 媒体处理技术栈
+
+以下组件均为候选 Provider。任何模型成为默认发行依赖前，必须通过功能、Windows 运行、许可证和模型注册表检查。
+
+| 能力 | 候选主线 | 备选或参考 |
+| --- | --- | --- |
+| 解码与探测 | FFmpeg、ffprobe | OpenCV VideoCapture |
+| 镜头与变化 | FFmpeg `scdet`、OpenCV、PySceneDetect | 自定义 SSIM/光流组合 |
+| ASR | Qwen3-ASR Provider | FunASR、WhisperX |
+| Forced Alignment | ForcedAligner Provider | Qwen3 对齐候选、WhisperX alignment |
+| 声纹与 diarization | 3D-Speaker、CAM++ | WeSpeaker、pyannote.audio |
+| 人脸检测 | OpenCV YuNet | MediaPipe、授权 InsightFace detector |
+| 人脸 embedding | OpenCV SFace | 用户自装 InsightFace 权重 |
+| 镜头内跟踪 | ByteTrack | BoT-SORT |
+| Active Speaker | Light-ASD、SyncNet | TalkNet、TS-TalkNet |
+| OCR | 可插拔本地 OCR Provider | PaddleOCR、RapidOCR 待评测 |
+| 文本索引 | SQLite FTS5 | 本地向量索引 Provider |
+| 推理运行时 | ONNX Runtime CUDA/CPU | PyTorch Provider |
+| 静音剪辑参考 | auto-editor | 自定义决策规则 |
+| 字幕流程参考 | auto-subs | 自有转写适配器 |
+
+## 23. 开源项目复用策略
+
+### 23.1 直接依赖
+
+- FFmpeg。
+- OpenCV。
+- ONNX Runtime。
+- SQLite。
+- Tauri。
+- React。
+
+### 23.2 代码 donor 或官方示例
+
+- `AdobeDocs/uxp-premiere-pro-samples`
+- `leancoderkavy/premiere-pro-mcp`
+- `mikechambers/adb-mcp`
+- Adobe `PProPanel`
+- `auto-subs`
+- `auto-editor`
+
+代码 donor 必须：
+
+- 锁定来源 commit。
+- 保留原始版权和许可证。
+- 只提取明确需要的模块。
+- 不继承不适合本产品的工具暴露和运行时架构。
+
+### 23.3 研究参考
+
+- StoryToolkitAI。
+- Pymiere。
+- TalkNet。
+- TS-TalkNet。
+- DeepFace。
+
+这些项目可以用于理解工作流和评测，不默认成为核心运行时依赖。
+
+## 24. 许可证与模型注册表
+
+### 24.1 核心规则
+
+每个依赖和模型必须分别记录：
+
+- 代码许可证。
+- 模型权重许可证。
+- 训练数据条款。
+- 是否允许再分发。
+- 是否需要署名。
+- 是否包含 copyleft。
+- 是否限制商业用途。
+- 来源 commit 或 revision。
+- 下载地址和 SHA-256。
+
+### 24.2 模型注册表
+
+```text
+model_id
+provider
+revision
+backend
+device_support
+code_license
+weights_license
+data_terms
+redistributable
+attribution
+source
+sha256
+size
+installed_at
+```
+
+### 24.3 分发规则
+
+- 允许再分发的权重可以作为独立模型包。
+- 不允许再分发的权重必须由用户首次运行时自行下载。
+- 非商业或 research-only 权重必须显示独立条款。
+- 未知许可证默认拒绝进入正式发行包。
+- 所有直接和传递依赖必须进入 SBOM 与 NOTICE。
+- CI 必须生成代码依赖 SBOM 和模型工件清单。
+- 未知、冲突或发生变化的许可证必须阻断正式发行。
+- 模型更新必须重新记录 revision、条款快照、SHA-256 和再分发结论。
+
+## 25. 数据模型
+
+### 25.1 核心存储
+
+- SQLite 物化表。
+- 不可变 entity revision。
+- Append-only operation journal。
+- 工件目录。
+- 周期性 revision snapshot。
+- 独立加密 embedding 存储。
+
+SQLite 本身不视为加密边界。Embedding Blob 必须使用项目级数据密钥进行 AEAD 加密，数据密钥再由 Windows DPAPI/CNG 或 TPM 支持的密钥包装保护。具体算法、轮换、备份恢复和密钥销毁流程在 S7 前冻结。
+
+### 25.2 核心实体
+
+- `projects`
+- `media_assets`
+- `collections`
+- `tags`
+- `transcript_revisions`
+- `transcript_tokens`
+- `shots`
+- `frame_evidence`
+- `ng_events`
+- `speaker_clusters`
+- `speaker_samples`
+- `face_detections`
+- `face_tracks`
+- `face_clusters`
+- `identity_entities`
+- `identity_assignments`
+- `active_speaking_events`
+- `embedding_spaces`
+- `ai_runs`
+- `plans`
+- `executions`
+- `operations`
+- `snapshots`
+- `conflicts`
+- `external_effects`
+
+### 25.3 Actor
+
+所有变更必须标记：
+
+```text
+human | ai | system | adobe
+```
+
+并记录 actor ID、时间、baseRevision、模型或工具版本、证据和操作来源。
+
+### 25.4 人物事件
+
+```ts
+SpeakingEvent {
+  startUs: number
+  endUs: number
+  voiceClusterId: string | null
+  visibleFaceTrackIds: string[]
+  activeFaceTrackId: string | null
+  state: string
+  scores: {
+    vad: number
+    diarization: number
+    voiceMatch: number
+    faceMatch: number
+    activeSpeaker: number
+    avSync: number
+  }
+  evidenceRefs: string[]
+  revisionId: string
+  actorType: "human" | "ai" | "system" | "adobe"
+}
+```
+
+### 25.5 Embedding Space
+
+每个向量必须关联：
+
+- 模型名称。
+- 模型版本。
+- 预处理版本。
+- 维度。
+- 量化方式。
+- 距离度量。
+
+不同 `embeddingSpaceId` 的向量禁止直接比较。
+
+### 25.6 关键约束与状态
+
+- 所有实体 ID 使用 UUID 或 ULID，并在项目内唯一。
+- `idempotencyKey` 在项目和执行作用域内唯一。
+- 时间范围必须满足 `0 <= startUs < endUs`。
+- 置信度必须位于 `0..1`。
+- Revision、operation 和 evidence 不得原地改写。
+- Materialized projection 与 operation journal 必须在同一 SQLite 事务中提交。
+- `plans`、`executions`、`steps` 和 `external_effects` 必须具有显式状态、错误码和重试计数。
+- 隐私删除使用 tombstone 和密钥销毁，不允许 journal replay 复活实体。
+
+## 26. Revision、合并与冲突
+
+### 26.1 AI 运行
+
+每次 AI 运行必须绑定 `baseRevision`。运行结束时使用三方合并：
+
+```text
+baseRevision
+currentRevision
+aiResultRevision
+```
+
+### 26.2 冲突规则
+
+- 非重叠字段可以自动合并。
+- AI 与人工修改相同字段时，人工优先。
+- 人工删除与 AI 编辑冲突时，进入人工处理。
+- 人工确认身份不得被 AI 重跑覆盖。
+- Adobe 工程漂移阻止盲目重放和撤销。
+
+### 26.3 冲突记录
+
+冲突必须包含：
+
+- 基线 revision。
+- 当前 revision。
+- 进入的 revision。
+- 冲突字段或时间范围。
+- 双方 actor。
+- 证据。
+- 解决结果和解决人。
+
+## 27. 撤销与恢复
+
+### 27.1 本地撤销
+
+- 默认保留 50 个复合撤销步骤。
+- 撤销追加 inverse operation。
+- 每个 compound operation 必须定义原子边界、子操作顺序和部分失败状态。
+- Redo 通过追加一个引用原 undo operation 的新操作实现。
+- 已被后续操作依赖的旧操作不得盲目撤销。
+- 超过 50 步后可以清理快速恢复快照，但 append-only 审计记录继续保留。
+
+### 27.2 Adobe 恢复
+
+- 默认保留 10 个 Adobe 快照。
+- 每个外部动作记录 Adobe project、sequence/comp、外部 ID 和 fingerprint。
+- 发现外部漂移时阻止盲目撤销。
+- 只自动回滚 Agent 创建的序列、Comp、副本和工件。
+- 用户已有对象默认不自动删除。
+
+### 27.3 不可撤销行为
+
+以下只能恢复结果状态，不能真正撤销成本或已发生行为：
+
+- LLM API 调用。
+- 已消耗的渲染时间。
+- 已产生的外部费用。
+- 已发送到云端的数据。
+
+用户发起的生物身份隐私删除属于不可撤销操作。删除后，任何 undo 或 merge 都不得恢复已销毁的 embedding、原始样本或可识别工件。
+
+## 28. 隐私与本地数据
+
+- 人脸和声纹 embedding 必须按高敏感数据处理。
+- 默认按项目隔离。
+- 默认不建立跨项目人物库。
+- 默认不上传云端。
+- 每个项目使用独立加密密钥。
+- 日志不得记录 embedding、完整人脸图像、音频内容或 API 密钥。
+- 用户必须可以删除单个人物、单个项目或全部身份数据。
+- 删除必须覆盖数据库、向量索引、缓存和模型工件。
+- 审计日志可以保留不可逆的匿名 tombstone，但不得保留原向量。
+- Tombstone 只允许保留随机实体 ID、删除时间、操作类型、哈希和执行结果，不得保留姓名、媒体路径、人脸图、声音片段或 embedding 引用。
+- 备份必须使用独立加密密钥，并支持通过密钥销毁使已删除身份数据不可恢复。
+
+## 29. 任务、缓存与性能
+
+### 29.1 作业管线
+
+```text
+ingest
+→ fingerprint
+→ probe
+→ media-type pipeline
+→ normalize
+→ index
+→ search / planning
+→ Adobe execution
+```
+
+每一步必须可重入，并使用：
+
+- `assetId`
+- `contentHash`
+- `pipelineVersion`
+- `idempotencyKey`
+
+### 29.2 缓存
+
+分层缓存至少包含：
+
+- 媒体探测。
+- 音频提取。
+- 缩略图。
+- ASR。
+- Forced Alignment。
+- OCR。
+- 人脸和声纹 embedding。
+- Face Track。
+- Contact Sheet。
+
+上游工件未变化时，下游增量重跑不得重复计算。
+
+### 29.3 降级
+
+- GPU 不可用：CPU、低分辨率、降低并发。
+- ASR 失败：保留 VAD 和音频证据。
+- 对齐失败：降级句级时间轴。
+- 身份模型失败：保留匿名 Track 和 Cluster。
+- 变化检测失败：固定时间采样。
+- OCR 失败：仅保留图像和 embedding。
+- LLM 不可用：使用 FTS、过滤、规则和本地 embedding。
+- Adobe 不可用：输出 EDL、XML、JSON 或 JSX 工件。
+
+所有降级必须写入 `degradationFlags`。
+
+## 30. 可观测性
+
+系统必须记录：
+
+- 任务创建和完成。
+- Skill 激活。
+- 计划生成、校验和批准。
+- 权限请求和 Grant。
+- Adobe Bridge 握手。
+- 项目漂移。
+- 每个执行 Step。
+- 重试、取消和恢复。
+- 模型、版本、设备和耗时。
+- 工件和证据。
+- 错误码和诊断摘要。
+
+日志必须结构化，并支持用户导出诊断包。敏感字段必须脱敏。
+
+## 31. 非功能需求
+
+### NFR-001 本地优先
+
+没有云 LLM 时，导入、索引、播放、基础搜索和人工组织必须继续可用。本地 ASR 或其他模型已安装时，对应转写和分析继续可用；模型缺失时必须降级为元数据、VAD、规则和人工流程。
+
+### NFR-002 可恢复
+
+应用崩溃后必须通过 journal 恢复任务状态，不得自动继续未确认的 Adobe 写操作。
+
+### NFR-003 幂等
+
+重试不得重复创建相同序列、Comp、marker 或渲染任务。
+
+### NFR-004 可扩展
+
+ASR、OCR、diarization、人脸、Active Speaker、LLM 和 Adobe Bridge 必须采用可插拔 Provider。
+
+### NFR-005 可复现
+
+分析结果必须记录输入 hash、模型 revision、参数、时间轴版本和证据。
+
+### NFR-006 安全
+
+本地 IPC 仅允许当前用户访问；密钥使用 Windows Credential Manager 或等价安全存储。
+
+### NFR-007 资源控制
+
+模型任务必须支持暂停、取消、队列、显存配额、磁盘配额和缓存清理。
+
+### NFR-008 临时进程
+
+应用启动且能够证明归属的模型、`afterfx`、`aerender` 和辅助进程必须由 Job Supervisor 管理。任务结束、失败或取消后必须回收本任务拥有的完整进程树；不得按进程名批量结束用户或其他任务的 Adobe、Node 或 Python 进程。
+
+### NFR-009 目标硬件
+
+V1 正式性能测试使用：
+
+- Windows 11 x64。
+- 8 核或以上 CPU。
+- 32 GB RAM。
+- SSD，至少 100 GB 可用缓存空间。
+- NVIDIA GPU 8 GB 或以上显存作为 GPU 目标档。
+
+16 GB RAM 和无独显设备必须能够运行基础索引、播放和人工组织，但不承诺与 GPU 档相同的吞吐。
+
+## 32. V1 暂定验收指标
+
+以下数值是冻结候选，不是当前已经验证的产品事实。M0A 必须定义数据集、样本量、计算脚本、统计口径、硬件、责任人和失败处理，M0B 再根据 Spike 证据冻结阈值；未完成冻结的指标只能作为观察指标，不能用于宣称 V1 达标。
+
+| 领域 | 暂定指标 |
+| --- | --- |
+| 转写 | 定义好的干净普通话集 CER 不高于 15% |
+| 时间对齐 | token 边界 P95 绝对误差不高于 250 ms |
+| 检索 | 至少 100 条标注查询，Recall@20 不低于 0.80 |
+| 检索延迟 | 本地索引 P95 不高于 2 至 3 秒 |
+| 镜头切换 | Recall 不低于 0.90 |
+| Contact Sheet | 候选重要区间召回不低于 0.90 |
+| 声纹聚类 | DER 不高于 20%，并单独报告重叠说话条件 |
+| 人脸聚类 | Pairwise precision 不低于 0.95，低质量样本允许 Unknown |
+| Active Speaker | Precision 不低于 0.90，未过自动阈值的结果全部进入审核 |
+| NG 技术类 | Precision 不低于 0.85，所有结果可复核 |
+| Premiere fixture | 固定流程成功率不低于 95% |
+| 幂等 | 重试重复对象数量为 0 |
+| 权限 | 未授权动作数量为 0 |
+| 云阻断 | 禁云策略下项目数据离机字节数为 0 |
+| Journal | 固定事件集重放一致性为 100% |
+
+所有报告必须注明：
+
+- 数据集。
+- 硬件。
+- 模型版本。
+- 参数。
+- 语言和素材类型。
+- 是否包含重叠说话。
+- 是否使用代理媒体。
+
+## 33. 必须先完成的技术 Spike
+
+### S1 Premiere UXP
+
+验证读取项目、导入素材、创建 Bin、创建序列、放置片段、marker、字幕、错误回传、幂等和项目漂移。
+
+通过条件：
+
+- 固定 fixture 连续执行至少 100 次，成功率不低于 95%。
+- 同一 `idempotencyKey` 重试不产生重复对象。
+- 执行前人为修改项目时必须返回 `PROJECT_DRIFT`。
+- 断开桥接后不继续写入，并能输出降级工件。
+
+### S2 After Effects
+
+验证 ExtendScript、`afterfx.exe -r`、`aerender`、项目副本、Comp 创建、错误回传和子进程回收。
+
+通过条件：
+
+- 只修改 Agent 创建的副本或 Comp。
+- 脚本错误必须返回结构化错误和失败步骤。
+- 取消后不得遗留本任务可归属的 `afterfx`、`aerender` 或辅助进程。
+- 无法证明进程归属时不得终止用户 Adobe 进程。
+
+### S3 时间轴
+
+验证 CFR、VFR、混合帧率、多声道、旋转、代理和 Premiere timebase 转换。
+
+通过条件：固定样本集中所有导出切点都能回指源 PTS，且误差不超过冻结后的时间对齐门槛。
+
+### S4 ASR、对齐与 NG
+
+建立中文口播、采访、混语、噪声和重录样本集，评测转写、逐字时间轴和 NG 候选。
+
+### S5 自适应采样
+
+建立静态口播、快动作、摇镜、屏录、幻灯片、黑帧和低照素材集，校准状态机和 Contact Sheet。
+
+### S6 人物身份
+
+评测匿名声纹、人脸聚类、Active Speaker、画外音、重叠和 Unknown 拒识。未达到门槛时降级为人工标签。
+
+### S7 Journal 与 Undo
+
+实现至少 100 个事件的重放、一致性、复合撤销、三方合并和 Adobe 漂移模拟。
+
+通过条件：重放结果 hash 一致；中途崩溃不产生半提交 projection；隐私删除后 replay 不得恢复已删除身份数据。
+
+### S8 Agent 工具披露
+
+验证在只暴露 8 至 16 个任务工具时，LLM 能稳定生成合法 EditPlan/MotionPlan，并测试错误工具、非法参数和越权请求。
+
+## 34. 里程碑
+
+### M0A 结构与 UI 基线
+
+- 冻结 V1 范围。
+- 选定核心许可证。
+- 完成整体结构、页面地图、状态矩阵和 UI-first 流程。
+- 完成低保真、高保真和 Mock 原型评审。
+- 冻结权限矩阵、计划 Schema、operation journal 和 UI Contracts。
+
+### M0B UI 后技术验证
+
+- 在 UI 契约冻结后完成 S1 至 S3。
+- 完成桌面宿主、Sidecar、IPC 和 Windows 进程归属的选型 Spike。
+- 根据真实 Adobe 和时间轴证据更新 Capability Matrix。
+- Spike 不通过时保留 UI 中的计划与标准工件降级路径，不启用直接执行。
+
+### M1 本地素材库
+
+- 导入和增量索引。
+- 素材浏览。
+- FTS、过滤和基础 embedding 搜索。
+- 自适应截图和 Contact Sheet。
+
+### M2 转写与人物
+
+- ASR 和逐字对齐。
+- 文稿导出。
+- NG 候选。
+- 声纹、人脸和 Active Speaker 审核。
+
+### M3 Premiere 粗剪
+
+- EditPlan。
+- 计划预览和权限确认。
+- 新建粗剪序列。
+- marker、字幕和审核信息。
+- 幂等、错误回传和恢复。
+
+### M4 After Effects
+
+- MotionPlan。
+- 受限脚本。
+- Comp 副本和工程整理。
+- `aerender` 任务。
+
+### M5 审计与发布
+
+- AI/人工来源。
+- 冲突。
+- 50 步复合撤销。
+- 10 个 Adobe 快照。
+- 诊断包。
+- Windows 安装包、README、许可证、SBOM 和模型清单。
+
+## 35. Go / No-Go 条件
+
+### No-Go 自动 Adobe 执行
+
+满足任一条件则只输出计划、EDL、XML 或脚本：
+
+- Adobe Bridge 固定流程失败率高于 5%。
+- 无法稳定返回错误和外部对象 ID。
+- 写操作无法幂等。
+- 无法检测项目漂移。
+- 不可逆操作没有确认点。
+
+### No-Go 自动粗剪
+
+- 时间轴误差超过项目阈值。
+- 多声道或 VFR 映射不可靠。
+- NG 或人物结论缺少证据。
+- 低置信度区间不能进入审核。
+
+### No-Go 云 LLM
+
+- 无法证明禁云策略下 0 字节项目数据离机。
+- 无法展示即将发送的数据。
+- 密钥可能出现在日志或 UI 明文。
+
+### No-Go 自动人物关联
+
+- False Match 或 Unknown 拒识不达标。
+- Active Speaker 在测试集上不稳定。
+- 用户未启用身份分析。
+- 人工纠正无法持久化或撤销。
+
+## 36. 风险与应对
+
+| 风险 | 应对 |
+| --- | --- |
+| Adobe API 能力不足 | 输出 EDL/XML/JSON/JSX，由用户导入 |
+| UXP 或 AE 版本变化 | BridgeCapabilities、版本矩阵、适配器隔离 |
+| 模型权重许可证复杂 | 模型注册表、用户自装、独立模型包 |
+| GPU 环境复杂 | ONNX Runtime CPU 回退、设备探测、限并发 |
+| 超长媒体占用巨大 | 分片、代理、增量缓存和磁盘配额 |
+| 人物误识别 | 匿名优先、Unknown、人工确认、锁定结果 |
+| LLM 工具误调用 | 渐进披露、Schema 校验、计划编译器 |
+| 用户与 AI 冲突 | baseRevision、三方合并、人工优先 |
+| Adobe 外部修改 | fingerprint、暂停执行、冲突恢复 |
+| 任意脚本风险 | 模板、AST 检查、白名单、显式确认 |
+
+## 37. 待 M0A / M0B 最终定案
+
+- 核心许可证采用 `Apache-2.0` 还是 `GPL-3.0-or-later`。
+- Tauri 2 与 Electron 的最终选择。
+- 是否缩小第 8.4 节的首发支持基线。
+- 云 LLM Provider 的最小统一协议。
+- Premiere UXP 25.6.x 的实际可用写 API。
+- AE 任意脚本与模板脚本的审批边界。
+- 内部标注数据集、评测脚本、样本规模、阈值和验收责任人。
+- 项目密钥使用 DPAPI/CNG、TPM 包装或其他实现的最终选择。
+
+## 38. 术语
+
+- **Agent Host**：管理 LLM、Skill、计划、权限和任务状态的核心编排层。
+- **EditPlan**：描述 Premiere 粗剪和素材操作的结构化计划。
+- **MotionPlan**：描述 AE 合成、动效、脚本和工程操作的结构化计划。
+- **Primitive**：Adobe、FFmpeg 或模型的底层操作，不直接暴露给 LLM。
+- **Temporal Contact Sheet**：带时间码的连续多帧拼图，用于 LLM 语义筛查。
+- **Diarization**：匿名区分不同说话人及其说话时间。
+- **Speaker Verification**：判断两段声音是否属于同一人。
+- **Speaker Identification**：将声音与已注册人物库进行匹配。
+- **Face Track**：同一镜头内连续的人脸轨迹。
+- **Face Cluster**：跨帧或跨镜头聚合的匿名人脸集合。
+- **Active Speaker**：当前画面人物是否正在发出可闻声音。
+- **NG**：不建议直接采用的技术或内容片段候选。
+- **Project Drift**：Adobe 工程在计划生成后被外部修改。
+- **Compensation**：通过新操作抵消原操作效果，而不是删除历史。
+- **Embedding Space**：由模型、版本、预处理和维度共同定义的向量空间。
+- **Asset / 素材**：进入项目索引的视频、音频、图片或文档实体。
+- **Token**：归一化后的字符、单词或标点时间单位。
+- **Segment**：覆盖一个连续时间范围的句子、语音或分析区间。
+- **Proposal**：AI 生成但尚未成为项目权威状态的候选修改。
+- **Pending**：等待人工或权限策略处理的状态。
+- **Confirmed**：已经由用户或授权策略接受的状态。
+- **Locked**：不得被后续 AI 重跑覆盖的人工确认状态。
+- **Revision**：实体的不可变版本。
+- **Snapshot**：用于快速恢复的某个 revision watermark 状态副本。
+- **Frame ID**：一次采样运行中唯一的画面证据标识。
+- **Timecode**：面向用户和 Adobe 的帧率相关时间表示；内部事实仍为 PTS 和整数微秒。
+
+## 39. 参考项目清单
+
+### Adobe
+
+- `AdobeDocs/uxp-premiere-pro-samples`
+- `Adobe-CEP/Samples`
+- `Adobe-CEP/CEP-Resources`
+- Adobe `PProPanel`
+
+### Premiere 与 Agent 参考
+
+- `leancoderkavy/premiere-pro-mcp`
+- `mikechambers/adb-mcp`
+- `auto-subs`
+- `auto-editor`
+
+### 音频与转写
+
+- `QwenLM/Qwen3-ASR`
+- `modelscope/FunASR`
+- `modelscope/3D-Speaker`
+- `wenet-e2e/wespeaker`
+- `pyannote/pyannote-audio`
+- `m-bain/whisperX`
+
+### 视频与人物
+
+- `opencv/opencv`
+- `opencv/opencv_zoo`
+- `FoundationVision/ByteTrack`
+- `Junhua-Liao/Light-ASD`
+- `joonson/syncnet_python`
+- `TaoRuijie/TalkNet-ASD`
+- `deepinsight/insightface`
+
+### 基础设施
+
+- FFmpeg
+- ONNX Runtime
+- SQLite
+- Tauri
+- React
+- Rust
+- Python
+
+## 40. 需求追踪矩阵
+
+| 需求域 ID | 规范章节 | 主要 Spike | 主要里程碑 |
+| --- | --- | --- | --- |
+| FR-ASSET | 11 | S3、S5 | M1 |
+| FR-SEARCH | 12 | S5、S8 | M1 |
+| FR-TRANSCRIPT | 13 | S3、S4 | M2 |
+| FR-NG | 14 | S4 | M2、M3 |
+| FR-VIDEO | 15 | S5 | M1、M2 |
+| FR-IDENTITY | 16 | S6 | M2 |
+| FR-AGENT | 17、18 | S8 | M3、M4 |
+| INT-PREMIERE | 19 | S1、S3 | M3 |
+| INT-AE | 20 | S2 | M4 |
+| DATA-REVISION | 25、26、27 | S7 | M5 |
+| SEC-PERMISSION | 10、28 | S7、S8 | M0A、M0B、M5 |
+| NFR-RUNTIME | 21、29、31 | S1、S2 | M5 |
+| ACC-V1 | 32、35 | S1 至 S8 | M0A 至 M5 |
+
+每个实施任务和测试用例必须引用至少一个需求域 ID。M0A 与 M0B 冻结后，高风险需求继续拆分为更细的唯一 ID。
+
+## 41. 下一步
+
+当前先完成 M0A，不创建实际应用代码。下一步依次完成页面地图确认、低保真线框、高保真视觉稿、Mock 交互原型和 UI Contract 冻结。
+
+UI Contract 冻结后进入 M0B，并开始 S1 至 S3 技术验证。人物身份、自适应采样和 NG 模型在后续功能接入阶段进行数据集 Spike；未经评测不得写成“可靠自动识别”或“全自动剪辑”的发布承诺。

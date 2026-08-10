@@ -1,0 +1,935 @@
+# 本地 Adobe 媒体制作 Agent 整体结构文档
+
+> 文档版本：0.2
+> 日期：2026-08-10
+> 当前阶段：整体结构与 UI 设计准备（M0A）
+> 前一版本：[Agent-Media-Production-Overall-Structure-v0.1.md](./docs/archive/Agent-Media-Production-Overall-Structure-v0.1.md)
+> 修订依据：[Agent-Media-Production-Architecture-Review-v0.1.md](./Agent-Media-Production-Architecture-Review-v0.1.md)
+> 关联需求：[Agent-Media-Production-Requirements-v0.2.md](./Agent-Media-Production-Requirements-v0.2.md)
+> 执行计划：[Agent-Media-Production-Project-Plan-v0.1.md](./Agent-Media-Production-Project-Plan-v0.1.md)
+
+## 0. 相对 v0.1 的变更
+
+本版主要修订架构结构，并同步经用户确认的 M4 AE 确定性布局能力；不改变产品边界和 UI 视觉方向。v0.1 中未在下表列出的章节内容继续有效。
+
+| 编号 | 变更 | 对应评审项 |
+| --- | --- | --- |
+| 1 | 新增第 4 节「物理架构与进程映射」，冻结核心编排的运行时归属 | C1、H2 |
+| 2 | 新增第 8 节「契约体系」，引入 `contracts/` 语言中立单一真源与代码生成 | C2、H7、H8、M5 |
+| 3 | 契约拆分为 Tier-1（能力无关）与 Tier-2（能力绑定），冻结时机分离 | C3 |
+| 4 | 第 2 节禁止事项由「按技术」改为「按目的」，定义 M0A 契约沙盒 | C4、M7 |
+| 5 | 第 5 节引入读写分离，明确 ViewModel 由 Query Service 生产 | C5、M1 |
+| 6 | 第 5 节将 Policy 拆为 Policy Kernel（Domain）与 Policy Gate（Application） | H3 |
+| 7 | 第 5 节新增 Capability Registry 组件与 `CapabilityPort` | H4 |
+| 8 | 第 7 节状态所有权引入权威/派生/瞬态三类语义，补 Undo 所有者 | H1、H5 |
+| 9 | 第 6 节依赖禁止清单全部映射为 CI 检查，补时间表示跨层约束 | M2、M4 |
+| 10 | 第 9 节工程结构改为 `crates/ + apps/ + contracts/` 布局 | C1、C2、M3 |
+| 11 | 第 10 节 Fixture 改为「场景 × 实体」二维结构 | H6 |
+| 12 | 新增 `docs/decisions/` 决策记录机制 | M6 |
+| 13 | 将 M4 AE 确定性布局原语、坐标边界和降级策略纳入 Tier-2 Capability 规划 | 用户确认 |
+
+## 1. 文档目标
+
+本文档定义正式开发前必须统一的整体结构：
+
+- 产品边界。
+- 物理架构与进程边界。
+- 逻辑分层与模块职责。
+- 依赖方向与可执行的守卫手段。
+- 状态所有权。
+- 契约体系与跨语言一致性保证。
+- UI 信息架构与页面地图。
+- Mock 数据与交互原型策略。
+- 阶段产物、评审门槛与禁止事项。
+
+本文档定义结构，不定义代码实现。桌面壳（Tauri 或 Electron）与具体模型仍未最终选定，但本版已确保这两个未决项不再位于架构关键路径上。
+
+## 2. 当前阶段原则
+
+### 2.1 UI-first 的正确含义
+
+```text
+整体结构
+→ 契约草案
+→ UI 信息架构
+→ 低保真线框
+→ 高保真 UI
+→ Mock 交互原型
+→ 交互评审
+→ Tier-1 契约冻结
+→ M0B 技术 Spike
+→ Tier-2 契约冻结
+→ 真实功能逐模块接入
+```
+
+UI-first 不代表先画一个没有真实状态边界的空壳。UI 可以先于外部集成实现，但必须由真实的领域状态、真实的权限判定结果、真实的错误类型和真实的降级路径驱动。
+
+阶段映射：
+
+- **M0A**：覆盖 UI-0 至 UI-6，产出整体结构、契约、信息架构、线框、视觉系统、高保真页面、Mock 交互原型，并冻结 Tier-1 契约。
+- **M0B**：Tier-1 冻结后开始，完成 Premiere、After Effects、时间轴和桌面宿主技术 Spike，据此冻结 Tier-2 契约与 Capability Matrix。
+- **真实功能接入**：M0B 结束后按第 15 节顺序逐模块替换 Mock Adapter。未通过 Spike 的能力继续走计划与标准工件降级路径。
+
+### 2.2 禁止事项（按目的定义）
+
+v0.1 按技术栈表述禁令（禁止创建 React 工程），这挡住了 UI-5 退出条件的唯一达成手段。本版改为按目的表述。
+
+**M0A 禁止**：
+
+- 创建桌面宿主工程（Tauri 或 Electron 壳）。
+- 实现任何真实 Adapter：文件系统、SQLite、FFmpeg、ASR、OCR、人脸、声纹、LLM API。
+- 创建 Premiere UXP 插件工程、AE ExtendScript 或 CEP 工程。
+- 写入真实 Premiere 或 AE 工程。
+- 创建真实模型下载器和安装器。
+- 在 UI 组件中实现权限判断、媒体模型或业务编排。
+- 为了演示而在 UI 中复制后端业务规则。
+
+**M0A 允许**：
+
+- 全部结构与契约文档、页面地图、流程图、线框、视觉稿。
+- `contracts/` 定义与代码生成产物。
+- `fixtures/` Mock 场景数据。
+- **契约沙盒**：无桌面宿主的纯前端原型工程，见 2.3。
+- **Domain、Application、Policy Kernel 的真实实现**，见 2.4。
+
+### 2.3 契约沙盒
+
+契约沙盒是一个可运行的前端工程，用于满足 UI-5 的可点击原型、Fixture Schema 校验、错误注入和权限演示要求。
+
+约束：
+
+- 无桌面宿主，浏览器内运行。
+- 依赖白名单只允许三项：`contracts/` 生成产物、`fixtures/`、Mock Adapter。
+- 不得引入数据库、文件系统、网络、Adobe 或模型相关依赖。
+
+白名单由 CI 强制。沙盒工程一旦出现白名单外依赖，构建失败。
+
+沙盒中的 UI 代码在 M0B 之后可以直接迁入产品工程，因为它只依赖 Tier-1 契约。
+
+### 2.4 Mock 的切分线
+
+| 组件 | M0A 状态 | 理由 |
+| --- | --- | --- |
+| Domain Kernel | 真实实现 | 纯逻辑，无外部依赖 |
+| Policy Kernel | 真实实现 | 权限演示必须具备真实语义，否则 Tier-1 冻结缺乏依据 |
+| Application 用例与状态机 | 真实实现 | 任务状态流转是 UI 演示的核心 |
+| Journal 与 Projection | 内存实现 | 结构真实，持久化后置 |
+| Port 之下的全部 Adapter | Mock | 唯一的 Mock 区 |
+
+Mock 原则：
+
+- Mock 实现与真实 Adapter 相同的 Port。
+- UI 不知道当前使用 Mock 还是真实实现。
+- Mock 数据必须固定、可复现、版本化。
+- 禁止随机 ID、随机延迟和随机错误。
+- Mock 可以注入预先定义的延迟和失败场景。
+- Mock 不实现业务规则和权限算法，这些由第 2.4 表中的真实实现承担。
+
+## 3. 产品边界
+
+沿用 v0.1 第 3 节，无变更。
+
+**本应用负责**：本地素材导入索引组织、多媒体浏览、自然语言搜索、分析结果展示、人机协同审核、EditPlan 与 MotionPlan 生成、权限确认与副作用预览、调用 Adobe 适配器、任务进度日志审计冲突与有限撤销。
+
+**Adobe 负责**：Premiere 多轨时间线、实际剪辑转场调色混音、AE 合成图层关键帧表达式、最终项目状态、人工精剪与动效细化。
+
+**本应用不提供**：自研 NLE、自研多轨时间线、自研关键帧编辑器、自研调色混音台、用 UI 假装完成 Adobe 不支持的写操作。
+
+## 4. 物理架构与进程映射
+
+本节为 v0.2 新增，解决 v0.1 中「核心编排运行时归属未定」的阻断问题。
+
+### 4.1 核心决策
+
+需求文档已明确 Rust 负责权限、进程、文件系统、更新和核心编排。以下四项硬性要求只能在 Rust 侧可靠实现，因此权威编排必须在 Rust：
+
+| 要求 | 来源 | 为何必须在 Rust |
+| --- | --- | --- |
+| IPC 仅当前用户可访问，密钥走 Credential Manager | NFR-006 | 需要 Windows ACL 与 CNG 原生接口 |
+| Job Object 管理可归属进程树 | NFR-008 | 需要 Win32 Job Object |
+| 项目数据密钥由 DPAPI/CNG 或 TPM 包装 | 需求 25.1 | 需要原生密钥包装 |
+| 物化投影与 operation journal 同事务提交 | 需求 25.6 | 事务边界必须与 Journal 写者在同一进程 |
+
+如果编排在 TypeScript 侧，上述四项都要下沉到 Rust，编排会被劈成两半，`baseRevision` 校验、幂等键唯一性、权限 Grant 与执行之间将出现跨进程竞态，直接威胁「未授权动作为 0」和「重试重复对象为 0」两项验收。
+
+**决策**：
+
+1. 权威编排为 Rust crate，构成 **Core Host**。
+2. Domain Kernel 以 Rust 为规范实现。TypeScript 侧只持有生成的类型和只读校验器，不实现业务规则。
+3. **桌面壳降级为窗口与 IPC 转发**，不承载业务状态。
+
+第 3 点的作用是把 Tauri 与 Electron 的选择移出架构关键路径。Core Host 支持两种装配方式，对外契约完全相同：
+
+- **内嵌装配**：Core Host crate 直接编译进 Tauri 主进程。
+- **Sidecar 装配**：Core Host 作为独立进程，壳通过 Named Pipe 连接。Electron 方案下必须使用此方式。
+
+两种装配的边界契约相同，因此壳的更换不影响编排、Domain、Ports 和 Adapter。
+
+### 4.2 进程清单
+
+| 进程 | 内容 | 语言 | 生命周期 |
+| --- | --- | --- | --- |
+| P1 Desktop Shell | 窗口、WebView、IPC 转发、自动更新 | Rust 或 Node（取决于壳） | 应用级 |
+| P2 Core Host | 权威编排、Domain、Policy、Journal、Projection、Capability Registry | Rust | 应用级 |
+| P3 Model Worker | 本地媒体模型推理 | Python | 按需启停，受配额约束 |
+| P4 Premiere Bridge | UXP 插件，运行在 Premiere 进程内 | UXP JavaScript | 随 Premiere |
+| P5 AE Script Runner | `afterfx.exe -r`、`aerender` 子进程 | ExtendScript / 原生进程 | 单任务 |
+
+P3 与 P5 由 Job Supervisor 管理，记录 PID、父 PID、启动命令、启动时间、端口和用途。P4 运行在用户的 Premiere 进程内，**不属于本应用可归属进程**，任何情况下不得终止。
+
+### 4.3 层与进程映射
+
+| 层 | 所在进程 | 说明 |
+| --- | --- | --- |
+| Presentation | P1（WebView） | React/TypeScript |
+| Contracts 生成产物 | P1、P2、P3、P4 共有 | 由 `contracts/` 生成，各语言一份 |
+| Application（命令侧） | P2 | Command Bus、Policy Gate、Task Runner、Undo Coordinator、Plan Compiler、Skill Registry |
+| Application（查询侧） | P2 | Query Service、Projector |
+| Domain（含 Policy Kernel） | P2 | 纯逻辑，无 IO |
+| Ports | P2 | 接口定义 |
+| Adapters（进程内） | P2 | 文件系统、SQLite、LLM HTTP |
+| Adapters（跨进程代理） | P2 | Model Worker、Premiere、AE 的客户端侧 |
+| Adapter 远端 | P3、P4、P5 | 协议实现 |
+| Infrastructure | P1、P2 | 壳装配、进程管理、密钥、安装升级 |
+
+### 4.4 IPC 边界规则
+
+| 边界 | 传输 | 消息约束 |
+| --- | --- | --- |
+| P1 ↔ P2 | Named Pipe（ACL 限当前用户）或壳内 IPC | Tier-1 契约 |
+| P2 ↔ P3 | Named Pipe 或 loopback，会话令牌 | Tier-1 契约 |
+| P2 ↔ P4 | 由 S1 确定，属 Tier-2 | 握手返回 BridgeCapabilities |
+| P2 ↔ P5 | 进程启动 + 文件与 stdio | 结构化错误回传由 S2 验证 |
+
+规则：
+
+- 跨进程边界的所有类型必须来自 `contracts/`。进程内私有类型禁止跨越边界。
+- 所有消息必须包含 `protocolVersion`、`jobId`、`correlationId`、`idempotencyKey`。
+- P3、P4 是独立发布单元，必须在握手阶段协商版本。不兼容时进入 `VERSION_UNSUPPORTED`，不得在运行时才暴露失配。
+
+### 4.5 系统上下文
+
+```mermaid
+flowchart LR
+    USER["用户"] --> SHELL["P1 Desktop Shell"]
+    SHELL --> CORE["P2 Core Host"]
+    CORE --> DOMAIN["Domain + Policy Kernel"]
+    CORE --> CAP["Capability Registry"]
+    CORE --> DATA["SQLite Journal + Projection"]
+    CORE --> MW["P3 Model Worker"]
+    CORE --> LLM["LLM API"]
+    CORE --> PRB["P4 Premiere UXP Bridge"]
+    CORE --> AEB["P5 AE Script Runner"]
+    PRB --> PREMIERE["Premiere Pro 2025"]
+    AEB --> AFTEREFFECTS["After Effects 2025"]
+```
+
+UI 只表达用户意图和展示投影状态。UI 不直接调用模型、Adobe、文件系统、数据库或云 API。
+
+## 5. 分层架构
+
+### 5.1 Presentation Layer（P1）
+
+**职责**：页面、组件、布局、用户输入、临时筛选与展开状态、ViewModel 展示、命令提交、事件与任务投影订阅。
+
+**禁止**：直接访问 SQLite、直接访问文件系统、直接调用 Adobe、在组件中实现权限判断、在组件中实现媒体模型或业务编排、在组件中组合能力判断（能力可用性一律来自 Capability Registry）。
+
+### 5.2 Application Layer（P2）
+
+v0.1 把命令侧与查询侧混在一起，导致 ViewModel 生产者未定义。本版拆分为两侧。
+
+**命令侧**：
+
+- Command Bus：接收意图命令，校验 `baseRevision` 与幂等键。
+- Policy Gate：收集上下文，调用 Policy Kernel，持久化 Grant，在执行前拦截。
+- Plan Engine 与 Plan Compiler：LLM 提案的校验、编译与哈希锁定。
+- Skill Registry：工具渐进披露，管理 L0 至 L3 四层可见性。
+- Task Runner：长任务状态机驱动。
+- Undo Coordinator：复合撤销与补偿编排。
+- Provider 调度。
+
+**查询侧**：
+
+- Projector：订阅 Journal 事件，构建 SQLite 物化投影。投影更新与 journal 追加**必须在同一事务内提交**。
+- Query Service：只从投影读取，产出 ViewModel。不访问领域聚合，不产生副作用。
+
+**横切**：
+
+- Capability Registry：见 5.6。
+
+命令侧不返回 ViewModel，只返回受理结果与 `correlationId`。UI 通过订阅事件与重新查询获得新状态。
+
+### 5.3 Domain Layer（P2）
+
+**职责**：Project、Asset、SearchResult、Transcript、Identity、Plan、Step、Execution、Permission、Journal、Undo、Conflict、Artifact 的业务实体、不可变值对象、状态机、规则和事件。
+
+**新增**：**Policy Kernel**。纯函数 `decide(action, executionMode, cloudLevel, context) -> Decision`，无 IO。决策矩阵作为数据从 `contracts/policy/matrix.json` 注入，不硬编码在代码里。
+
+这样拆分的收益：需求文档的 9 类动作 × 3 档执行权限 × 4 级云权限组合可以穷举测试，「未授权动作数量为 0」这项验收从人工场景测试变为 CI 里的穷举证明。矩阵变更走数据 diff，评审成本大幅下降。
+
+Domain Layer 不依赖 React、Tauri、Electron、Node、Python 或 Adobe SDK。
+
+### 5.4 Ports Layer（P2）
+
+v0.1 把领域仓储、外部能力和平台设施平铺在一层，且缺少读侧端口。本版按性质分为五类。
+
+| 类别 | 语义 | 可被 Application 用例依赖 | 端口 |
+| --- | --- | --- | --- |
+| Query Port | 读投影，无副作用 | 是（仅查询侧） | `ProjectionQueryPort` |
+| Effect Port | 产生外部副作用 | 是（仅命令侧） | `ModelProvider`、`LLMProvider`、`ExecutionProvider`、`PremiereProvider`、`AfterEffectsProvider`、`RenderProvider`、`FileSystemProvider` |
+| Capability Port | 报告能力与降级 | 是 | `CapabilityPort` |
+| Store Port | 持久化权威事实 | 是（受限） | `JournalStore`、`SnapshotStore`、`GrantStore`、`CompensationRegistry` |
+| Platform Port | 平台设施 | 否 | `ProcessSupervisor`、`SecretStore`、`ClockPort` |
+
+Platform Port 由 Infrastructure 在装配时注入运行时容器，不出现在业务用例签名中。
+
+v0.1 中的 `ProjectProvider`、`AssetProvider`、`SearchProvider`、`TranscriptProvider`、`IdentityProvider` 全部是读操作，已合并进 `ProjectionQueryPort`；其写操作路径改由 Command Bus 经 Domain 与 Journal 完成。`PermissionProvider` 拆为 Policy Kernel（决策）与 `GrantStore`（持久化）。
+
+### 5.5 Adapters Layer
+
+Adapter 把外部协议转为领域契约：Local File、SQLite、LLM API、Python Model Worker、Premiere UXP、AE ExtendScript、`afterfx`、`aerender`、Mock。
+
+Adapter 负责超时、重试、版本握手和错误归一化。Adapter 不决定产品权限和业务规则。
+
+错误归一化规则：Adapter 只能把外部错误映射到 `contracts/errors/catalog.json` 中已存在的码。映射不到时使用 `<DOMAIN>.<SUBSYSTEM>.UNMAPPED` 并进诊断，不得自造码。
+
+### 5.6 Capability Registry
+
+v0.2 新增组件。v0.1 中「设计期成熟度标注」「运行期桥接握手」「模型可用性」「降级标志」是同一件事的四个侧面，但没有组件承载，会导致 UI 组件内写满能力组合判断，违反 5.1 的禁止。
+
+Capability Registry 统一表达：
+
+| 维度 | 来源 |
+| --- | --- |
+| 设计期成熟度 | `MOCKED` / `CONTRACT_DEFINED` / `TECHNICALLY_VERIFIED` / `DISABLED` |
+| Adobe 桥接能力 | BridgeCapabilities 运行时握手 |
+| 模型可用性 | Model Worker 探测与模型注册表 |
+| 硬件条件 | GPU、显存、磁盘配额 |
+| 权限约束 | 执行权限档与云数据权限档 |
+| 降级状态 | `degradationFlags` |
+
+规则：
+
+- 每个 UI 可执行动作绑定一个 `capabilityId`。
+- 动作是否可用、禁用理由、是否走降级路径，全部由 Registry 返回，UI 不做组合判断。
+- 未绑定 `capabilityId` 的可执行动作不允许进入原型评审。
+
+这条让「UI 是否暗示不存在的 Adobe 能力」从人工评审项变为可自动检查项。
+
+### 5.7 Infrastructure Layer
+
+Windows 桌面宿主、IPC、进程管理、Named Pipe、SQLite、缓存、模型文件、Credential Manager、安装升级与诊断。
+
+Infrastructure 负责创建和装配 Adapter，并选择 Core Host 的装配方式（内嵌或 Sidecar）。
+
+## 6. 依赖方向与守卫
+
+### 6.1 依赖方向
+
+```text
+Presentation (P1)
+↓  仅 Tier-1 契约
+Contracts（生成产物，语言中立真源）
+↑
+Application 命令侧 / 查询侧 (P2)
+↓
+Domain + Ports (P2)
+↑
+Adapters
+↑
+Infrastructure / Adobe / Models / Cloud
+```
+
+允许：
+
+- UI 依赖 Contracts 生成产物。
+- Application 依赖 Domain 和 Ports。
+- Adapter 实现 Port。
+- Infrastructure 创建和装配 Adapter。
+
+### 6.2 禁止事项与对应检查
+
+v0.1 的 8 条禁止只有人工评审兜底。本版为每条指定可执行检查，并补充两条新约束。
+
+| 编号 | 禁止 | CI 检查 |
+| --- | --- | --- |
+| D1 | Domain 依赖 UI 或具体运行时 | 工作区依赖图检查 |
+| D2 | UI 直接依赖 Adapter | 前端依赖白名单 |
+| D3 | Model Worker 写入 Journal | `JournalStore` 实现仅存在于 P2 crate |
+| D4 | Adobe Bridge 直接修改本地数据库 | Bridge crate 依赖白名单 |
+| D5 | Adapter 反向控制 UI | Adapter 不得依赖 Contracts 的 ViewModel 子集 |
+| D6 | 不同 Adapter 共享内部实现类型 | 跨 Adapter crate 依赖为空 |
+| D7 | Mock 数据结构成为 UI 的专用接口 | Fixture 必须通过正式契约 Schema 校验 |
+| D8 | 云密钥进入 Prompt、Journal 或诊断包 | 序列化白名单 + 日志脱敏测试 |
+| **D9** | **帧率相关表示越过 Adapter 边界** | Domain/Application/Contracts 中禁止出现 timecode、ticks、frame index 类型 |
+| **D10** | **手写跨语言契约类型** | 契约类型必须由 codegen 产出，手写即失败 |
+
+D9 是本版新增。内部时间事实必须是整数微秒并保留原始 PTS 与 timebase，帧率相关表示只允许存在于 Adapter 边界内与展示层格式化函数中。这条不写进依赖规则就只能靠 code review 记住，而一旦泄漏到 Domain，VFR 和 drop-frame 素材上会产生无法定位的累积误差，直接威胁时间对齐验收指标。
+
+D10 是 C2 修订的强制手段。
+
+## 7. 状态所有权
+
+v0.1 的所有权表存在同一状态两个所有者的问题。本版引入三类所有权语义。
+
+### 7.1 所有权语义
+
+| 语义 | 定义 | 变更方式 |
+| --- | --- | --- |
+| 权威事实 Authoritative | 系统中该状态的唯一真相 | 只能由唯一写者在事务内追加 |
+| 派生投影 Derived | 可从权威事实完整重建 | 禁止直写，只能由 Projector 更新 |
+| 瞬态 Ephemeral | 进程内，不持久，崩溃后丢弃无损 | 所有者自由变更 |
+
+### 7.2 所有权表
+
+| 状态 | 语义 | 所有者 |
+| --- | --- | --- |
+| 面板展开、筛选、选中项 | 瞬态 | UI |
+| 用户未提交的输入 | 瞬态 | UI |
+| 调度队列、连接句柄 | 瞬态 | Orchestrator |
+| Project、Asset、Identity 事实 | 权威事实 | Journal |
+| Project、Asset、Identity 投影 | 派生投影 | Projector |
+| Plan 与 Task 状态事实 | 权威事实 | Journal |
+| Plan 与 Task 状态投影 | 派生投影 | Projector |
+| Task 状态迁移决策权 | —— | Orchestrator |
+| 权限决策规则 | 权威事实 | `contracts/policy/matrix.json` |
+| 权限 Grant | 权威事实 | Journal（经 `GrantStore`） |
+| **Undo 栈与 Undo Token** | 权威事实 | Journal |
+| **Undo 编排** | —— | Undo Coordinator |
+| **Adobe 快照索引** | 权威事实 | `SnapshotStore` |
+| 模型缓存与推理会话 | 瞬态 | Model Worker |
+| Premiere / AE 连接状态 | 瞬态 | 对应 Host Adapter |
+| Adobe 工程最终状态 | 权威事实 | Premiere / AE（外部） |
+| 云授权租约 | 权威事实 | Journal |
+| 运行期能力集合 | 派生投影 | Capability Registry |
+
+关键规则：
+
+- Orchestrator 拥有的是**状态迁移决策权**，不是状态本身。
+- 任何状态迁移表现为「追加事件 + 更新投影」在同一事务内完成。
+- 崩溃恢复时，Journal 是唯一依据，投影可整体重建。
+- UI 不得通过本地状态伪造任务成功、权限通过或 Adobe 已修改。
+
+## 8. 契约体系
+
+v0.2 新增。至少五个运行时需要共享同一套契约：Rust Core Host、TypeScript UI、Python Model Worker、UXP JavaScript 插件、AE ExtendScript。v0.1 没有为契约定义存放位置，也没有代码生成环节，五份手写定义必然漂移。
+
+### 8.1 单一真源
+
+`contracts/` 是唯一真源，内容为语言中立定义：
+
+| 内容 | 形式 |
+| --- | --- |
+| Command、Event、Error、ViewModel、Plan、Fixture 结构 | JSON Schema draft 2020-12 |
+| Task State、Adobe State、Permission Decision、Degradation Flag、Actor Type 枚举 | 枚举清单 |
+| 错误码目录 | `errors/catalog.json` |
+| 权限决策矩阵 | `policy/matrix.json` |
+| Plan canonicalization 规范与测试向量 | 规范文本 + 向量集 |
+
+由 `contracts/` 生成：TypeScript 类型、Rust serde 结构、Python 模型、UXP 侧运行时校验器。
+
+CI 强制三条：
+
+1. 任何手写契约类型即失败（D10）。
+2. 任何 Fixture 未通过 Schema 校验即失败。
+3. Rust 与 TypeScript 对 canonicalization 测试向量必须产出相同 SHA-256。
+
+第 3 条是防篡改校验的基础。Plan 由 Core Host 编译校验、由 UI 展示，如果两侧 canonicalization 在字段序、数字格式或空值处理上有差异，批准哈希与执行哈希会失配，导致校验要么频繁误报，要么被迫放宽到形同虚设。
+
+### 8.2 契约分级
+
+v0.1 把 Adobe Capability 列为 UI-6 冻结项，但 Capability 结论要等 M0B 的 S1/S2。同一个东西被安排冻结两次，且第一次冻结时依据尚不存在。本版按依赖关系分级。
+
+| 级别 | 内容 | 冻结时机 |
+| --- | --- | --- |
+| **Tier-1**（能力无关） | Command、Event、Error、Task State、Permission Decision、ViewModel、Plan Schema 的能力无关部分、CapabilityDescriptor **元模型** | UI-6 |
+| **Tier-2**（能力绑定） | 具体能力条目集合、`supportedTasks` 取值、dry-run 与补偿支持位、Premiere/AE 任务清单、AE 布局坐标空间与 Transform 冲突策略、时间轴约束、降级工件类型 | M0B（S1/S2/S3 后） |
+
+CapabilityDescriptor 元模型指「如何描述一项能力」，不是「有哪些能力」。前者在 UI-6 可以冻结，后者必须等 Spike 证据。
+
+M4 规划的 `ae.layout.*` 原语包括对齐、等距分布、固定行列网格、Cell 适配、统一尺寸、固定间距和 Comp 居中。它们的具体任务 ID、参数枚举、2D/父级/3D 坐标支持、关键帧/表达式冲突策略、回读字段与误差门槛均属于 Tier-2，必须由 S2 Fixture 证明后进入 Capability Matrix；未通过项只能为 `PLAN_ONLY` 或 `DISABLED`。
+
+UI 只依赖 Tier-1，加上运行时向 Capability Registry 查询。这样 S1/S2 的结论变化只改数据，不改 UI 语义。v0.1 风险表中「后续真实接入重写 UI」的控制手段由此真正成立——单靠「Mock 与 Real 实现同一 Port」只能保证调用形状不变，保证不了能力集合不变，而按钮存不存在、灰不灰、点了是执行还是导出 EDL，取决于能力集合。
+
+### 8.3 命名与版本
+
+**枚举**：线上表示统一为 `SCREAMING_SNAKE_CASE`，由 `contracts/` 生成，任何一侧不得手写。UI 展示文案通过 i18n 映射表处理，禁止在代码里做大小写转换。
+
+v0.1 中 Task 状态与 Adobe 状态在结构文档用小写、在需求文档用大写，需按本条统一。这类差异在跨语言序列化时表现为「状态卡住不动」而非报错，排查成本极高。
+
+**错误码**：格式 `<DOMAIN>.<SUBSYSTEM>.<CODE>`。
+
+```text
+ADOBE.PREMIERE.PROJECT_DRIFT
+ADOBE.AE.SCRIPT_VALIDATION_FAILED
+MODEL.ASR.NOT_INSTALLED
+POLICY.CLOUD.BLOCKED
+STORE.JOURNAL.REPLAY_MISMATCH
+```
+
+`category`、`retryable`、`userAction` 在目录中定义，不由各 Adapter 自定，否则同一类失败在不同 Adapter 会给出不同的用户指引。
+
+**版本字段**：
+
+| 对象 | 版本字段 |
+| --- | --- |
+| Command | `schemaVersion`（v0.1 缺失，本版补） |
+| Event | `schemaVersion` |
+| ViewModel | `viewVersion`（v0.1 缺失，本版补） |
+| Plan | `planVersion`、`schemaVersion`、`canonicalizationVersion` |
+| IPC 消息 | `protocolVersion` |
+
+P3、P4 是独立发布单元，版本协商在握手阶段完成，不兼容进入 `VERSION_UNSUPPORTED`。
+
+### 8.4 Command 结构
+
+```text
+commandId
+schemaVersion
+projectId
+actor
+baseRevision
+intent
+payload
+idempotencyKey
+requestedPermission
+createdAt
+```
+
+### 8.5 Event 结构
+
+```text
+eventId
+eventType
+schemaVersion
+causationId
+correlationId
+projectId
+planId
+stepId
+actor
+timestamp
+payload
+result
+```
+
+### 8.6 ViewModel 结构约定
+
+每个 ViewModel 必须携带：
+
+```text
+viewVersion
+sourceRevisionId
+degradationFlags
+```
+
+`sourceRevisionId` 让 UI 展示的每个结果可回指 revision，是「相同查询、相同索引 revision、相同配置必须返回可复现排序」这项要求在读路径上的落地手段。
+
+### 8.7 UI 动作轨迹
+
+每个可执行 UI 动作必须能够映射为：
+
+```text
+User Intent
+→ Command
+→ Policy Decision
+→ Plan / Execution
+→ Domain Events
+→ Journal + Projection（同事务）
+→ Audit Entry
+→ Undo Token 或不可撤销原因
+```
+
+### 8.8 Audit Entry
+
+Actor、Subject、Command ID、Correlation ID、Before/After 摘要、权限结果、执行结果、错误或拒绝原因、是否可撤销。
+
+## 9. 目标工程结构
+
+当前阶段只定义目录，除 `contracts/`、`fixtures/`、`docs/` 和契约沙盒外不创建实际工程。
+
+```text
+/
+├─ contracts/                  # 语言中立单一真源
+│  ├─ schemas/
+│  │  ├─ command/
+│  │  ├─ event/
+│  │  ├─ viewmodel/
+│  │  ├─ plan/
+│  │  ├─ error/
+│  │  └─ fixture/
+│  ├─ enums/
+│  ├─ errors/catalog.json
+│  ├─ policy/matrix.json
+│  ├─ capability/             # Tier-1 元模型 + Tier-2 条目
+│  ├─ canonicalization/       # 规范 + 跨语言测试向量
+│  └─ codegen/                # 生成配置
+├─ crates/                     # Rust，权威编排
+│  ├─ domain-kernel/
+│  ├─ policy-kernel/
+│  ├─ app-core/               # 命令侧 + 查询侧
+│  ├─ ports/
+│  ├─ capability-registry/
+│  ├─ skill-registry/
+│  ├─ core-host/              # 可内嵌或作为 sidecar
+│  └─ adapters/
+│     ├─ filesystem/
+│     ├─ sqlite/              # 实现 JournalStore / Projection
+│     ├─ llm/
+│     ├─ model-worker/
+│     ├─ premiere/
+│     ├─ after-effects/
+│     ├─ render/
+│     └─ mock/
+├─ apps/
+│  ├─ desktop-shell/          # 窗口 + IPC 转发，M0B 后创建
+│  ├─ desktop-ui/             # React/TypeScript
+│  └─ contract-sandbox/       # M0A 契约沙盒，依赖白名单受限
+├─ workers/
+│  └─ python-model/
+├─ bridges/
+│  ├─ premiere-uxp/
+│  └─ ae-extendscript/
+├─ fixtures/
+│  ├─ catalog.json
+│  └─ <scenario>/<entity>.json
+├─ tests/
+│  ├─ contract/
+│  ├─ policy-exhaustive/      # 权限矩阵穷举
+│  ├─ canonicalization/       # 跨语言哈希一致性
+│  ├─ architecture/           # D1..D10 依赖守卫
+│  ├─ integration/
+│  ├─ e2e/
+│  └─ visual/
+└─ docs/
+   ├─ requirements/
+   ├─ architecture/
+   ├─ decisions/              # ADR
+   ├─ ui/
+   ├─ contracts/
+   └─ verification/
+```
+
+相对 v0.1 的结构变更：
+
+- `packages/` 拆为 `crates/`（Rust 编排）与 `apps/`（TypeScript UI）。v0.1 把 `domain-kernel`、`app-core`、`ports` 放在 npm workspace 惯例目录下，与「Rust 负责核心编排」冲突。
+- 新增 `contracts/`。v0.1 的 `plan-schema` 是 TypeScript 包，Rust 与 Python 无法消费，已并入 `contracts/`。
+- `persistence-sqlite` 移入 `crates/adapters/sqlite`，它本质是 `JournalStore` 的实现，v0.1 中与 `adapters/` 平级不一致。
+- `skill-registry` 归 Application 侧，工具渐进披露由 Agent Host 管理。
+- `ui-components` 并入 `apps/desktop-ui`，`ui-contracts` 由 `contracts/` 生成，不再单独维护。
+- 新增 `docs/decisions/`。
+- `tests/` 新增三类可执行守卫目录。
+
+## 10. Mock 与 Fixture 架构
+
+### 10.1 Fixture 结构
+
+v0.1 有两套互相冲突的 fixtures 目录定义（一处按实体、一处按场景）。本版合并为二维。
+
+```text
+fixtures/
+├─ catalog.json                    # 场景清单与覆盖矩阵
+├─ happy-path/
+│  ├─ projects.json
+│  ├─ assets.json
+│  ├─ search.json
+│  └─ ...
+├─ empty/
+├─ loading/
+├─ permission-denied/
+├─ cloud-blocked/
+├─ unsupported-media/
+├─ low-confidence/
+├─ identity-conflict/
+├─ project-drift/
+├─ task-partial/
+├─ cancel-and-recover/
+├─ undo-expired/
+└─ adobe-unavailable/
+```
+
+### 10.2 Fixture 内容要求
+
+每个 Fixture 必须包含场景说明、输入命令、初始状态、事件序列、最终 ViewModel、错误码、权限结果、Audit Entry、Undo 或不可撤销原因。
+
+这九项由 `contracts/schemas/fixture/` 定义为 Schema 并强制校验，不依赖人工检查。
+
+### 10.3 覆盖矩阵
+
+`catalog.json` 记录场景 × 实体的覆盖情况，用于度量 UI-5 的非 Happy Path 覆盖率。评审时看矩阵而不是逐个翻文件。
+
+### 10.4 动作成熟度标注
+
+每个可点击动作必须绑定 `capabilityId`，成熟度由 Capability Registry 返回：
+
+```text
+MOCKED
+CONTRACT_DEFINED
+TECHNICALLY_VERIFIED
+DISABLED
+```
+
+视觉稿可以不显示这些文字，但设计评审文档必须记录，且可由脚本从 Registry 直接导出。
+
+## 11. UI 架构
+
+UI 信息架构、页面地图、左侧资源树、中央工作区视图、右侧检查器、底部任务抽屉、首次启动流程、UI 状态体系、核心用户流程、视觉原则和评审清单，全部沿用 v0.1 第 10 至 21、25 节，本版只列增量约束。
+
+### 11.1 增量约束
+
+| 约束 | 理由 |
+| --- | --- |
+| 每个可执行动作绑定 `capabilityId`，可用性与禁用理由来自 Capability Registry | 5.6 |
+| UI 组件内禁止能力组合判断 | 5.1 |
+| UI 只消费 Tier-1 契约 | 8.2 |
+| 枚举展示文案走 i18n 映射，不做大小写转换 | 8.3 |
+| 每个列表与详情视图必须展示或可追溯 `sourceRevisionId` | 8.6 |
+| 帧率相关时间表示只能出现在展示层格式化函数中 | D9 |
+| 错误展示只依据错误码目录，不解析异常字符串 | 8.3 |
+
+### 11.2 沿用的关键设计
+
+以下 v0.1 设计经评审确认正确，明确保留：
+
+- 四区布局：顶部工具栏 40px、左侧资源树 220px、中央自适应、右侧检查器 320px、底部任务抽屉 220px 可折叠、状态栏 24px。
+- 全部直角，`border-radius: 0`；深灰黑白为基础色；蓝青表选中可执行、琥珀表等待确认、红色表失败与破坏性操作；禁止用颜色作为唯一状态表达。
+- 计划视图使用阶段列表，不使用自由画布，不模拟时间线。
+- 素材预览的事件标尺不是剪辑时间线，不显示轨道、片段修剪、转场或关键帧。
+- 人物视图必须避免「系统已经实名识别」的暗示，保留 Unknown 与人工复核。
+- NG 一律使用「候选」措辞。
+- 执行权限与云数据权限是两个独立入口。
+
+## 12. UI-first 开发流程
+
+### UI-0 整体结构
+
+产物：本文档、产品边界、物理架构与进程映射、模块图、页面地图、状态所有权。
+
+退出条件：
+
+- 不存在「UI 直接调用后端或 Adobe」的结构。
+- 产品与 Adobe 边界清楚。
+- **核心编排的运行时归属已冻结**（第 4 节）。
+- **层与进程映射完整**，每层都有明确所在进程。
+- 无产品工程代码产物。
+
+### UI-1 信息架构
+
+产物：页面地图、导航树、主工作区结构、核心流程、状态清单。
+
+退出条件：
+
+- V1 所有核心任务都能映射到页面和入口。
+- 不出现自研 NLE 或 AE 编辑器。
+- 权限与云数据是两个独立入口。
+
+### UI-2 低保真线框
+
+顺序：主素材工作区、搜索结果、素材检查器、AI 计划、权限确认、任务执行、人物审核、审计与撤销、首次启动、设置与诊断。
+
+退出条件：
+
+- 主流程不依赖颜色也能理解。
+- 高风险动作有明确确认点。
+- 所有页面都有空、错、加载和降级位置。
+
+### UI-3 视觉系统
+
+产物：色彩 Token、字体字号、间距、分割线、图标、表格、输入控件、状态徽标、Tooltip、焦点/Hover/Pressed/Disabled。
+
+退出条件：所有圆角为 0；1366x768 无重叠截断；高密度但可扫描；AI、人工、系统、Adobe 来源可区分。
+
+### UI-4 高保真页面
+
+必须完成：素材库、搜索、预览工作台、人物与声纹、NG 与质量、计划、执行、审计、设置、首次启动。
+
+退出条件：所有关键状态都有视觉稿；不只展示成功场景；**所有按钮有真实 Command 对应且绑定 `capabilityId`**。
+
+### UI-5 Mock 交互原型
+
+在契约沙盒（2.3）中完成。
+
+产物：可点击原型、Fixture Catalog、Mock Event Sequence、任务进度与错误注入、权限与撤销演示。
+
+退出条件：
+
+- 关键用户流程可完整走通。
+- Fixture 全部通过契约 Schema 校验（CI）。
+- **权限流程使用真实 Policy Kernel**（2.4），非模拟结果。
+- 沙盒依赖白名单检查通过。
+- 无阻断级交互问题。
+- 原型不会暗示不存在的 Adobe 能力（由 Capability Registry 导出核对）。
+
+### UI-6 Tier-1 契约冻结
+
+冻结 Tier-1 全部内容（8.2）。
+
+退出条件：
+
+- 所有契约对象具备版本字段（8.3）。
+- 枚举命名统一，无手写契约类型（D10）。
+- canonicalization 跨语言测试向量通过。
+- 错误码目录完整，无 `UNMAPPED` 遗留。
+- 权限矩阵穷举测试通过。
+- UI 不依赖 Mock 专用字段（D7）。
+- UI 不依赖任何 Tier-2 内容。
+- 真实 Adapter 可以在不改 UI 语义的情况下替换 Mock。
+
+**Adobe Capability 不在 UI-6 冻结**，改由 M0B 冻结为 Tier-2。
+
+## 13. Phase Gate
+
+每个 Gate 的检查项尽量对应可执行验证，人工评审只兜底。
+
+### Gate A 结构通过
+
+- 产品边界清晰。
+- 层级与依赖方向清晰。
+- **核心编排运行时归属已冻结**。
+- **层与进程映射完整**。
+- 状态所有权唯一，三类语义标注完整。
+- 无产品工程代码。
+
+### Gate B 信息架构通过
+
+- 页面地图完整。
+- 核心流程可达。
+- 权限、错误和降级有入口。
+
+### Gate C UI 原型通过
+
+- 主流程可完整操作。
+- 非 Happy Path 覆盖率达标（由 `fixtures/catalog.json` 矩阵度量）。
+- 无阻断级问题。
+- 全部动作绑定 `capabilityId`，不虚构 Adobe 能力。
+
+### Gate D Tier-1 契约冻结
+
+- Schema 校验、canonicalization 一致性、权限穷举、依赖守卫 D1 至 D10 全部通过。
+- Mock 与 Real Adapter 的替换边界清楚。
+
+### Gate E Tier-2 契约冻结（M0B 后）
+
+- S1、S2、S3 结论已录入 Capability Matrix。
+- 未通过项在 UI 中有对应降级路径且已演示。
+- Tier-2 变更未触发 UI 语义变更。
+
+### Gate F 功能接入
+
+- 每个真实 Adapter 通过 Contract Test。
+- 权限与 Journal 证据完整。
+- 失败、取消和恢复可验证。
+
+### Gate G 发布
+
+- Adobe、时间轴、权限、幂等、禁云和 Journal 达到需求文档的 Go 条件。
+
+## 14. 决策记录
+
+`docs/decisions/` 存放 ADR，记录背景、选项、决策与后果。
+
+M0A 必须建立的 ADR：
+
+| 编号 | 主题 | 状态 |
+| --- | --- | --- |
+| ADR-001 | 核心编排采用 Rust，桌面壳降级为窗口与 IPC 转发 | 本版决定 |
+| ADR-002 | 契约采用语言中立单一真源与代码生成 | 本版决定 |
+| ADR-003 | 契约分为 Tier-1 与 Tier-2，冻结时机分离 | 本版决定 |
+| ADR-004 | M0A 允许契约沙盒，禁令按目的而非技术表述 | 本版决定 |
+| ADR-005 | 读写分离，ViewModel 由 Query Service 生产 | 本版决定 |
+| ADR-006 | Policy Kernel 为纯函数，决策矩阵为数据 | 本版决定 |
+| ADR-007 | 核心许可证 Apache-2.0 或 GPL-3.0-or-later | 待定 |
+| ADR-008 | Tauri 2 与 Electron 的最终选择 | 待定，已移出关键路径 |
+| ADR-009 | 是否缩小首发支持基线 | 待定 |
+| ADR-010 | 云 LLM Provider 最小统一协议 | 待定 |
+| ADR-011 | Premiere UXP 实际可用写 API | 待 S1 |
+| ADR-012 | AE 任意脚本与模板脚本的审批边界 | 待 S2 |
+| ADR-013 | 内部标注数据集、评测脚本、阈值与责任人 | 待定 |
+| ADR-014 | 项目密钥采用 DPAPI/CNG、TPM 包装或其他 | 待 S7 |
+
+ADR-008 因 ADR-001 的壳解耦决策，不再阻塞架构，可安全推迟到 M0B。
+
+## 15. 真实功能接入顺序
+
+Tier-1 与 Tier-2 契约冻结后进入功能实现。
+
+1. Core Host 装配与基础 IPC。
+2. Project、Settings 与 Permission。
+3. Journal、Projection、Task 与 Audit。
+4. 本地文件、SQLite 与素材索引。
+5. 搜索与素材浏览。
+6. ASR、时间轴与 NG。
+7. 人物、声纹与 Active Speaker。
+8. Premiere Adapter。
+9. After Effects Adapter。
+10. LLM Provider 与 Agent Planning。
+11. Undo、Compensation 与 Project Drift。
+12. 安装、升级、诊断与发布。
+
+每接入一个模块：
+
+```text
+Mock Contract Test
+→ Real Adapter Contract Test
+→ Integration Test
+→ UI Fixture Replay
+→ E2E
+→ Visual Regression
+```
+
+## 16. 风险与控制
+
+| 风险 | 控制方式 | 本版变化 |
+| --- | --- | --- |
+| UI 暗示不存在的 Adobe 能力 | Capability Registry 统一裁决，动作强制绑定 `capabilityId` | 由人工评审改为可自动核对 |
+| Mock 漂移 | Fixture 使用正式契约并 CI 校验 | 增加 Fixture 自身 Schema |
+| 跨语言契约漂移 | `contracts/` 单一真源 + codegen + D10 | 本版新增 |
+| 计划哈希失配 | canonicalization 跨语言测试向量 | 本版新增 |
+| UI 写入业务规则 | UI 只发送 Command，Policy 与 Domain 统一处理 | 增加能力判断禁令 |
+| 权限漏判 | Policy Kernel 纯函数 + 矩阵穷举测试 | 由人工场景测试改为穷举证明 |
+| 只设计 Happy Path | Fixture 覆盖矩阵度量 | 由主观判断改为矩阵度量 |
+| 把事件标尺做成隐性时间线 | 禁止轨道、修剪、转场和关键帧控件 | 不变 |
+| 权限混淆 | 执行权限与云权限分区显示 | 不变 |
+| 撤销承诺过强 | UI 显示补偿、快照、过期和不可撤销 | 补 Undo 所有权与端口 |
+| 人物误识别 | 匿名、Unknown、置信度和人工锁定 | 不变 |
+| 后续真实接入重写 UI | Tier-1/Tier-2 分级 + 同 Port | 由「同 Port」升级为「同 Port + 能力集合外置」 |
+| 时间精度累积误差 | D9 禁止帧率表示越层 | 本版新增 |
+| 桌面壳选型变更导致返工 | Core Host 与壳解耦，支持内嵌与 sidecar 两种装配 | 本版新增 |
+
+## 17. 当前阶段交付物
+
+**交付**：
+
+1. 本整体结构文档。
+2. 架构评审报告。
+3. 需求文档 v0.2（已按评审第 6 节同步 Rust Core、契约分级、枚举命名、Capability Registry、状态所有权与待定项清单）。
+4. `contracts/` Tier-1 定义与代码生成配置。
+5. UI 页面地图与状态矩阵。
+6. 线框图清单。
+7. `fixtures/catalog.json` 覆盖矩阵与 Fixture 集。
+8. 契约沙盒工程。
+9. `docs/decisions/` 中 ADR-001 至 ADR-014。
+10. Tier-1 契约冻结清单。
+
+**不交付**：
+
+- 桌面宿主工程。
+- 真实 Adapter。
+- Adobe 插件。
+- 数据库。
+- 模型。
+- 真实 API 调用。
+
+## 18. 下一阶段
+
+进入 UI-1 与 UI-2，同时并行推进契约体系建设：
+
+1. 冻结页面地图与导航。
+2. 建立 `contracts/` 骨架与代码生成管线。
+3. 将权限矩阵与错误码目录录入 `contracts/`。
+4. 绘制主工作区低保真线框。
+5. 绘制素材库、搜索、计划、人物、执行和审计流程。
+6. 为每个页面补齐空、错、加载、权限和降级状态。
+7. 评审通过后进入高保真视觉系统。
+
+以上属于 M0A。Tier-1 契约冻结前不开始 M0B 技术 Spike 或任何真实功能开发；M0B 通过并冻结 Tier-2 后才进入第 15 节的真实功能接入。

@@ -1,5 +1,7 @@
 # 本地 Adobe 媒体制作 Agent 整体结构文档
 
+> 归档状态：历史结构版本，当前结构基线为 [Agent-Media-Production-Overall-Structure-v0.2.md](../../Agent-Media-Production-Overall-Structure-v0.2.md)。v0.2 尚未重述的历史章节仍按其继承说明供追溯使用。
+>
 > 文档版本：0.1  
 > 日期：2026-08-10  
 > 当前阶段：整体结构与 UI 设计准备  

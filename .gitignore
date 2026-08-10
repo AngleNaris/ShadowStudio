@@ -1,0 +1,36 @@
+# Environment and credentials
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Build and dependency output
+node_modules/
+dist/
+build/
+target/
+.venv/
+__pycache__/
+
+# Local runtime data
+.shadowstudio/
+.cache/
+cache/
+tmp/
+temp/
+logs/
+diagnostics/
+*.log
+*.local
+
+# IDE and operating system files
+.idea/
+.vs/
+*.suo
+*.user
+.DS_Store
+Thumbs.db
+Desktop.ini

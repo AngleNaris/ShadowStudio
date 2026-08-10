@@ -1,19 +1,22 @@
 # 本地 Adobe 媒体制作 Agent 需求与技术规格
 
-> 文档版本：0.1  
+> 文档版本：0.2  
 > 日期：2026-08-10  
-> 状态：需求汇总稿，进入技术验证前  
+> 状态：M0A 架构同步稿，Tier-1 契约尚未冻结  
 > 需求负责人：繁星  
 > 文档维护：安蕊阿晨星 / Codex  
-> 基线状态：尚未冻结，M0A 与 M0B 完成后记录文档 SHA-256  
+> 基线状态：Gate D 后记录 Tier-1 基线 SHA-256；Gate E 后追加 Tier-2 Capability Matrix SHA-256（Gate 定义见执行计划）  
 > 目标平台：Windows 11 x64、Adobe Premiere Pro 2025、Adobe After Effects 2025  
-> 关联结构：[Agent-Media-Production-Overall-Structure-v0.1.md](./Agent-Media-Production-Overall-Structure-v0.1.md)
+> 关联结构：[Agent-Media-Production-Overall-Structure-v0.2.md](./Agent-Media-Production-Overall-Structure-v0.2.md)  
+> 执行计划：[Agent-Media-Production-Project-Plan-v0.1.md](./Agent-Media-Production-Project-Plan-v0.1.md)  
+> 修订依据：[Agent-Media-Production-Architecture-Review-v0.1.md](./Agent-Media-Production-Architecture-Review-v0.1.md)
 
 ### 变更记录
 
 | 版本 | 日期 | 内容 |
 | --- | --- | --- |
 | 0.1 | 2026-08-10 | 汇总产品需求、Phase 5 自检、技术栈、验收和实施路线 |
+| 0.2 | 2026-08-10 | 同步架构评审结论：Rust Core Host、Tier-1/Tier-2 契约、Capability Registry、状态所有权和 M0A/M0B 边界；补充 M4 AE 确定性布局原语与验收边界 |
 
 ## 1. 文档目的
 
@@ -53,7 +56,10 @@
 | 撤销 | 有限复合撤销，默认 50 步；Adobe 快照默认保留 10 个 |
 | 人物身份 | V1 仅项目内匿名声纹簇、人脸簇和人工命名 |
 | 开源方向 | 核心项目使用 OSI 意义上的开源许可证 |
-| 开发流程 | 整体结构与契约草案 → UI 设计 → Mock 原型 → 契约冻结 → 真实功能接入 |
+| 核心编排 | Rust Core Host 是权威编排与 Domain 规范实现；桌面壳不承载业务状态 |
+| 桌面壳 | Tauri 2 与 Electron 仅是窗口和 IPC 转发方案，最终选择推迟到 M0B |
+| 契约 | `contracts/` 是语言中立单一真源；Tier-1 在 M0A 冻结，Tier-2 在 M0B 冻结 |
+| 开发流程 | 整体结构与契约草案 → UI 设计 → Mock 原型 → Tier-1 冻结 → M0B Spike → Tier-2 冻结 → 真实功能接入 |
 
 ## 4. Phase 5 方案自检与修正
 
@@ -322,11 +328,11 @@ V1 必须覆盖以下流程：
 
 | 权限 | 允许 | 禁止 |
 | --- | --- | --- |
-| 只读计划 | 读取素材、建立私有缓存、分析、搜索、生成 pending 建议和计划 | 修改用户素材、确认权威标签、修改 Adobe 工程 |
+| 只读计划 | 读取素材、建立私有缓存、分析、搜索、生成 `PENDING` 建议和计划 | 修改用户素材、确认权威标签、修改 Adobe 工程 |
 | 执行前询问 | 在用户确认后提交本地变更和调用 Adobe | 未确认的写入、覆盖、删除和脚本执行 |
 | 完全访问 | 在授权项目和已签名工具范围内自动执行非破坏性任务 | OS 管理员级任意访问、静默删除、覆盖人工确认、绕过云数据权限 |
 
-只读计划模式允许写入应用私有缓存和临时索引，但这些结果必须保持 `pending`，不得成为用户项目的权威状态。
+只读计划模式允许写入应用私有缓存和临时索引，但这些结果必须保持 `PENDING`，不得成为用户项目的权威状态。
 
 #### 动作级权限矩阵
 
@@ -662,12 +668,12 @@ V1 不建立跨项目注册声纹库，也不允许把项目内样本隐式复�
 系统必须支持以下状态：
 
 ```text
-visible_audible
-visible_inaudible
-offscreen
-overlap
-ambiguous
-unknown
+VISIBLE_AUDIBLE
+VISIBLE_INAUDIBLE
+OFFSCREEN
+OVERLAP
+AMBIGUOUS
+UNKNOWN
 ```
 
 系统应该组合：
@@ -711,10 +717,10 @@ unknown
 
 ### 16.7 人工优先
 
-- 人工确认必须进入 `confirmed` 状态。
-- 人工确认可以设置为 `locked`。
+- 人工确认必须进入 `CONFIRMED` 状态。
+- 人工确认可以设置为 `LOCKED`。
 - 模型重跑不得覆盖锁定结果。
-- 新模型结果只能产生新的 proposal。
+- 新模型结果只能产生新的 `PROPOSED` 候选。
 - 人工覆盖 AI 时必须保留原始 AI 证据。
 
 ## 17. Agent 与工具渐进式披露
@@ -789,14 +795,15 @@ LLM 不得直接输出任意系统命令、任意文件路径或可直接执行�
 {
   "planVersion": "1",
   "schemaVersion": "1",
+  "canonicalizationVersion": "1",
   "intent": "roughcut_dialogue",
   "sourceSnapshot": {"projectFingerprint": "sha256:..."},
   "assumptions": [],
   "steps": [],
   "outputs": [],
-  "riskClass": "low",
+  "riskClass": "LOW",
   "requiredPermissions": [],
-  "rollbackStrategy": {"mode": "compensate"},
+  "rollbackStrategy": {"mode": "COMPENSATE"},
   "expiresAt": "2026-08-10T12:00:00Z"
 }
 ```
@@ -819,6 +826,49 @@ LLM 不得直接输出任意系统命令、任意文件路径或可直接执行�
 ```
 
 计划必须按照带版本号的 canonicalization 规则计算 JSON SHA-256。执行前必须验证 `canonicalizationVersion` 和计划哈希，防止批准后被修改。
+
+### 18.4 AE 确定性布局 Step
+
+LLM 只描述布局意图、目标对象和约束，不直接猜测每个图层的 Position 或 Scale。确定性 MotionPlan 编译器必须基于 Comp 尺寸、图层边界、像素长宽比、锚点和已冻结的坐标规则计算最终几何参数。
+
+V1 规划以下受限原语，具体 `supportedTasks`、参数枚举、坐标空间和误差门槛由 S2 验证后作为 Tier-2 冻结：
+
+- `ae.layout.align`
+- `ae.layout.distribute`
+- `ae.layout.grid`
+- `ae.layout.fit_to_cell`
+- `ae.layout.equalize_size`
+- `ae.layout.set_gap`
+- `ae.layout.center_in_comp`
+
+两列四行照片布局的候选 Step：
+
+```json
+{
+  "id": "step-ae-layout-001",
+  "type": "ae.layout.grid",
+  "inputs": {
+    "targetCompId": "comp-agent-v001",
+    "layerIds": ["layer-01", "layer-02", "layer-03", "layer-04", "layer-05", "layer-06", "layer-07", "layer-08"],
+    "columns": 2,
+    "rows": 4,
+    "order": "ROW_MAJOR",
+    "gapX": 80,
+    "gapY": 60,
+    "padding": 120,
+    "unit": "COMP_PIXEL",
+    "fitMode": "COVER",
+    "preserveAspectRatio": true,
+    "targetPolicy": "DUPLICATE_COMP"
+  },
+  "preconditions": ["NO_UNRESOLVED_TRANSFORM_CONFLICT"],
+  "expectedEffects": ["CREATE_AGENT_COMP_COPY", "UPDATE_LAYER_POSITION", "UPDATE_LAYER_SCALE"],
+  "idempotencyKey": "ae-layout-grid-...",
+  "evidenceRequired": ["LAYOUT_PREVIEW", "TRANSFORM_READBACK", "SOURCE_COMP_UNCHANGED"]
+}
+```
+
+`FIT` 必须完整显示素材，允许 Cell 留空；`COVER` 必须填满 Cell，允许裁切。不同宽高比素材应该先进入统一 Cell Precomp，再执行 `FIT` 或 `COVER`，以避免直接缩放源图层造成不可预测的可见区域差异。
 
 ## 19. Premiere Pro 集成
 
@@ -847,6 +897,8 @@ LLM 不得直接输出任意系统命令、任意文件路径或可直接执行�
 ```
 
 `supportsDryRun` 和 `supportsCompensation` 必须由实际桥接能力动态报告，示例值不构成承诺。
+
+`BridgeCapabilities` 是 Capability Registry 的 Tier-2 运行时数据源，不是 UI 直接消费的接口。每个 UI 可执行动作必须绑定 `capabilityId`；可用性、禁用原因、降级工件和权限约束由 Registry 统一计算。Tier-1 只冻结 CapabilityDescriptor 元模型，具体 `supportedTasks`、dry-run、补偿和降级条目在 S1/S2/S3 后冻结。
 
 ### 19.3 非破坏性执行
 
@@ -900,6 +952,8 @@ RECOVERY_REQUIRED
 - 编辑前默认创建项目副本或新 Comp。
 - 建议命名 `Agent Copy yyyyMMdd-HHmm` 和 `Agent Comp v001`。
 - 不覆盖用户已有 Comp。
+- 自动布局默认在 `Agent Comp v001` 或递增版本的 Agent Comp 中执行；修改用户既有 Comp 或图层始终保持 `ASK`。
+- 已有 Position/Scale 关键帧、表达式、父子关系或 3D 图层必须先检测并进入布局预览，禁止静默覆盖或按普通 2D 图层处理。
 - `aerender` 只读取受控项目副本或已确认工程。
 
 ### 20.3 脚本安全
@@ -914,34 +968,46 @@ RECOVERY_REQUIRED
 - 创建或复制 Comp。
 - 导入和整理 Footage。
 - 按模板创建标题、字幕或简单信息图。
+- 对选定图层执行对齐、等距分布、固定行列网格、统一尺寸、固定间距和 Comp 居中。
+- 将不同宽高比图片放入统一 Cell Precomp，并按 `FIT` 或 `COVER` 规则适配。
 - 批量重命名和分组。
 - 检查缺失素材、表达式和字体。
 - 生成渲染任务并调用 `aerender`。
 - 返回日志、产物和失败位置。
 
+### 20.5 布局执行与回读
+
+- 执行前必须展示 Comp 尺寸、目标图层、排序、行列数、边距、水平/垂直间距、`FIT`/`COVER`、预计 Position/Scale 以及将创建的 Cell Precomp。
+- 布局计算使用 Comp 坐标和明确的像素单位；旋转、非中心锚点、不同像素长宽比、父级变换和 3D 坐标必须进入 S2 Fixture，不得依靠视觉近似。
+- 已有 Position/Scale 关键帧或表达式时，默认返回结构化冲突并保持 `ASK`；除非受限原语明确声明保留或重映射策略，否则不得覆盖。
+- 父子图层必须保持 `parentId`，并区分 local/world transform。S2 未证明安全支持的父级或 3D 场景必须将对应 Capability 标记为 `PLAN_ONLY` 或 `DISABLED`。
+- 执行后必须回读 `projectFingerprint`、Comp ID、Layer ID、Position、Scale、Anchor、`parentId`、3D 状态以及关键帧/表达式摘要，并与批准的预期效果比较。
+- 布局位置和间距的暂定绝对误差不高于 0.5 Comp 像素，最终门槛由 S2 冻结。超差、对象漂移或回读不一致必须停止后续写入并返回 `PROJECT_DRIFT` 或 `RECOVERY_REQUIRED`。
+- 相同 `planHash` 与 `idempotencyKey` 重试不得重复创建 Agent Comp、Cell Precomp 或图层；拒绝、冲突和未授权结果必须保持 0 个 Adobe 写副作用。
+
 ## 21. 系统架构
 
 ```mermaid
 flowchart LR
-    UI["Desktop UI"] --> CORE["Agent Host / Orchestrator"]
+    USER["用户"] --> SHELL["P1 Desktop Shell"]
+    SHELL --> CORE["P2 Rust Core Host"]
     CORE --> LLM["LLM API Gateway"]
-    CORE --> MODEL["Local Model Service"]
-    CORE --> DATA["SQLite + Artifact Store"]
-    CORE --> EXEC["Plan Compiler / Executor"]
-    EXEC --> PR["Premiere UXP Bridge"]
-    EXEC --> AE["AE Script Bridge"]
+    CORE --> MODEL["P3 Local Model Worker"]
+    CORE --> DATA["SQLite Journal + Projection"]
+    CORE --> PR["P4 Premiere UXP Bridge"]
+    CORE --> AE["P5 AE Script Runner"]
     MODEL --> MEDIA["FFmpeg / OpenCV / ONNX Runtime"]
 ```
 
 ### 21.1 进程边界
 
-建议进程：
+进程归属已经冻结：
 
-- Desktop Shell。
-- Agent Host 和任务编排器。
-- 本地模型服务。
-- Adobe Bridge Host。
-- 受控的 `afterfx` 与 `aerender` 子进程。
+- **P1 Desktop Shell**：窗口、WebView、IPC 转发和自动更新；不得承载业务状态。
+- **P2 Rust Core Host**：权威编排、Domain、Policy、Journal、Projection、Task、Undo 和 Capability Registry。
+- **P3 Model Worker**：Python 本地媒体模型，按需启停并受资源配额约束。
+- **P4 Premiere Bridge**：运行在 Premiere 进程内的 UXP 插件，不属于本应用可终止进程。
+- **P5 AE Script Runner**：本任务启动并可证明归属的 `afterfx` / `aerender` 单任务进程。
 
 每个任务必须使用独立 `jobId`、临时目录、日志上下文和资源配额。
 
@@ -981,20 +1047,23 @@ SUCCEEDED
 - 已发送到 Adobe 的步骤必须等待明确结果，或进入 `PARTIAL` / `RECOVERY_REQUIRED`。
 - 应用重启后必须检测孤儿 Job、端口、临时目录和本任务可归属进程。
 - 资源配额超限时任务必须暂停或失败，不得无界增长。
+- Plan 与 Task 状态的权威事实只存在于 Journal；Projector 产生可重建的派生投影。
+- Orchestrator 只拥有状态迁移决策权，不拥有状态本身。
+- 每次迁移必须以“追加事件 + 更新投影”的方式在同一 SQLite 事务内提交。
 
 ### 21.4 桌面技术栈
 
-候选推荐，只有在 M0B 桌面壳 Spike 通过后才转为固定主栈：
+核心运行时与桌面壳选型分开处理：
 
-- Tauri 2。
-- React 和 TypeScript。
-- Rust 负责权限、进程、文件系统、更新和核心编排。
+- **已冻结**：Rust Core Host 负责权限、进程、文件系统、核心编排、Domain、Journal、Projection 和 Capability Registry。
+- **已冻结**：React 和 TypeScript 负责 Presentation，只消费 `contracts/` 生成的 Tier-1 类型。
+- **M0B 待定**：Tauri 2 或 Electron 作为窗口与 IPC 转发壳；不得承载业务状态。
 - Python 3.11 或 3.12 负责本地媒体模型。
 - UXP JavaScript/TypeScript 负责 Premiere 插件。
 - ExtendScript 负责 AE 原子操作。
-- SQLite WAL 负责本地状态。
+- SQLite WAL 作为 M0B 后真实实现阶段的本地状态目标；M0A 不创建或接入数据库。
 
-Electron 可以作为 Spike 对照方案。如果 Tauri sidecar、GPU worker 或 UXP 调试成本明显高于收益，可以改用 Electron，但不得同时长期维护两套桌面壳。
+Core Host 支持内嵌与 Sidecar 两种装配，但边界契约保持一致。Electron 作为 M0B Spike 对照方案；如果 Tauri sidecar、GPU worker 或 UXP 调试成本明显高于收益，可以选择 Electron，但不得同时长期维护两套桌面壳。
 
 ## 22. 媒体处理技术栈
 
@@ -1146,7 +1215,7 @@ SQLite 本身不视为加密边界。Embedding Blob 必须使用项目级数据�
 所有变更必须标记：
 
 ```text
-human | ai | system | adobe
+HUMAN | AI | SYSTEM | ADOBE
 ```
 
 并记录 actor ID、时间、baseRevision、模型或工具版本、证据和操作来源。
@@ -1171,7 +1240,7 @@ SpeakingEvent {
   }
   evidenceRefs: string[]
   revisionId: string
-  actorType: "human" | "ai" | "system" | "adobe"
+  actorType: "HUMAN" | "AI" | "SYSTEM" | "ADOBE"
 }
 ```
 
@@ -1407,6 +1476,7 @@ V1 正式性能测试使用：
 | Active Speaker | Precision 不低于 0.90，未过自动阈值的结果全部进入审核 |
 | NG 技术类 | Precision 不低于 0.85，所有结果可复核 |
 | Premiere fixture | 固定流程成功率不低于 95% |
+| AE 布局 fixture | 2 列 × 4 行固定间距布局全部通过；位置与间距绝对误差暂定不高于 0.5 Comp 像素 |
 | 幂等 | 重试重复对象数量为 0 |
 | 权限 | 未授权动作数量为 0 |
 | 云阻断 | 禁云策略下项目数据离机字节数为 0 |
@@ -1437,11 +1507,15 @@ V1 正式性能测试使用：
 
 ### S2 After Effects
 
-验证 ExtendScript、`afterfx.exe -r`、`aerender`、项目副本、Comp 创建、错误回传和子进程回收。
+验证 ExtendScript、`afterfx.exe -r`、`aerender`、项目副本、Comp 创建、错误回传、子进程回收，以及确定性图层布局的坐标、冲突和回读边界。
 
 通过条件：
 
 - 只修改 Agent 创建的副本或 Comp。
+- 固定 Fixture 能将 8 张不同比例照片按 2 列 × 4 行、指定边距与固定间距排入 Agent Comp，并分别通过 `FIT` 与 `COVER` 场景；Position、Scale 和间距误差不超过冻结门槛。
+- 用户原 Comp 保持不变；相同 `planHash` 与 `idempotencyKey` 重试不新增 Comp、Cell Precomp 或图层。
+- 已有 Position/Scale 关键帧或表达式时不得静默覆盖，必须返回冲突预览并保持 `ASK`。
+- 父子关系必须保持；S2 未证明支持的父级坐标或 3D 图层必须标记为 `PLAN_ONLY` 或 `DISABLED`，不得静默降为 2D。
 - 脚本错误必须返回结构化错误和失败步骤。
 - 取消后不得遗留本任务可归属的 `afterfx`、`aerender` 或辅助进程。
 - 无法证明进程归属时不得终止用户 Adobe 进程。
@@ -1482,13 +1556,16 @@ V1 正式性能测试使用：
 - 选定核心许可证。
 - 完成整体结构、页面地图、状态矩阵和 UI-first 流程。
 - 完成低保真、高保真和 Mock 原型评审。
-- 冻结权限矩阵、计划 Schema、operation journal 和 UI Contracts。
+- 建立 `contracts/`、错误码目录、权限矩阵、canonicalization 测试向量、Fixture Catalog 和 ADR。
+- 允许实现无外部 IO 的 Rust Domain/Application/Policy 纯逻辑与浏览器契约沙盒；禁止桌面宿主、真实 Adapter、Adobe 插件、数据库和真实模型/API 接入。
+- 冻结 Tier-1：权限矩阵、Command/Event/Error/ViewModel、Task State、Plan 能力无关部分、operation journal 契约和 CapabilityDescriptor 元模型。
 
 ### M0B UI 后技术验证
 
 - 在 UI 契约冻结后完成 S1 至 S3。
 - 完成桌面宿主、Sidecar、IPC 和 Windows 进程归属的选型 Spike。
 - 根据真实 Adobe 和时间轴证据更新 Capability Matrix。
+- 冻结 Tier-2：具体 `supportedTasks`、dry-run、补偿、Premiere/AE 任务和降级工件条目。
 - Spike 不通过时保留 UI 中的计划与标准工件降级路径，不启用直接执行。
 
 ### M1 本地素材库
@@ -1517,6 +1594,8 @@ V1 正式性能测试使用：
 
 - MotionPlan。
 - 受限脚本。
+- 确定性布局原语：对齐、等距分布、固定行列网格、统一尺寸、固定间距、Comp 居中和 `FIT`/`COVER`。
+- 布局预览、Transform 冲突处理、Agent Comp 副本、执行后回读与幂等验证。
 - Comp 副本和工程整理。
 - `aerender` 任务。
 
@@ -1578,14 +1657,18 @@ V1 正式性能测试使用：
 
 ## 37. 待 M0A / M0B 最终定案
 
-- 核心许可证采用 `Apache-2.0` 还是 `GPL-3.0-or-later`。
-- Tauri 2 与 Electron 的最终选择。
-- 是否缩小第 8.4 节的首发支持基线。
-- 云 LLM Provider 的最小统一协议。
-- Premiere UXP 25.6.x 的实际可用写 API。
-- AE 任意脚本与模板脚本的审批边界。
-- 内部标注数据集、评测脚本、样本规模、阈值和验收责任人。
-- 项目密钥使用 DPAPI/CNG、TPM 包装或其他实现的最终选择。
+| ADR | 决策 | 截止 Gate |
+| --- | --- | --- |
+| ADR-007 | 核心许可证采用 `Apache-2.0` 还是 `GPL-3.0-or-later` | Gate A |
+| ADR-008 | Tauri 2 与 Electron 的最终选择 | Gate E |
+| ADR-009 | 是否缩小第 8.4 节的首发支持基线 | Gate A |
+| ADR-010 | 云 LLM Provider 的最小统一协议 | Gate D |
+| ADR-011 | Premiere UXP 25.6.x 的实际可用写 API | Gate E / S1 |
+| ADR-012 | AE 任意脚本、模板脚本与布局原语的审批和 Transform 冲突边界 | Gate E / S2 |
+| ADR-013 | 内部标注数据集、评测脚本、样本规模、阈值和验收责任人 | 对应 S4-S6 启动前 |
+| ADR-014 | 项目密钥使用 DPAPI/CNG、TPM 包装或其他实现 | S7 启动前 |
+
+ADR 的提出、影响分析、评审、批准和跨文档同步规则由项目计划定义。未在截止 Gate 前完成的 ADR 会阻断对应 Gate，不得以“后续再定”绕过。
 
 ## 38. 术语
 
@@ -1683,6 +1766,6 @@ V1 正式性能测试使用：
 
 ## 41. 下一步
 
-当前先完成 M0A，不创建实际应用代码。下一步依次完成页面地图确认、低保真线框、高保真视觉稿、Mock 交互原型和 UI Contract 冻结。
+当前先完成 M0A，不创建桌面宿主、真实 Adapter、Adobe 插件、数据库、真实模型服务或外部 API 接入。允许完成 `contracts/`、Fixture、ADR、无外部 IO 的 Rust Domain/Application/Policy 纯逻辑，以及浏览器契约沙盒。下一步依次完成页面地图确认、低保真线框、高保真视觉稿、Mock 交互原型和 Tier-1 契约冻结。
 
-UI Contract 冻结后进入 M0B，并开始 S1 至 S3 技术验证。人物身份、自适应采样和 NG 模型在后续功能接入阶段进行数据集 Spike；未经评测不得写成“可靠自动识别”或“全自动剪辑”的发布承诺。
+Tier-1 契约冻结后进入 M0B，并开始 S1 至 S3 技术验证；完成后冻结 Tier-2 Capability Matrix。人物身份、自适应采样和 NG 模型在后续功能接入阶段进行数据集 Spike；未经评测不得写成“可靠自动识别”或“全自动剪辑”的发布承诺。
