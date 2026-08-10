@@ -2,9 +2,9 @@
 
 > 文档版本：0.1  
 > 日期：2026-08-10  
-> 当前阶段：M0A 规划与结构基线  
+> 当前阶段：M0A-04 低保真 UI
 > 计划状态：READY_FOR_REVIEW  
-> 当前执行约束：本轮只完善文档，不创建应用代码、脚手架、插件、数据库或模型服务  
+> 当前执行约束：只允许文档与无依赖静态低保真原型；不创建应用工程、插件、数据库、模型、网络或真实 Adapter
 > 产品负责人：繁星  
 > 文档维护：安蕊阿晨星 / Codex  
 > 关联需求：[Agent-Media-Production-Requirements-v0.2.md](./Agent-Media-Production-Requirements-v0.2.md)  
@@ -60,14 +60,15 @@
 | 云数据权限 | 与执行权限正交，默认禁用 |
 | Adobe 写入 | 必须预检、授权、执行、回读、审计和恢复 |
 | AE 自动布局 | M4 交付受限的确定性布局原语；具体坐标空间、冲突策略和任务清单由 S2/Tier-2 冻结 |
+| 核心许可证 | `Apache-2.0` |
+| V1 UI 范围 | 完整 V1 页面一次设计，真实功能按里程碑分阶段实现 |
+| UI 扩展 | 注册式导航、工作区和检查器；全局任务与状态槽位保持稳定 |
 
 ### 3.2 尚未确定
 
 | ADR | 决策 | 截止点 | 未完成时的处理 |
 | --- | --- | --- | --- |
-| ADR-007 | `Apache-2.0` 或 `GPL-3.0-or-later` | Gate A | Gate A 不通过 |
 | ADR-008 | Tauri 2 或 Electron | Gate E | 不创建正式桌面壳 |
-| ADR-009 | V1 首发格式与功能基线是否缩小 | Gate A | 采用更小保守基线 |
 | ADR-010 | 云 LLM Provider 最小协议 | Gate D | Tier-1 不冻结 LLM 计划入口 |
 | ADR-011 | Premiere UXP 可用写能力 | Gate E / S1 | 只输出 EDL/XML/JSON |
 | ADR-012 | AE 模板脚本、布局原语与任意脚本审批边界 | Gate E / S2 | 只输出脚本与 MotionPlan 工件 |
@@ -83,24 +84,26 @@
 | C2 契约落地 | 规则已定义，产物未建立 | M0A-03、M0A-07、M0A-09 |
 | H8 错误码目录 | 规则已定义，目录未建立 | M0A-03 |
 | M2 架构守卫 | 检查原则已定义，脚本未建立 | M0A-09 |
-| M6 ADR | 清单已定义，ADR 文件未建立 | M0A-01 |
+| M6 ADR | ADR-001 至 ADR-010 已建立；ADR-011 至 ADR-014 按 Spike 截止点待建立 | M0A-01 与对应 Spike |
 
 ## 4. 当前执行模式
 
-当前进入 **PLAN-01 文档闭环**，只允许：
+PLAN-01 与 Gate A 已完成，当前进入 **M0A-04 低保真 UI**。当前允许：
 
-- 同步需求与结构口径。
-- 完善项目计划、范围、Gate、WBS、风险和追踪规则。
-- 明确后续 UI、契约、Spike 和实现任务。
+- 同步需求、结构、计划、ADR、范围与 Gate 证据。
+- 完成 M0A-02 信息架构和 M0A-03 Tier-1 契约目录设计。
+- 创建无需安装依赖、无需开发服务器的静态低保真 UI。
+- 使用固定内存数据演示导航、面板折叠、状态、权限和降级位置。
 
 当前不允许：
 
-- 创建 `contracts/`、`crates/`、`apps/`、`workers/` 或 `bridges/` 工程。
+- 创建 `contracts/` 真源、`crates/`、`apps/`、`workers/` 或 `bridges/` 工程。
 - 创建 React、Rust、Python、UXP、ExtendScript 或数据库代码。
 - 安装项目依赖。
+- 接入文件系统、SQLite、网络、云 LLM、模型或 Adobe。
 - 启动开发服务器、模型、Adobe 自动化或持续进程。
 
-PLAN-01 通过后，繁星可以单独批准进入 M0A 的 UI/契约产物阶段。结构文档允许 M0A 后期建设契约沙盒和纯逻辑实现，不代表本轮自动开始编码。
+低保真评审通过后才能进入 M0A-05 视觉系统。结构文档允许 M0A 后期建设契约沙盒和纯逻辑实现，不代表本轮自动开始这些代码工作包。
 
 ## 5. 范围基线
 
@@ -187,23 +190,23 @@ EV-<GATE或MILESTONE>-<三位序号>
 | PLAN-01-01 | 恢复历史决策 | 指定会话 | 决策摘要 | 产品边界和 UI-first 顺序无遗漏 | ACCEPTED |
 | PLAN-01-02 | 审查建议落实核对 | Review v0.1、Structure v0.2 | 解决状态矩阵 | C/H/M 全部归类 | ACCEPTED |
 | PLAN-01-03 | 需求口径同步 | Requirements v0.1、Structure v0.2 | Requirements v0.2 | Rust、Tier、枚举、所有权、Registry 一致 | ACCEPTED |
-| PLAN-01-04 | 可执行项目计划 | 三份当前文档 | 本文档 | WBS、Gate、证据、RACI、风险、发布闭合 | READY_FOR_REVIEW |
+| PLAN-01-04 | 可执行项目计划 | 三份当前文档 | 本文档 | WBS、Gate、证据、RACI、风险、发布闭合 | ACCEPTED |
 
 ### 7.2 M0A 结构、契约与 UI 基线
 
-| WP | 工作 | 前置 | 主要产物 | 核心验收 |
-| --- | --- | --- | --- | --- |
-| M0A-01 | Gate A 决策准备 | PLAN-01 | ADR-001 至 ADR-010、范围基线、CR 模板 | ADR-007/009 有决定；其余有截止点 |
-| M0A-02 | 信息架构 | Gate A | 页面地图、导航树、核心流程、状态矩阵 | V1 任务全部有入口；不出现隐性 NLE |
-| M0A-03 | Tier-1 契约目录设计 | Gate A | Schema 清单、枚举、错误码、Policy Matrix、canonicalization 规范 | 契约对象、版本、生产者、消费者完整 |
-| M0A-04 | 低保真线框 | M0A-02 | 主工作区与关键流程线框 | 空、错、加载、权限、降级均有位置 |
-| M0A-05 | 视觉系统 | M0A-04 | Token、组件状态、工业风规范 | 全直角；1366x768 无重叠；键盘焦点清晰 |
-| M0A-06 | 高保真关键页 | M0A-03 至 05 | 素材、搜索、计划、人物、执行、审计、设置 | 每个动作对应 Command 与 `capabilityId` |
-| M0A-07 | Fixture 与覆盖设计 | M0A-03、M0A-06 | `catalog.json` 设计、场景清单、事件序列 | 非 Happy Path 覆盖矩阵完整 |
-| M0A-08 | 契约沙盒 | M0A-03、M0A-07 | 浏览器原型、Mock Adapter、错误注入 | 只依赖契约生成物、Fixture、Mock |
-| M0A-09 | Tier-1 验证与冻结 | M0A-03、M0A-08 | D1-D10 守卫、权限穷举、哈希向量、S7 契约级验证、S8 工具契约边界、冻结清单 | Gate D 全部证据通过 |
+| WP | 工作 | 前置 | 主要产物 | 核心验收 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| M0A-01 | Gate A 决策准备 | PLAN-01 | ADR-001 至 ADR-010、范围基线、CR 模板 | ADR-007/009 有决定；其余有截止点 | ACCEPTED |
+| M0A-02 | 信息架构 | Gate A | 页面地图、导航树、核心流程、状态矩阵 | V1 任务全部有入口；不出现隐性 NLE | READY_FOR_REVIEW |
+| M0A-03 | Tier-1 契约目录设计 | Gate A | Schema 清单、枚举、错误码、Policy Matrix、canonicalization 规范 | 契约对象、版本、生产者、消费者完整 | READY_FOR_REVIEW |
+| M0A-04 | 低保真线框 | M0A-02 | [主工作区与关键流程线框](./docs/ui/low-fidelity/index.html)、[验证证据](./docs/verification/EV-M0A-04-001.md) | 空、错、加载、权限、降级均有位置 | READY_FOR_REVIEW |
+| M0A-05 | 视觉系统 | M0A-04 | Token、组件状态、工业风规范 | 全直角；1366x768 无重叠；键盘焦点清晰 | NOT_STARTED |
+| M0A-06 | 高保真关键页 | M0A-03 至 05 | 素材、搜索、计划、人物、执行、审计、设置 | 每个动作对应 Command 与 `capabilityId` | NOT_STARTED |
+| M0A-07 | Fixture 与覆盖设计 | M0A-03、M0A-06 | `catalog.json` 设计、场景清单、事件序列 | 非 Happy Path 覆盖矩阵完整 | NOT_STARTED |
+| M0A-08 | 契约沙盒 | M0A-03、M0A-07 | 浏览器原型、Mock Adapter、错误注入 | 只依赖契约生成物、Fixture、Mock | NOT_STARTED |
+| M0A-09 | Tier-1 验证与冻结 | M0A-03、M0A-08 | D1-D10 守卫、权限穷举、哈希向量、S7 契约级验证、S8 工具契约边界、冻结清单 | Gate D 全部证据通过 | NOT_STARTED |
 
-当前 PLAN-01 不执行 M0A-08 或任何代码型工作包。
+当前 M0A-04 不执行 M0A-08、`contracts/` 真源或任何真实功能代码工作包。静态 HTML 只用于低保真交互走查。
 
 M0A-01 是 Gate A 的准备工作，不是 Gate A 通过后的任务。Gate A 通过后才启动 M0A-02 与 M0A-03。本计划额外要求 ADR-007/009 在 Gate A 前完成，属于对整体结构 v0.2 Gate A 最低条件的加严。
 
@@ -365,7 +368,7 @@ S1、S2、S3 和桌面壳 Spike 应并行。M4 的 AE 独立链路可以在 M3 �
 
 | Gate | Entry | Exit | 必需证据 | No-Go 动作 |
 | --- | --- | --- | --- | --- |
-| Gate A 结构 | PLAN-01 与 M0A-01 完成 | 范围、核心架构、ADR-007/009、所有权明确 | 决策表、架构图、冲突检查 | 返回文档修订 |
+| Gate A 结构 | PLAN-01 与 M0A-01 完成 | 范围、核心架构、ADR-007/009、所有权明确 | [EV-GATE-A-001](./docs/verification/EV-GATE-A-001.md) | `PASSED` |
 | Gate B 信息架构 | Gate A | 页面、入口、状态和核心流程完整 | 页面地图、流程图、状态矩阵 | 不进入高保真 |
 | Gate C UI 原型 | Gate B | 主流程和非 Happy Path 可操作 | 原型走查、Fixture 覆盖矩阵、视觉检查 | 修正交互或能力暗示 |
 | Gate D Tier-1 | Gate C | Schema、枚举、错误、Policy、哈希、D1-D10 通过 | CI 报告、冻结清单、基线 SHA | 不启动 M0B |
@@ -543,17 +546,14 @@ ADR 必须包含背景、约束、候选方案、决定、后果、验证方式�
 
 ## 18. 接下来执行顺序
 
-当前文档阶段完成后，按以下顺序推进，未经繁星明确进入下一阶段前不创建实际工程：
+当前已完成 Gate A，并将 M0A-02 至 M0A-04 推进到评审。后续顺序：
 
-1. 评审并接受 Requirements v0.2 与本计划。
-2. 完成 ADR-007、ADR-009，冻结 Gate A 所需范围。
-3. 产出 UI 页面地图、导航树和状态矩阵。
-4. 产出 Tier-1 契约对象清单、错误码目录设计和 Policy Matrix 设计。
-5. 产出主工作区、搜索、计划、权限、执行和审计低保真线框。
-6. 完成 UI 视觉系统与高保真关键页。
-7. 设计 Fixture Catalog 与非 Happy Path 覆盖矩阵。
-8. 获得进入代码型 M0A 工作包的明确批准后，再创建契约沙盒和纯逻辑实现。
-9. Gate D 通过后开始 M0B S1-S3。
+1. 评审信息架构、Tier-1 目录设计和低保真 UI。
+2. 通过后进入 M0A-05 视觉系统。
+3. 完成 M0A-06 高保真关键页。
+4. 设计 Fixture Catalog 与非 Happy Path 覆盖矩阵。
+5. 获得进入代码型 M0A 工作包的明确批准后，再创建契约真源、契约沙盒和纯逻辑实现。
+6. Gate D 通过后开始 M0B S1-S3。
 
 ## 19. 本计划验收
 

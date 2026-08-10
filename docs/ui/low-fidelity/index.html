@@ -1,0 +1,3779 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShadowStudio M0A-04 Low-Fidelity UI</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0d0f;
+      --surface-0: #101417;
+      --surface-1: #151a1e;
+      --surface-2: #1b2227;
+      --surface-3: #232c32;
+      --line: #303a41;
+      --line-strong: #47535b;
+      --text: #edf0f1;
+      --text-soft: #b7c0c5;
+      --muted: #7f8b92;
+      --accent: #39c2d2;
+      --accent-strong: #77d7e2;
+      --amber: #dfa84f;
+      --red: #dc626b;
+      --green: #65bd88;
+      --blue: #6e9fe8;
+      --nav-width: 220px;
+      --inspector-width: 320px;
+      --drawer-height: 220px;
+      --topbar-height: 40px;
+      --statusbar-height: 24px;
+      --mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+      --sans: Bahnschrift, "DIN Alternate", "Microsoft YaHei UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      border-radius: 0 !important;
+      letter-spacing: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button,
+    select,
+    input {
+      min-width: 0;
+    }
+
+    button {
+      color: var(--text);
+      background: var(--surface-1);
+      border: 1px solid var(--line);
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--surface-2);
+      border-color: var(--line-strong);
+    }
+
+    button:active {
+      background: var(--surface-3);
+    }
+
+    button:disabled {
+      color: #69747a;
+      background: #12171a;
+      border-color: #252e33;
+      cursor: not-allowed;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    input,
+    select {
+      color: var(--text);
+      background: #0f1417;
+      border: 1px solid var(--line);
+      height: 28px;
+      padding: 0 8px;
+    }
+
+    select {
+      cursor: pointer;
+    }
+
+    .app-shell {
+      width: 100%;
+      height: 100vh;
+      display: grid;
+      grid-template-rows:
+        var(--topbar-height)
+        minmax(0, 1fr)
+        var(--drawer-height)
+        var(--statusbar-height);
+      background: var(--bg);
+    }
+
+    .app-shell.nav-collapsed {
+      --nav-width: 48px;
+    }
+
+    .app-shell.inspector-collapsed {
+      --inspector-width: 0px;
+    }
+
+    .app-shell.drawer-collapsed {
+      --drawer-height: 36px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 172px 172px minmax(220px, 1fr) auto;
+      align-items: stretch;
+      min-width: 0;
+      border-bottom: 1px solid var(--line-strong);
+      background: #0e1215;
+      overflow: hidden;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 0 10px;
+      min-width: 0;
+      border-right: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      color: #071012;
+      background: var(--accent);
+      font-size: 10px;
+      font-weight: 900;
+    }
+
+    .project-switch {
+      height: 40px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-width: 0 1px 0 0;
+      border-color: var(--line);
+      background: #11171a;
+      text-align: left;
+    }
+
+    .project-switch span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .global-search {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 5px 8px;
+      border-right: 1px solid var(--line);
+      color: var(--muted);
+    }
+
+    .global-search input {
+      width: 100%;
+      height: 28px;
+      border: 0;
+      background: #090d0f;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: stretch;
+      min-width: 0;
+    }
+
+    .top-status-button {
+      height: 40px;
+      min-width: 86px;
+      padding: 0 8px;
+      border-width: 0 0 0 1px;
+      border-color: var(--line);
+      background: #11171a;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .top-status-button small {
+      display: block;
+      color: var(--muted);
+      font-size: 9px;
+      line-height: 11px;
+      text-transform: uppercase;
+    }
+
+    .top-status-button strong {
+      color: var(--text-soft);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .scenario-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 6px;
+      border-left: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    .scenario-control span {
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .scenario-control select {
+      width: 128px;
+      height: 28px;
+    }
+
+    .icon-button {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      min-width: 34px;
+      height: 40px;
+      padding: 0;
+      border-width: 0 0 0 1px;
+      border-color: var(--line);
+      background: #11171a;
+      font-family: var(--mono);
+      font-size: 14px;
+    }
+
+    .body-grid {
+      min-height: 0;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: var(--nav-width) minmax(0, 1fr) var(--inspector-width);
+      background: var(--surface-0);
+    }
+
+    .sidebar {
+      min-width: 0;
+      overflow: hidden;
+      border-right: 1px solid var(--line-strong);
+      background: #0e1316;
+    }
+
+    .sidebar-scroll {
+      height: 100%;
+      overflow: auto;
+      padding: 6px 0 12px;
+    }
+
+    .nav-group {
+      margin: 0 0 7px;
+    }
+
+    .nav-group-title {
+      height: 22px;
+      padding: 5px 10px 3px;
+      color: #68747a;
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .nav-item {
+      width: 100%;
+      height: 32px;
+      display: grid;
+      grid-template-columns: 30px minmax(0, 1fr) auto;
+      align-items: center;
+      padding: 0 9px;
+      border: 0;
+      border-left: 3px solid transparent;
+      background: transparent;
+      color: var(--text-soft);
+      text-align: left;
+    }
+
+    .nav-item:hover {
+      background: #171e22;
+      border-color: transparent;
+    }
+
+    .nav-item.active {
+      color: var(--text);
+      background: #182328;
+      border-left-color: var(--accent);
+    }
+
+    .nav-icon {
+      width: 20px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 15px;
+      text-align: center;
+    }
+
+    .nav-item.active .nav-icon {
+      color: var(--accent-strong);
+    }
+
+    .nav-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .nav-badge {
+      min-width: 18px;
+      height: 17px;
+      display: grid;
+      place-items: center;
+      padding: 0 4px;
+      color: var(--text-soft);
+      background: #263037;
+      border: 1px solid #3d4850;
+      font-family: var(--mono);
+      font-size: 9px;
+    }
+
+    .nav-collapsed .nav-group-title,
+    .nav-collapsed .nav-label,
+    .nav-collapsed .nav-badge {
+      display: none;
+    }
+
+    .nav-collapsed .nav-item {
+      grid-template-columns: 1fr;
+      padding: 0 6px;
+    }
+
+    .nav-collapsed .nav-icon {
+      width: 100%;
+    }
+
+    .workspace {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: 40px auto minmax(0, 1fr);
+      background: var(--surface-0);
+      overflow: hidden;
+    }
+
+    .view-toolbar {
+      min-width: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      background: #141a1e;
+    }
+
+    .view-heading {
+      min-width: 0;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 0 12px;
+    }
+
+    .view-heading h1 {
+      margin: 0;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 40px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .view-heading code {
+      overflow: hidden;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .view-actions {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      padding-right: 6px;
+    }
+
+    .command-button {
+      height: 28px;
+      margin-left: 5px;
+      padding: 0 9px;
+      color: var(--text-soft);
+      white-space: nowrap;
+    }
+
+    .command-button.primary {
+      color: #071012;
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .command-button.warning {
+      color: #171005;
+      background: var(--amber);
+      border-color: var(--amber);
+      font-weight: 700;
+    }
+
+    .command-button.danger {
+      color: #160809;
+      background: var(--red);
+      border-color: var(--red);
+      font-weight: 700;
+    }
+
+    .segmented {
+      height: 28px;
+      display: flex;
+      align-items: stretch;
+      margin-left: 5px;
+    }
+
+    .segmented button {
+      min-width: 32px;
+      height: 28px;
+      padding: 0 8px;
+      border-right-width: 0;
+      font-size: 11px;
+    }
+
+    .segmented button:last-child {
+      border-right-width: 1px;
+    }
+
+    .segmented button.active {
+      color: var(--accent-strong);
+      background: #17252a;
+      border-color: #3a6970;
+    }
+
+    .state-banner:empty {
+      display: none;
+    }
+
+    .state-banner {
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 10px;
+      border-bottom: 1px solid var(--line);
+      background: #182026;
+    }
+
+    .state-banner[data-tone="warning"] {
+      color: #f0d7a4;
+      background: #2a2419;
+      border-bottom-color: #6e572d;
+    }
+
+    .state-banner[data-tone="danger"] {
+      color: #f2b9be;
+      background: #2a1a1d;
+      border-bottom-color: #6a3339;
+    }
+
+    .state-banner[data-tone="info"] {
+      color: #b7eaf0;
+      background: #14262b;
+      border-bottom-color: #30636a;
+    }
+
+    .banner-copy {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .banner-copy strong,
+    .banner-copy span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .banner-copy code {
+      color: inherit;
+      font-family: var(--mono);
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .view-content {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      background: var(--surface-0);
+    }
+
+    .content-stack {
+      min-width: 0;
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-band {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      min-height: 52px;
+      border-bottom: 1px solid var(--line);
+      background: #11171a;
+    }
+
+    .metric {
+      min-width: 0;
+      padding: 8px 10px;
+      border-right: 1px solid var(--line);
+    }
+
+    .metric:last-child {
+      border-right: 0;
+    }
+
+    .metric-label {
+      display: block;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 9px;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .metric-value {
+      display: block;
+      margin-top: 3px;
+      overflow: hidden;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .filter-strip {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--line);
+      background: #151b1f;
+      overflow-x: auto;
+    }
+
+    .filter-chip {
+      height: 26px;
+      padding: 0 8px;
+      color: var(--text-soft);
+      background: #12181b;
+      white-space: nowrap;
+    }
+
+    .filter-chip.active {
+      color: var(--accent-strong);
+      border-color: #35636a;
+      background: #17252a;
+    }
+
+    .table-wrap {
+      min-width: 0;
+      min-height: 0;
+      flex: 1;
+      overflow: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    th {
+      height: 30px;
+      padding: 0 8px;
+      color: var(--muted);
+      background: #151b1f;
+      border-right: 1px solid #273036;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 600;
+      text-align: left;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    td {
+      height: 42px;
+      padding: 5px 8px;
+      overflow: hidden;
+      color: var(--text-soft);
+      border-right: 1px solid #222a2f;
+      border-bottom: 1px solid #252e33;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    tr[data-selectable="true"] {
+      cursor: pointer;
+    }
+
+    tr[data-selectable="true"]:hover td {
+      background: #182024;
+    }
+
+    tr.selected td {
+      background: #18282d;
+      border-bottom-color: #315158;
+    }
+
+    .cell-primary {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .cell-mono {
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .asset-name-cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .asset-name-cell > span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .thumbnail {
+      position: relative;
+      width: 56px;
+      min-width: 56px;
+      height: 30px;
+      overflow: hidden;
+      border: 1px solid #465158;
+      background: #273036;
+    }
+
+    .thumbnail::before,
+    .thumbnail::after {
+      content: "";
+      position: absolute;
+      display: block;
+    }
+
+    .thumbnail.video::before {
+      left: 6px;
+      right: 6px;
+      bottom: 6px;
+      height: 10px;
+      background: #59666e;
+      clip-path: polygon(0 100%, 24% 36%, 42% 70%, 66% 12%, 100% 100%);
+    }
+
+    .thumbnail.video::after {
+      top: 5px;
+      right: 6px;
+      width: 7px;
+      height: 7px;
+      background: var(--accent);
+    }
+
+    .thumbnail.audio::before {
+      left: 4px;
+      right: 4px;
+      top: 14px;
+      height: 2px;
+      background: var(--accent);
+      box-shadow:
+        4px -5px 0 #718087,
+        8px 4px 0 #718087,
+        12px -8px 0 #718087,
+        16px 2px 0 #718087,
+        20px -4px 0 #718087,
+        24px 6px 0 #718087,
+        28px -7px 0 #718087,
+        32px 3px 0 #718087,
+        36px -3px 0 #718087,
+        40px 5px 0 #718087;
+    }
+
+    .thumbnail.image::before {
+      left: 7px;
+      bottom: 5px;
+      width: 39px;
+      height: 18px;
+      background: #627077;
+      clip-path: polygon(0 100%, 28% 30%, 48% 68%, 73% 7%, 100% 100%);
+    }
+
+    .thumbnail.document::before {
+      left: 17px;
+      top: 4px;
+      width: 22px;
+      height: 21px;
+      border: 1px solid #7a878e;
+      background: #313b41;
+    }
+
+    .thumbnail.document::after {
+      left: 21px;
+      top: 10px;
+      width: 14px;
+      height: 2px;
+      background: #849198;
+      box-shadow: 0 5px 0 #849198, 0 10px 0 #849198;
+    }
+
+    .status-badge,
+    .source-mark,
+    .registry-chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 18px;
+      padding: 1px 5px;
+      border: 1px solid #3c474d;
+      color: var(--text-soft);
+      background: #20282d;
+      font-family: var(--mono);
+      font-size: 9px;
+      line-height: 14px;
+      white-space: nowrap;
+    }
+
+    .status-badge[data-tone="accent"] {
+      color: #b9edf2;
+      border-color: #37656c;
+      background: #173038;
+    }
+
+    .status-badge[data-tone="warning"] {
+      color: #f0d5a0;
+      border-color: #69562f;
+      background: #2e281b;
+    }
+
+    .status-badge[data-tone="danger"] {
+      color: #f3b8bd;
+      border-color: #6b353a;
+      background: #301d20;
+    }
+
+    .status-badge[data-tone="success"] {
+      color: #bce8ce;
+      border-color: #3e674e;
+      background: #1a2d22;
+    }
+
+    .source-mark {
+      margin-right: 4px;
+      padding: 0 4px;
+      font-size: 8px;
+    }
+
+    .source-mark.ai {
+      color: #b7eaf0;
+      border-color: #356169;
+    }
+
+    .source-mark.human {
+      color: #d7c8f3;
+      border-color: #62547b;
+    }
+
+    .source-mark.system {
+      color: #c8d0d4;
+    }
+
+    .source-mark.adobe {
+      color: #f2c4c7;
+      border-color: #754149;
+    }
+
+    .asset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 1px;
+      padding: 1px;
+      background: var(--line);
+    }
+
+    .asset-tile {
+      min-width: 0;
+      min-height: 156px;
+      padding: 8px;
+      border: 0;
+      background: #151b1f;
+      color: var(--text);
+      text-align: left;
+    }
+
+    .asset-tile:hover,
+    .asset-tile.selected {
+      background: #19272c;
+    }
+
+    .asset-tile-visual {
+      position: relative;
+      height: 92px;
+      margin-bottom: 8px;
+      overflow: hidden;
+      border: 1px solid #3d474d;
+      background: #263036;
+    }
+
+    .asset-tile-visual::before {
+      content: "";
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: 12%;
+      height: 58%;
+      background: #5b6970;
+      clip-path: polygon(0 100%, 22% 35%, 41% 69%, 63% 18%, 78% 52%, 100% 2%, 100% 100%);
+    }
+
+    .asset-tile-visual::after {
+      content: attr(data-type);
+      position: absolute;
+      left: 6px;
+      top: 6px;
+      padding: 2px 4px;
+      color: #071012;
+      background: var(--accent);
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 700;
+    }
+
+    .asset-tile strong,
+    .asset-tile small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .asset-tile small {
+      margin-top: 4px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+    }
+
+    .search-bar {
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) 130px 110px auto;
+      gap: 6px;
+      padding: 8px;
+      border-bottom: 1px solid var(--line);
+      background: #141a1e;
+    }
+
+    .search-bar input,
+    .search-bar select,
+    .search-bar button {
+      height: 30px;
+    }
+
+    .result-list {
+      min-width: 0;
+    }
+
+    .result-row {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr) 126px;
+      gap: 10px;
+      min-height: 96px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      background: #11171a;
+      cursor: pointer;
+    }
+
+    .result-row:hover,
+    .result-row.selected {
+      background: #172227;
+    }
+
+    .result-visual {
+      position: relative;
+      height: 54px;
+      align-self: start;
+      border: 1px solid #465158;
+      background: #293239;
+      overflow: hidden;
+    }
+
+    .result-visual::before {
+      content: "";
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      height: 31px;
+      background: #65737a;
+      clip-path: polygon(0 100%, 20% 36%, 45% 74%, 68% 12%, 100% 100%);
+    }
+
+    .result-main {
+      min-width: 0;
+    }
+
+    .result-main h3 {
+      margin: 0 0 6px;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .result-main p {
+      margin: 0 0 6px;
+      overflow: hidden;
+      color: var(--text-soft);
+      line-height: 18px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .evidence-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .result-meta {
+      min-width: 0;
+      padding-left: 8px;
+      border-left: 1px solid var(--line);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      line-height: 19px;
+    }
+
+    .cluster-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+    }
+
+    .cluster-item {
+      min-width: 0;
+      min-height: 154px;
+      padding: 10px;
+      border: 0;
+      background: #141a1e;
+      text-align: left;
+    }
+
+    .cluster-item:hover,
+    .cluster-item.selected {
+      background: #19252a;
+    }
+
+    .cluster-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .cluster-avatar {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border: 1px solid #59666d;
+      color: var(--text-soft);
+      background: #2b353b;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .cluster-name {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .cluster-name strong,
+    .cluster-name small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cluster-name small {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .score-bars {
+      display: grid;
+      gap: 6px;
+    }
+
+    .score-row {
+      display: grid;
+      grid-template-columns: 58px minmax(0, 1fr) 34px;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 9px;
+    }
+
+    .bar-track {
+      height: 5px;
+      overflow: hidden;
+      background: #2c353a;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+    }
+
+    .split-view {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(200px, 31%) minmax(0, 1fr);
+      flex: 1;
+    }
+
+    .split-pane {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      border-right: 1px solid var(--line);
+    }
+
+    .split-pane:last-child {
+      border-right: 0;
+    }
+
+    .section-title {
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 9px;
+      color: var(--text-soft);
+      background: #171d21;
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .section-title code {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 400;
+    }
+
+    .list-row {
+      min-height: 46px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 9px;
+      border-bottom: 1px solid #252e33;
+      background: #12181b;
+      cursor: pointer;
+    }
+
+    .list-row:hover,
+    .list-row.selected {
+      background: #19252a;
+    }
+
+    .list-row-main {
+      min-width: 0;
+    }
+
+    .list-row-main strong,
+    .list-row-main small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .list-row-main small {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .plan-stages {
+      padding: 10px;
+    }
+
+    .plan-stage {
+      position: relative;
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 9px;
+      min-height: 60px;
+      padding-bottom: 10px;
+    }
+
+    .plan-stage:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      left: 11px;
+      top: 25px;
+      bottom: 0;
+      width: 1px;
+      background: #3d484f;
+    }
+
+    .stage-index {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      color: var(--text-soft);
+      background: #20292e;
+      border: 1px solid #4a565d;
+      font-family: var(--mono);
+      font-size: 9px;
+      z-index: 1;
+    }
+
+    .plan-stage.done .stage-index {
+      color: #07130c;
+      background: var(--green);
+      border-color: var(--green);
+    }
+
+    .plan-stage.current .stage-index {
+      color: #071012;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .stage-copy {
+      min-width: 0;
+    }
+
+    .stage-copy strong,
+    .stage-copy small {
+      display: block;
+    }
+
+    .stage-copy small {
+      margin-top: 4px;
+      color: var(--muted);
+      line-height: 16px;
+    }
+
+    .permission-layout {
+      min-width: 0;
+      min-height: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+    }
+
+    .permission-main,
+    .permission-summary {
+      min-width: 0;
+      overflow: auto;
+    }
+
+    .permission-summary {
+      border-left: 1px solid var(--line);
+      background: #12171a;
+    }
+
+    .detail-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .detail-list li {
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+      min-height: 34px;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 9px;
+      border-bottom: 1px solid #252e33;
+    }
+
+    .detail-list li span:first-child {
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .detail-list li span:last-child,
+    .detail-list li code {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--text-soft);
+      font-family: var(--mono);
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .permission-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 9px;
+      border-top: 1px solid var(--line);
+    }
+
+    .permission-actions button {
+      height: 30px;
+    }
+
+    .progress-track {
+      height: 8px;
+      overflow: hidden;
+      border: 1px solid #354148;
+      background: #20282d;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+    }
+
+    .task-summary-band {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 180px 180px;
+      gap: 0;
+      border-bottom: 1px solid var(--line);
+      background: #12181b;
+    }
+
+    .task-summary-main,
+    .task-summary-cell {
+      min-width: 0;
+      padding: 9px;
+      border-right: 1px solid var(--line);
+    }
+
+    .task-summary-main strong,
+    .task-summary-main small,
+    .task-summary-cell strong,
+    .task-summary-cell small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .task-summary-main small,
+    .task-summary-cell small {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 9px;
+    }
+
+    .task-summary-main .progress-track {
+      margin-top: 8px;
+    }
+
+    .audit-diff {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      padding: 1px;
+      background: var(--line);
+    }
+
+    .diff-pane {
+      min-width: 0;
+      min-height: 180px;
+      padding: 10px;
+      background: #11171a;
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 18px;
+      white-space: pre-wrap;
+    }
+
+    .diff-pane.before {
+      color: #dfb2b6;
+    }
+
+    .diff-pane.after {
+      color: #b8e3c8;
+    }
+
+    .settings-layout {
+      min-height: 100%;
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+    }
+
+    .settings-nav {
+      border-right: 1px solid var(--line);
+      background: #101518;
+    }
+
+    .settings-nav button {
+      width: 100%;
+      height: 32px;
+      padding: 0 10px;
+      border: 0;
+      border-left: 3px solid transparent;
+      background: transparent;
+      color: var(--text-soft);
+      text-align: left;
+    }
+
+    .settings-nav button.active {
+      color: var(--text);
+      background: #182328;
+      border-left-color: var(--accent);
+    }
+
+    .setting-row {
+      min-height: 48px;
+      display: grid;
+      grid-template-columns: minmax(160px, 260px) minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .setting-copy strong,
+    .setting-copy small {
+      display: block;
+    }
+
+    .setting-copy small {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 15px;
+    }
+
+    .setting-value {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--text-soft);
+      font-family: var(--mono);
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .toggle {
+      position: relative;
+      width: 38px;
+      height: 20px;
+      border: 1px solid #4a565d;
+      background: #252e33;
+    }
+
+    .toggle::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 12px;
+      height: 12px;
+      background: #78858c;
+    }
+
+    .toggle.on {
+      border-color: #3b7178;
+      background: #193239;
+    }
+
+    .toggle.on::after {
+      left: 21px;
+      background: var(--accent);
+    }
+
+    .onboarding-layout {
+      min-height: 100%;
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+    }
+
+    .onboarding-steps {
+      border-right: 1px solid var(--line);
+      background: #101518;
+    }
+
+    .onboarding-step {
+      width: 100%;
+      min-height: 44px;
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 9px;
+      border: 0;
+      border-bottom: 1px solid #252e33;
+      background: transparent;
+      color: var(--text-soft);
+      text-align: left;
+    }
+
+    .onboarding-step.active {
+      background: #19252a;
+      border-left: 3px solid var(--accent);
+      padding-left: 6px;
+    }
+
+    .step-number {
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border: 1px solid #465158;
+      font-family: var(--mono);
+      font-size: 9px;
+    }
+
+    .onboarding-step.done .step-number {
+      color: #07130c;
+      background: var(--green);
+      border-color: var(--green);
+    }
+
+    .onboarding-main {
+      min-width: 0;
+      overflow: auto;
+    }
+
+    .setup-header {
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .setup-header h2 {
+      margin: 0 0 7px;
+      font-size: 18px;
+    }
+
+    .setup-header p {
+      margin: 0;
+      color: var(--text-soft);
+      line-height: 18px;
+    }
+
+    .setup-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 10px;
+      border-top: 1px solid var(--line);
+    }
+
+    .setup-actions button {
+      height: 30px;
+      min-width: 88px;
+    }
+
+    .state-panel {
+      min-height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: var(--surface-0);
+    }
+
+    .state-panel-inner {
+      width: min(520px, 100%);
+      border: 1px solid var(--line-strong);
+      background: #12181b;
+    }
+
+    .state-panel-head {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr);
+      align-items: center;
+      min-height: 54px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .state-symbol {
+      display: grid;
+      place-items: center;
+      height: 100%;
+      border-right: 1px solid var(--line);
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 18px;
+    }
+
+    .state-panel-head h2 {
+      margin: 0;
+      padding: 0 10px;
+      font-size: 14px;
+    }
+
+    .state-panel-body {
+      padding: 12px;
+      color: var(--text-soft);
+      line-height: 19px;
+    }
+
+    .state-panel-body code {
+      color: var(--accent-strong);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .state-panel-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 9px;
+      border-top: 1px solid var(--line);
+    }
+
+    .state-panel-actions button {
+      height: 28px;
+      padding: 0 10px;
+    }
+
+    .skeleton-stack {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+    }
+
+    .skeleton-line {
+      height: 16px;
+      background: #242d32;
+      animation: skeleton-pulse 1.4s ease-in-out infinite;
+    }
+
+    .skeleton-line:nth-child(2) {
+      width: 82%;
+    }
+
+    .skeleton-line:nth-child(3) {
+      width: 66%;
+    }
+
+    @keyframes skeleton-pulse {
+      0%,
+      100% {
+        opacity: 0.45;
+      }
+      50% {
+        opacity: 1;
+      }
+    }
+
+    .inspector {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: 34px 32px minmax(0, 1fr);
+      overflow: hidden;
+      border-left: 1px solid var(--line-strong);
+      background: #111619;
+    }
+
+    .inspector-collapsed .inspector {
+      display: none;
+    }
+
+    .inspector-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-left: 9px;
+      border-bottom: 1px solid var(--line);
+      color: var(--text-soft);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .inspector-head button {
+      width: 32px;
+      height: 33px;
+      border-width: 0 0 0 1px;
+      background: transparent;
+    }
+
+    .inspector-tabs {
+      display: flex;
+      min-width: 0;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--line);
+      background: #151b1f;
+    }
+
+    .inspector-tab {
+      height: 31px;
+      flex: 0 0 auto;
+      padding: 0 9px;
+      border-width: 0 1px 0 0;
+      border-color: var(--line);
+      background: transparent;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .inspector-tab.active {
+      color: var(--accent-strong);
+      background: #19262b;
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    .inspector-content {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .inspector-preview {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      margin: 9px;
+      overflow: hidden;
+      border: 1px solid #465158;
+      background: #293239;
+    }
+
+    .inspector-preview::before {
+      content: "";
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      bottom: 8%;
+      height: 62%;
+      background: #66747a;
+      clip-path: polygon(0 100%, 18% 45%, 39% 70%, 61% 13%, 79% 56%, 100% 4%, 100% 100%);
+    }
+
+    .inspector-preview::after {
+      content: "00:04:18:12";
+      position: absolute;
+      right: 6px;
+      bottom: 5px;
+      padding: 2px 4px;
+      color: #071012;
+      background: var(--accent);
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 700;
+    }
+
+    .inspector-section {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .inspector-section h3 {
+      height: 28px;
+      display: flex;
+      align-items: center;
+      margin: 0;
+      padding: 0 9px;
+      color: var(--text-soft);
+      background: #171d21;
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    .inspector-kv {
+      display: grid;
+      grid-template-columns: 96px minmax(0, 1fr);
+      min-height: 28px;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-top: 1px solid #222a2f;
+      font-size: 10px;
+    }
+
+    .inspector-kv span:first-child {
+      color: var(--muted);
+    }
+
+    .inspector-kv span:last-child,
+    .inspector-kv code {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--text-soft);
+      font-family: var(--mono);
+      font-size: 9px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .capability-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 5px 9px;
+      border-top: 1px solid #222a2f;
+    }
+
+    .capability-row code {
+      overflow: hidden;
+      color: var(--text-soft);
+      font-family: var(--mono);
+      font-size: 9px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .task-drawer {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: 36px minmax(0, 1fr);
+      border-top: 1px solid var(--line-strong);
+      background: #0f1417;
+      overflow: hidden;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      background: #141a1e;
+    }
+
+    .drawer-tabs {
+      display: flex;
+      min-width: 0;
+      overflow-x: auto;
+    }
+
+    .drawer-tab {
+      height: 35px;
+      padding: 0 12px;
+      border-width: 0 1px 0 0;
+      border-color: var(--line);
+      background: transparent;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .drawer-tab.active {
+      color: var(--accent-strong);
+      background: #19262b;
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    .drawer-collapse {
+      width: 38px;
+      height: 35px;
+      border-width: 0 0 0 1px;
+      background: transparent;
+    }
+
+    .drawer-content {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .drawer-collapsed .drawer-content {
+      display: none;
+    }
+
+    .drawer-task-row {
+      display: grid;
+      grid-template-columns: 108px minmax(160px, 1fr) minmax(180px, 2fr) 130px 100px;
+      align-items: center;
+      min-height: 44px;
+      border-bottom: 1px solid #252e33;
+    }
+
+    .drawer-task-row > div {
+      min-width: 0;
+      padding: 5px 9px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .drawer-log-row {
+      display: grid;
+      grid-template-columns: 90px 86px 130px minmax(0, 1fr);
+      min-height: 30px;
+      align-items: center;
+      border-bottom: 1px solid #232b30;
+      font-family: var(--mono);
+      font-size: 9px;
+    }
+
+    .drawer-log-row > div {
+      min-width: 0;
+      padding: 4px 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .statusbar {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      overflow: hidden;
+      border-top: 1px solid #252e33;
+      background: #090d0f;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+    }
+
+    .status-segment {
+      height: 24px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 9px;
+      border-right: 1px solid #252e33;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--green);
+    }
+
+    .status-dot.warning {
+      background: var(--amber);
+    }
+
+    .status-dot.danger {
+      background: var(--red);
+    }
+
+    .status-spacer {
+      flex: 1;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(0, 0, 0, 0.72);
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .permission-dialog {
+      width: min(680px, 100%);
+      max-height: calc(100vh - 48px);
+      display: grid;
+      grid-template-rows: 42px minmax(0, 1fr) 48px;
+      overflow: hidden;
+      border: 1px solid #796034;
+      background: #11171a;
+      box-shadow: 0 16px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-left: 12px;
+      color: #f2d69c;
+      background: #2b251a;
+      border-bottom: 1px solid #6c572e;
+      font-weight: 700;
+    }
+
+    .dialog-head button {
+      width: 42px;
+      height: 41px;
+      border-width: 0 0 0 1px;
+      border-color: #6c572e;
+      background: transparent;
+    }
+
+    .dialog-body {
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .dialog-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 8px;
+      border-top: 1px solid var(--line);
+      background: #151b1f;
+    }
+
+    .dialog-actions button {
+      min-width: 92px;
+      height: 30px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: calc(var(--statusbar-height) + 12px);
+      z-index: 60;
+      min-width: 280px;
+      max-width: 440px;
+      padding: 9px 11px;
+      border: 1px solid #3f6c50;
+      color: #c4ead2;
+      background: #17271e;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.42);
+    }
+
+    .toast[hidden] {
+      display: none;
+    }
+
+    @media (max-width: 1200px) {
+      :root {
+        --nav-width: 190px;
+        --inspector-width: 280px;
+      }
+
+      .topbar {
+        grid-template-columns: 150px 150px minmax(180px, 1fr) auto;
+      }
+
+      .top-status-button {
+        min-width: 72px;
+      }
+
+      .scenario-control span {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <header class="topbar">
+      <div class="brand" aria-label="ShadowStudio">
+        <span class="brand-mark">SS</span>
+        <span>SHADOWSTUDIO</span>
+      </div>
+      <button class="project-switch" type="button" data-action="project-switch" title="切换项目">
+        <span>PROJECT / 繁星宣传片</span>
+        <span aria-hidden="true">⌄</span>
+      </button>
+      <label class="global-search">
+        <span aria-hidden="true">⌕</span>
+        <input id="global-search-input" type="search" aria-label="全局搜索" placeholder="搜索素材、人物、计划或审计">
+      </label>
+      <div class="top-actions">
+        <button class="top-status-button" type="button" data-view="review.queue" title="打开执行权限">
+          <small>执行权限</small>
+          <strong>执行前询问</strong>
+        </button>
+        <button class="top-status-button" type="button" data-view="settings.diagnostics" title="打开云数据权限">
+          <small>云数据</small>
+          <strong>禁用 / 0 B</strong>
+        </button>
+        <label class="scenario-control">
+          <span>场景</span>
+          <select id="scenario-select" aria-label="切换低保真状态场景">
+            <option value="ready">正常</option>
+            <option value="loading">加载</option>
+            <option value="empty">空态</option>
+            <option value="failed">错误</option>
+            <option value="offline">离线</option>
+            <option value="permission_required">等待权限</option>
+            <option value="degraded">能力降级</option>
+            <option value="partial">部分完成</option>
+            <option value="recovering">恢复中</option>
+          </select>
+        </label>
+        <button class="icon-button" type="button" data-action="toggle-nav" title="折叠或展开左侧导航" aria-label="折叠或展开左侧导航">◀</button>
+        <button class="icon-button" type="button" data-action="toggle-inspector" title="折叠或展开检查器" aria-label="折叠或展开检查器">▥</button>
+        <button class="icon-button" type="button" data-action="toggle-drawer" title="折叠或展开任务抽屉" aria-label="折叠或展开任务抽屉">▤</button>
+      </div>
+    </header>
+
+    <div class="body-grid">
+      <nav class="sidebar" aria-label="主导航">
+        <div class="sidebar-scroll" id="navigation-root"></div>
+      </nav>
+
+      <main class="workspace">
+        <div class="view-toolbar">
+          <div class="view-heading">
+            <h1 id="view-title">素材库</h1>
+            <code id="view-contract">AssetListView</code>
+          </div>
+          <div class="view-actions" id="view-actions"></div>
+        </div>
+        <div class="state-banner" id="state-banner"></div>
+        <div class="view-content" id="view-content"></div>
+      </main>
+
+      <aside class="inspector" aria-label="检查器">
+        <div class="inspector-head">
+          <span>检查器</span>
+          <button type="button" data-action="toggle-inspector" title="关闭检查器" aria-label="关闭检查器">×</button>
+        </div>
+        <div class="inspector-tabs" id="inspector-tabs" role="tablist" aria-label="检查器标签"></div>
+        <div class="inspector-content" id="inspector-content" role="tabpanel"></div>
+      </aside>
+    </div>
+
+    <section class="task-drawer" aria-label="任务抽屉">
+      <div class="drawer-head">
+        <div class="drawer-tabs" id="drawer-tabs"></div>
+        <button class="drawer-collapse" type="button" data-action="toggle-drawer" title="折叠或展开任务抽屉" aria-label="折叠或展开任务抽屉">⌄</button>
+      </div>
+      <div class="drawer-content" id="drawer-content"></div>
+    </section>
+
+    <footer class="statusbar" aria-label="系统状态">
+      <div class="status-segment"><span class="status-dot"></span><span>INDEX rev 01J5-19A · 1,286</span></div>
+      <div class="status-segment"><span class="status-dot warning" id="model-status-dot"></span><span id="model-status">MODEL CPU FALLBACK</span></div>
+      <div class="status-segment"><span class="status-dot warning" id="adobe-status-dot"></span><span id="adobe-status">PREMIERE READONLY · AE DETECTED</span></div>
+      <div class="status-segment"><span class="status-dot"></span><span>CLOUD DISABLED · 0 B</span></div>
+      <div class="status-spacer"></div>
+      <div class="status-segment"><span>FIXTURE M0A-04 / STATIC</span></div>
+    </footer>
+  </div>
+
+  <div class="modal-backdrop" id="permission-modal" hidden>
+    <section class="permission-dialog" role="dialog" aria-modal="true" aria-labelledby="permission-title">
+      <div class="dialog-head">
+        <span id="permission-title">执行权限确认 · ASK</span>
+        <button type="button" data-action="close-permission" title="关闭" aria-label="关闭权限确认">×</button>
+      </div>
+      <div class="dialog-body">
+        <ul class="detail-list">
+          <li><span>动作</span><code>ExecutePlan / adobe.create_agent_object</code></li>
+          <li><span>目标</span><span>Premiere · 新建 Agent Rough Cut v001</span></li>
+          <li><span>本地副作用</span><span>追加 Grant、Task、Journal 与审计记录</span></li>
+          <li><span>Adobe 副作用</span><span>新建序列、放置 18 个片段、添加 7 个 Marker</span></li>
+          <li><span>既有对象</span><span>不修改、不覆盖、不删除</span></li>
+          <li><span>云数据</span><span>禁用；预计发送 0 B</span></li>
+          <li><span>恢复</span><span>删除 Agent 新建对象或使用项目副本</span></li>
+          <li><span>有效期</span><span>本次计划 / 15 分钟 / 绑定 planHash</span></li>
+          <li><span>Plan Hash</span><code>sha256:8f3c...a1d2</code></li>
+        </ul>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" data-action="deny-permission">拒绝</button>
+        <button class="warning" type="button" data-action="approve-permission">批准本次执行</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    "use strict";
+
+    const GROUP_LABELS = {
+      PROJECT: "PROJECT",
+      ANALYSIS: "ANALYSIS",
+      AGENT: "AGENT",
+      SYSTEM: "SYSTEM"
+    };
+
+    const navigationRegistry = [
+      { navId: "nav-assets", groupId: "PROJECT", label: "素材库", icon: "▦", order: 10, routePattern: "/project/:projectId/assets", viewId: "asset.library", badge: "12" },
+      { navId: "nav-search", groupId: "PROJECT", label: "搜索", icon: "⌕", order: 20, routePattern: "/project/:projectId/search", viewId: "search.results", badge: "" },
+      { navId: "nav-people", groupId: "ANALYSIS", label: "人物", icon: "◉", order: 30, routePattern: "/project/:projectId/people", viewId: "identity.people", badge: "7" },
+      { navId: "nav-quality", groupId: "ANALYSIS", label: "NG 与质量", icon: "!", order: 40, routePattern: "/project/:projectId/quality", viewId: "quality.candidates", badge: "26" },
+      { navId: "nav-plans", groupId: "AGENT", label: "AI 计划", icon: "≡", order: 50, routePattern: "/project/:projectId/plans", viewId: "plan.list", badge: "3" },
+      { navId: "nav-review", groupId: "AGENT", label: "审核与权限", icon: "✓", order: 60, routePattern: "/project/:projectId/review", viewId: "review.queue", badge: "4" },
+      { navId: "nav-execution", groupId: "AGENT", label: "执行", icon: "▶", order: 70, routePattern: "/project/:projectId/execution", viewId: "execution.tasks", badge: "2" },
+      { navId: "nav-audit", groupId: "AGENT", label: "审计", icon: "≜", order: 80, routePattern: "/project/:projectId/audit", viewId: "audit.log", badge: "" },
+      { navId: "nav-settings", groupId: "SYSTEM", label: "设置与诊断", icon: "⚙", order: 90, routePattern: "/settings/diagnostics", viewId: "settings.diagnostics", badge: "2" },
+      { navId: "nav-onboarding", groupId: "SYSTEM", label: "首次启动演示", icon: "◇", order: 100, routePattern: "/onboarding", viewId: "onboarding.setup", badge: "" }
+    ];
+
+    const inspectorTabRegistry = {
+      asset: [
+        { tabId: "overview", label: "概览", requiredViewModel: "AssetInspectorView" },
+        { tabId: "evidence", label: "证据", requiredViewModel: "AssetInspectorView" },
+        { tabId: "history", label: "历史", requiredViewModel: "AssetInspectorView" },
+        { tabId: "capability", label: "能力", requiredViewModel: "CapabilitySummaryView" }
+      ],
+      evidence: [
+        { tabId: "match", label: "命中", requiredViewModel: "SearchResultsView" },
+        { tabId: "source", label: "来源", requiredViewModel: "SearchResultsView" },
+        { tabId: "capability", label: "能力", requiredViewModel: "CapabilitySummaryView" }
+      ],
+      identity: [
+        { tabId: "identity", label: "人物", requiredViewModel: "IdentityWorkspaceView" },
+        { tabId: "samples", label: "样本", requiredViewModel: "IdentityWorkspaceView" },
+        { tabId: "history", label: "历史", requiredViewModel: "IdentityWorkspaceView" },
+        { tabId: "capability", label: "能力", requiredViewModel: "CapabilitySummaryView" }
+      ],
+      quality: [
+        { tabId: "candidate", label: "候选", requiredViewModel: "QualityCandidateListView" },
+        { tabId: "evidence", label: "证据", requiredViewModel: "QualityCandidateListView" },
+        { tabId: "history", label: "历史", requiredViewModel: "QualityCandidateListView" }
+      ],
+      plan: [
+        { tabId: "plan", label: "计划", requiredViewModel: "PlanDetailView" },
+        { tabId: "risk", label: "风险", requiredViewModel: "PlanDetailView" },
+        { tabId: "capability", label: "能力", requiredViewModel: "CapabilitySummaryView" },
+        { tabId: "version", label: "版本", requiredViewModel: "PlanDetailView" }
+      ],
+      permission: [
+        { tabId: "request", label: "请求", requiredViewModel: "PermissionRequestView" },
+        { tabId: "effects", label: "副作用", requiredViewModel: "PermissionRequestView" },
+        { tabId: "grant", label: "Grant", requiredViewModel: "PermissionRequestView" }
+      ],
+      task: [
+        { tabId: "task", label: "任务", requiredViewModel: "ExecutionTaskView" },
+        { tabId: "log", label: "日志", requiredViewModel: "ExecutionTaskView" },
+        { tabId: "artifact", label: "产物", requiredViewModel: "ExecutionTaskView" },
+        { tabId: "capability", label: "能力", requiredViewModel: "CapabilitySummaryView" }
+      ],
+      audit: [
+        { tabId: "diff", label: "Diff", requiredViewModel: "AuditLogView" },
+        { tabId: "event", label: "事件", requiredViewModel: "AuditLogView" },
+        { tabId: "undo", label: "撤销", requiredViewModel: "AuditLogView" }
+      ],
+      system: [
+        { tabId: "diagnostic", label: "诊断", requiredViewModel: "SettingsDiagnosticsView" },
+        { tabId: "capability", label: "能力", requiredViewModel: "CapabilitySummaryView" },
+        { tabId: "version", label: "版本", requiredViewModel: "SettingsDiagnosticsView" }
+      ],
+      setup: [
+        { tabId: "setup", label: "步骤", requiredViewModel: "OnboardingStateView" },
+        { tabId: "detection", label: "探测", requiredViewModel: "OnboardingStateView" },
+        { tabId: "privacy", label: "权限", requiredViewModel: "OnboardingStateView" }
+      ]
+    };
+
+    const workspaceViewRegistry = {
+      "asset.library": {
+        viewId: "asset.library",
+        title: "素材库",
+        routePattern: "/project/:projectId/assets",
+        requiredViewModel: "AssetListView",
+        commandIds: ["ImportFolder", "CreateCollection", "AddAssetsToCollection"],
+        capabilityIds: ["asset.import", "asset.preview", "asset.collection.write"],
+        inspectorContext: "asset",
+        inspectorTabs: ["overview", "evidence", "history", "capability"],
+        statusSlots: ["system.index", "system.model", "system.adobe"],
+        supportedStates: ["READY", "LOADING", "EMPTY", "FAILED", "OFFLINE", "PERMISSION_REQUIRED", "DEGRADED", "PARTIAL", "RECOVERING"]
+      },
+      "search.results": {
+        viewId: "search.results",
+        title: "搜索",
+        routePattern: "/project/:projectId/search",
+        requiredViewModel: "SearchResultsView",
+        commandIds: ["RunSearch", "SaveSearch", "AddSearchResultsToPlan"],
+        capabilityIds: ["search.local.hybrid", "search.semantic.rerank", "plan.create"],
+        inspectorContext: "evidence",
+        inspectorTabs: ["match", "source", "capability"],
+        statusSlots: ["system.index", "system.model", "system.cloud"],
+        supportedStates: ["READY", "LOADING", "EMPTY", "FAILED", "OFFLINE", "PERMISSION_REQUIRED", "DEGRADED", "PARTIAL", "RECOVERING"]
+      },
+      "identity.people": {
+        viewId: "identity.people",
+        title: "人物",
+        routePattern: "/project/:projectId/people",
+        requiredViewModel: "IdentityWorkspaceView",
+        commandIds: ["ReviewIdentityCandidate", "MergeIdentityClusters", "SplitIdentityCluster", "LockIdentityAssignment"],
+        capabilityIds: ["identity.review", "identity.cluster.local", "identity.active_speaker.local"],
+        inspectorContext: "identity",
+        inspectorTabs: ["identity", "samples", "history", "capability"],
+        statusSlots: ["system.model", "task.queue"],
+        supportedStates: ["READY", "LOADING", "EMPTY", "FAILED", "OFFLINE", "PERMISSION_REQUIRED", "DEGRADED", "PARTIAL", "RECOVERING"]
+      },
+      "quality.candidates": {
+        viewId: "quality.candidates",
+        title: "NG 与质量",
+        routePattern: "/project/:projectId/quality",
+        requiredViewModel: "QualityCandidateListView",
+        commandIds: ["ReviewNgCandidate", "AddSearchResultsToPlan"],
+        capabilityIds: ["quality.detect.local", "quality.review", "plan.create"],
+        inspectorContext: "quality",
+        inspectorTabs: ["candidate", "evidence", "history"],
+        statusSlots: ["system.model", "task.queue"],
+        supportedStates: ["READY", "LOADING", "EMPTY", "FAILED", "OFFLINE", "PERMISSION_REQUIRED", "DEGRADED", "PARTIAL", "RECOVERING"]
+      },
+      "plan.list": {
+        viewId: "plan.list",
+        title: "AI 计划",
+        routePattern: "/project/:projectId/plans",
+        requiredViewModel: "PlanListView",
+        commandIds: ["CreateEditPlan", "CreateMotionPlan", "PatchPlan", "SubmitPlan"],
+        capabilityIds: ["plan.edit.create", "plan.motion.create", "plan.validate"],
+        inspectorContext: "plan",
+        inspectorTabs: ["plan", "risk", "capability", "version"],
+        statusSlots: ["task.queue", "system.adobe", "system.cloud"],
+        supportedStates: ["READY", "LOADING", "EMPTY", "FAILED", "PERMISSION_REQUIRED", "DEGRADED", "PARTIAL", "RECOVERING"]
+      },
+      "review.queue": {
+        viewId: "review.queue",
+        title: "审核与权限",
+        routePattern: "/project/:projectId/review",
+        requiredViewModel: "ReviewQueueView",
+        commandIds: ["ApprovePlan", "RejectPlan", "ApproveGrant", "DenyGrant", "ResolveConflict"],
+        capabilityIds: ["policy.review", "grant.create", "conflict.resolve"],
+        inspectorContext: "permission",
+        inspectorTabs: ["request", "effects", "grant"],
+        statusSlots: ["global.permission-summary", "task.permissions", "system.cloud"],
+        supportedStates: ["READY", "LOADING", "EMPTY", "FAILED", "PERMISSION_REQUIRED", "DEGRADED", "PARTIAL", "RECOVERING"]
+      },
+      "execution.tasks": {
+        viewId: "execution.tasks",
+        title: "执行",
+        routePattern: "/project/:projectId/execution",
+        requiredViewModel: "ExecutionTaskListView",
+        commandIds: ["ExecutePlan", "CancelTask", "RetryTask", "ResumeRecovery"],
+        capabilityIds: ["execution.task", "premiere.execute", "aftereffects.execute"],
+        inspectorContext: "task",
+        inspectorTabs: ["task", "log", "artifact", "capability"],
+        statusSlots: ["task.queue", "system.adobe", "system.index"],
+        supportedStates: ["READY", "LOADING", "EMPTY", "FAILED", "OFFLINE", "PERMISSION_REQUIRED", "DEGRADED", "PARTIAL", "RECOVERING"]
+      },
+      "audit.log": {
+        viewId: "audit.log",
+        title: "审计",
+        routePattern: "/project/:projectId/audit",
+        requiredViewModel: "AuditLogView",
+        commandIds: ["RequestUndo", "ResolveConflict", "ExportAudit"],
+        capabilityIds: ["audit.read", "undo.request", "conflict.resolve"],
+        inspectorContext: "audit",
+        inspectorTabs: ["diff", "event", "undo"],
+        statusSlots: ["global.undo", "system.index"],
+        supportedStates: ["READY", "LOADING", "EMPTY", "FAILED", "PERMISSION_REQUIRED", "DEGRADED", "PARTIAL", "RECOVERING"]
+      },
+      "settings.diagnostics": {
+        viewId: "settings.diagnostics",
+        title: "设置与诊断",
+        routePattern: "/settings/diagnostics",
+        requiredViewModel: "SettingsDiagnosticsView",
+        commandIds: ["UpdateExecutionMode", "UpdateCloudDataLevel", "RunDiagnostics", "ClearCache"],
+        capabilityIds: ["settings.update", "diagnostics.run", "cache.clear"],
+        inspectorContext: "system",
+        inspectorTabs: ["diagnostic", "capability", "version"],
+        statusSlots: ["system.index", "system.model", "system.adobe", "system.cloud"],
+        supportedStates: ["READY", "LOADING", "FAILED", "OFFLINE", "PERMISSION_REQUIRED", "DEGRADED", "PARTIAL", "RECOVERING"]
+      },
+      "onboarding.setup": {
+        viewId: "onboarding.setup",
+        title: "首次启动",
+        routePattern: "/onboarding",
+        requiredViewModel: "OnboardingStateView",
+        commandIds: ["CreateProject", "AuthorizeFolder", "UpdateExecutionMode", "UpdateCloudDataLevel"],
+        capabilityIds: ["project.create", "system.detect", "settings.update"],
+        inspectorContext: "setup",
+        inspectorTabs: ["setup", "detection", "privacy"],
+        statusSlots: ["system.model", "system.adobe", "system.cloud"],
+        supportedStates: ["READY", "LOADING", "FAILED", "OFFLINE", "PERMISSION_REQUIRED", "DEGRADED", "PARTIAL", "RECOVERING"]
+      }
+    };
+
+    const assets = [
+      { id: "asset-001", name: "FXS_Interview_A_031.mp4", type: "video", typeLabel: "视频", duration: "00:12:48", detail: "3840×2160 · 25p", transcript: "READY", people: "繁星? / SPK-02", quality: "2 候选", status: "已索引" },
+      { id: "asset-002", name: "Broll_City_014.mov", type: "video", typeLabel: "视频", duration: "00:00:26", detail: "4096×2160 · 50p", transcript: "N/A", people: "Unknown", quality: "正常", status: "已索引" },
+      { id: "asset-003", name: "VO_take_07.wav", type: "audio", typeLabel: "音频", duration: "00:03:19", detail: "48 kHz · 24 bit", transcript: "READY", people: "SPK-01", quality: "4 候选", status: "待审核" },
+      { id: "asset-004", name: "storyboard_v12.pdf", type: "document", typeLabel: "文档", duration: "24 页", detail: "PDF · OCR READY", transcript: "N/A", people: "—", quality: "1 警告", status: "已索引" },
+      { id: "asset-005", name: "product_grid_08.png", type: "image", typeLabel: "图片", duration: "—", detail: "3200×2400", transcript: "OCR", people: "Face-08", quality: "正常", status: "已索引" },
+      { id: "asset-006", name: "ExtDrive_CamB_006.mp4", type: "video", typeLabel: "视频", duration: "00:18:04", detail: "1920×1080 · VFR", transcript: "PARTIAL", people: "Unknown", quality: "6 候选", status: "离线" }
+    ];
+
+    const state = {
+      viewId: "asset.library",
+      scenario: "ready",
+      navCollapsed: false,
+      inspectorCollapsed: false,
+      drawerCollapsed: false,
+      inspectorTab: null,
+      drawerTab: "tasks",
+      assetMode: "list",
+      selectedId: "asset-001",
+      searchQuery: "繁星讲到 Agent 权限设计",
+      onboardingStep: 6,
+      permissionOpen: false,
+      settingsSection: "diagnostics"
+    };
+
+    const SCENARIO_CONTRACT_STATE = Object.freeze({
+      ready: "READY",
+      loading: "LOADING",
+      empty: "EMPTY",
+      failed: "FAILED",
+      offline: "OFFLINE",
+      permission_required: "PERMISSION_REQUIRED",
+      degraded: "DEGRADED",
+      partial: "PARTIAL",
+      recovering: "RECOVERING"
+    });
+
+    const scenarioDetails = {
+      permission_required: {
+        tone: "warning",
+        code: "POLICY.EXECUTION.APPROVAL_REQUIRED",
+        title: "1 个动作等待确认",
+        copy: "计划已校验，执行前需要检查 Adobe 副作用、云数据范围和恢复方式。",
+        action: '<button class="command-button warning" type="button" data-action="open-permission">查看请求</button>'
+      },
+      degraded: {
+        tone: "warning",
+        code: "ADOBE_UNAVAILABLE",
+        title: "当前使用降级路径",
+        copy: "直接写入未通过 Capability；保留分析、计划与标准工件导出。",
+        action: '<button class="command-button" type="button" data-view="settings.diagnostics">查看能力</button>'
+      },
+      partial: {
+        tone: "danger",
+        code: "TASK.EXECUTION.PARTIAL",
+        title: "任务部分完成",
+        copy: "12 个步骤已完成，2 个步骤未执行；已发生的外部副作用等待核对。",
+        action: '<button class="command-button" type="button" data-view="execution.tasks">打开任务</button>'
+      },
+      recovering: {
+        tone: "info",
+        code: "TASK.RECOVERY.REQUIRED",
+        title: "正在恢复任务投影",
+        copy: "Journal 已发现未完成任务；恢复期间禁止创建新的 Adobe 副作用。",
+        action: '<button class="command-button" type="button" data-view="audit.log">查看证据</button>'
+      }
+    };
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function statusBadge(label, tone = "") {
+      return `<span class="status-badge"${tone ? ` data-tone="${tone}"` : ""}>${label}</span>`;
+    }
+
+    function sourceMark(label, className) {
+      return `<span class="source-mark ${className}">${label}</span>`;
+    }
+
+    function renderNavigation() {
+      const root = document.getElementById("navigation-root");
+      const groups = ["PROJECT", "ANALYSIS", "AGENT", "SYSTEM"];
+      root.innerHTML = groups.map((groupId) => {
+        const items = navigationRegistry
+          .filter((item) => item.groupId === groupId)
+          .sort((a, b) => a.order - b.order);
+
+        return `
+          <section class="nav-group">
+            <div class="nav-group-title">${GROUP_LABELS[groupId]}</div>
+            ${items.map((item) => `
+              <button
+                class="nav-item${state.viewId === item.viewId ? " active" : ""}"
+                type="button"
+                data-view="${item.viewId}"
+                title="${item.label}"
+                aria-current="${state.viewId === item.viewId ? "page" : "false"}"
+              >
+                <span class="nav-icon" aria-hidden="true">${item.icon}</span>
+                <span class="nav-label">${item.label}</span>
+                ${item.badge ? `<span class="nav-badge">${item.badge}</span>` : ""}
+              </button>
+            `).join("")}
+          </section>
+        `;
+      }).join("");
+    }
+
+    function renderViewActions(viewId) {
+      const actions = {
+        "asset.library": `
+          <div class="segmented" aria-label="素材显示模式">
+            <button type="button" data-action="asset-list" class="${state.assetMode === "list" ? "active" : ""}" title="列表模式">☷</button>
+            <button type="button" data-action="asset-grid" class="${state.assetMode === "grid" ? "active" : ""}" title="网格模式">▦</button>
+          </div>
+          <button class="command-button primary" type="button" data-command="ImportFolder" data-capability="asset.import">＋ 导入目录</button>
+        `,
+        "search.results": `
+          <button class="command-button" type="button" data-command="SaveSearch" data-capability="search.local.hybrid">保存查询</button>
+          <button class="command-button primary" type="button" data-command="AddSearchResultsToPlan" data-capability="plan.create" data-view="plan.list">加入计划</button>
+        `,
+        "identity.people": `
+          <button class="command-button" type="button" data-command="SplitIdentityCluster" data-capability="identity.review">拆分</button>
+          <button class="command-button primary" type="button" data-command="MergeIdentityClusters" data-capability="identity.review">合并所选</button>
+        `,
+        "quality.candidates": `
+          <button class="command-button" type="button" data-command="ReviewNgCandidate" data-capability="quality.review">忽略</button>
+          <button class="command-button primary" type="button" data-command="ReviewNgCandidate" data-capability="quality.review">确认候选</button>
+        `,
+        "plan.list": `
+          <button class="command-button" type="button" data-command="CreateEditPlan" data-capability="plan.edit.create">＋ EditPlan</button>
+          <button class="command-button primary" type="button" data-command="CreateMotionPlan" data-capability="plan.motion.create">＋ MotionPlan</button>
+        `,
+        "review.queue": `
+          <button class="command-button warning" type="button" data-action="open-permission" data-command="ApproveGrant" data-capability="grant.create">查看权限请求</button>
+        `,
+        "execution.tasks": `
+          <button class="command-button" type="button" data-command="CancelTask" data-capability="execution.task">取消任务</button>
+          <button class="command-button primary" type="button" data-command="ResumeRecovery" data-capability="execution.task">查看当前步骤</button>
+        `,
+        "audit.log": `
+          <button class="command-button" type="button" data-command="ExportAudit" data-capability="audit.read">导出审计</button>
+          <button class="command-button primary" type="button" data-command="RequestUndo" data-capability="undo.request">请求撤销</button>
+        `,
+        "settings.diagnostics": `
+          <button class="command-button" type="button" data-action="simulate-degradation">模拟能力降级</button>
+          <button class="command-button primary" type="button" data-command="RunDiagnostics" data-capability="diagnostics.run">运行诊断</button>
+        `,
+        "onboarding.setup": `
+          <button class="command-button" type="button" data-view="asset.library">稍后完成</button>
+          <button class="command-button primary" type="button" data-action="next-onboarding">下一步</button>
+        `
+      };
+      return actions[viewId] || "";
+    }
+
+    function renderAssets() {
+      const selected = assets.find((asset) => asset.id === state.selectedId) || assets[0];
+      if (state.assetMode === "grid") {
+        return `
+          <div class="content-stack">
+            ${renderAssetMetrics()}
+            ${renderAssetFilters()}
+            <div class="asset-grid">
+              ${assets.map((asset) => `
+                <button class="asset-tile${selected.id === asset.id ? " selected" : ""}" type="button" data-select="${asset.id}">
+                  <div class="asset-tile-visual" data-type="${asset.typeLabel.toUpperCase()}"></div>
+                  <strong>${asset.name}</strong>
+                  <small>${asset.duration} · ${asset.detail}</small>
+                  <small>${asset.status} · ${asset.quality}</small>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="content-stack">
+          ${renderAssetMetrics()}
+          ${renderAssetFilters()}
+          <div class="table-wrap">
+            <table aria-label="素材列表">
+              <colgroup>
+                <col style="width: 31%">
+                <col style="width: 8%">
+                <col style="width: 10%">
+                <col style="width: 15%">
+                <col style="width: 10%">
+                <col style="width: 12%">
+                <col style="width: 8%">
+                <col style="width: 8%">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>名称</th>
+                  <th>类型</th>
+                  <th>时长 / 页</th>
+                  <th>媒体信息</th>
+                  <th>转写</th>
+                  <th>人物</th>
+                  <th>质量</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${assets.map((asset) => `
+                  <tr data-selectable="true" data-select="${asset.id}" class="${selected.id === asset.id ? "selected" : ""}">
+                    <td>
+                      <div class="asset-name-cell">
+                        <span class="thumbnail ${asset.type}" aria-hidden="true"></span>
+                        <span class="cell-primary">${asset.name}</span>
+                      </div>
+                    </td>
+                    <td>${asset.typeLabel}</td>
+                    <td class="cell-mono">${asset.duration}</td>
+                    <td>${asset.detail}</td>
+                    <td>${asset.transcript === "READY" ? statusBadge(asset.transcript, "success") : statusBadge(asset.transcript, asset.transcript === "PARTIAL" ? "warning" : "")}</td>
+                    <td>${asset.people}</td>
+                    <td>${asset.quality.includes("候选") ? statusBadge(asset.quality, "warning") : asset.quality}</td>
+                    <td>${asset.status === "离线" ? statusBadge(asset.status, "danger") : statusBadge(asset.status, "accent")}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAssetMetrics() {
+      return `
+        <div class="metric-band">
+          <div class="metric"><span class="metric-label">全部素材</span><span class="metric-value">1,286</span></div>
+          <div class="metric"><span class="metric-label">未分析</span><span class="metric-value">12</span></div>
+          <div class="metric"><span class="metric-label">离线</span><span class="metric-value">3</span></div>
+          <div class="metric"><span class="metric-label">Source Revision</span><span class="metric-value">01J5-19A</span></div>
+        </div>
+      `;
+    }
+
+    function renderAssetFilters() {
+      return `
+        <div class="filter-strip">
+          <button class="filter-chip active" type="button">全部</button>
+          <button class="filter-chip" type="button">视频 684</button>
+          <button class="filter-chip" type="button">音频 238</button>
+          <button class="filter-chip" type="button">图片 284</button>
+          <button class="filter-chip" type="button">文档 80</button>
+          <button class="filter-chip" type="button">待审核 41</button>
+          <button class="filter-chip" type="button">离线 3</button>
+        </div>
+      `;
+    }
+
+    function renderSearch() {
+      const query = escapeHtml(state.searchQuery);
+      const results = [
+        { id: "result-001", asset: "FXS_Interview_A_031.mp4", range: "00:04:12–00:04:38", score: "0.94", reason: "文稿命中：权限决策必须统一进入 Policy Kernel，并在执行前生成 Grant。", sources: ["ASR", "FTS", "LOCAL"], revision: "01J5-19A" },
+        { id: "result-002", asset: "VO_take_07.wav", range: "00:01:03–00:01:22", score: "0.88", reason: "语义相似：完全访问也不能绕过删除、脚本和云数据的独立限制。", sources: ["ASR", "EMBED"], revision: "01J5-19A" },
+        { id: "result-003", asset: "storyboard_v12.pdf", range: "第 18 页 / 段落 4", score: "0.81", reason: "文档命中：执行前展示影响范围、Adobe 副作用、云范围与撤销边界。", sources: ["OCR", "FTS"], revision: "01J5-19A" }
+      ];
+
+      return `
+        <div class="content-stack">
+          <form class="search-bar" id="search-form">
+            <input id="search-query-input" name="query" value="${query}" aria-label="搜索查询">
+            <select aria-label="素材类型"><option>全部素材</option><option>视频与音频</option><option>图片</option><option>文档</option></select>
+            <select aria-label="排序"><option>相关性</option><option>时间</option><option>名称</option></select>
+            <button class="primary" type="submit" data-command="RunSearch" data-capability="search.local.hybrid">搜索</button>
+          </form>
+          <div class="metric-band">
+            <div class="metric"><span class="metric-label">结果</span><span class="metric-value">3</span></div>
+            <div class="metric"><span class="metric-label">索引 Revision</span><span class="metric-value">01J5-19A</span></div>
+            <div class="metric"><span class="metric-label">检索路径</span><span class="metric-value">FTS + LOCAL</span></div>
+            <div class="metric"><span class="metric-label">云发送</span><span class="metric-value">0 B</span></div>
+          </div>
+          <div class="result-list">
+            ${results.map((result, index) => `
+              <article class="result-row${index === 0 ? " selected" : ""}" data-select="${result.id}" tabindex="0">
+                <div class="result-visual" aria-hidden="true"></div>
+                <div class="result-main">
+                  <h3>${result.asset}</h3>
+                  <p>${result.reason}</p>
+                  <div class="evidence-line">
+                    ${result.sources.map((item) => statusBadge(item, item === "LOCAL" ? "success" : "accent")).join("")}
+                    ${statusBadge(result.range)}
+                  </div>
+                </div>
+                <div class="result-meta">
+                  SCORE ${result.score}<br>
+                  REV ${result.revision}<br>
+                  EVIDENCE 3
+                </div>
+              </article>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPeople() {
+      const clusters = [
+        { id: "identity-001", code: "P?", name: "繁星（待确认）", meta: "32 段声音 · 18 条人脸轨迹", state: "PROPOSED", voice: 93, face: 86, active: 88 },
+        { id: "identity-002", code: "S1", name: "Speaker Cluster 01", meta: "19 段声音 · 画外音 7", state: "UNKNOWN", voice: 91, face: 12, active: 18 },
+        { id: "identity-003", code: "F8", name: "Face Cluster 08", meta: "26 条轨迹 · 无稳定声纹", state: "REVIEW", voice: 24, face: 89, active: 41 },
+        { id: "identity-004", code: "P2", name: "安蕊阿晨星", meta: "8 段声音 · 9 条人脸轨迹", state: "LOCKED", voice: 97, face: 95, active: 93 },
+        { id: "identity-005", code: "U", name: "Unknown / Ambiguous", meta: "12 个接近候选", state: "UNKNOWN", voice: 48, face: 44, active: 39 },
+        { id: "identity-006", code: "OV", name: "Overlap Segment Group", meta: "6 个重叠说话区间", state: "REVIEW", voice: 67, face: 72, active: 51 }
+      ];
+
+      return `
+        <div class="content-stack">
+          <div class="filter-strip">
+            <button class="filter-chip active" type="button">人物 2</button>
+            <button class="filter-chip" type="button">声纹簇 8</button>
+            <button class="filter-chip" type="button">人脸簇 11</button>
+            <button class="filter-chip" type="button">Active Speaker 待审核 7</button>
+            <button class="filter-chip" type="button">Unknown 14</button>
+          </div>
+          <div class="cluster-grid">
+            ${clusters.map((cluster, index) => `
+              <button class="cluster-item${index === 0 ? " selected" : ""}" type="button" data-select="${cluster.id}">
+                <div class="cluster-head">
+                  <span class="cluster-avatar">${cluster.code}</span>
+                  <span class="cluster-name">
+                    <strong>${cluster.name}</strong>
+                    <small>${cluster.meta}</small>
+                  </span>
+                  ${statusBadge(cluster.state, cluster.state === "LOCKED" ? "success" : cluster.state === "PROPOSED" ? "accent" : "warning")}
+                </div>
+                <div class="score-bars">
+                  ${renderScore("VOICE", cluster.voice)}
+                  ${renderScore("FACE", cluster.face)}
+                  ${renderScore("A/S", cluster.active)}
+                </div>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderScore(label, value) {
+      return `
+        <div class="score-row">
+          <span>${label}</span>
+          <span class="bar-track"><span class="bar-fill" style="width: ${value}%"></span></span>
+          <span>${value}%</span>
+        </div>
+      `;
+    }
+
+    function renderQuality() {
+      const rows = [
+        ["00:00:18–00:00:22", "静音过长", "FXS_Interview_A_031.mp4", "0.96", "VAD / RULE", "待复核"],
+        ["00:04:41–00:04:47", "重复 / 改口", "FXS_Interview_A_031.mp4", "0.89", "ASR / LOCAL", "待复核"],
+        ["00:01:13–00:01:14", "爆音候选", "VO_take_07.wav", "0.91", "AUDIO METER", "待复核"],
+        ["00:00:08–00:00:11", "画面失焦", "Broll_City_014.mov", "0.84", "VISION LOCAL", "已确认"],
+        ["第 18 页", "文稿偏离", "storyboard_v12.pdf", "0.78", "OCR / FTS", "待复核"]
+      ];
+
+      return `
+        <div class="content-stack">
+          <div class="filter-strip">
+            <button class="filter-chip active" type="button">全部候选 26</button>
+            <button class="filter-chip" type="button">技术 8</button>
+            <button class="filter-chip" type="button">语音 9</button>
+            <button class="filter-chip" type="button">文稿 4</button>
+            <button class="filter-chip" type="button">画面 3</button>
+            <button class="filter-chip" type="button">同步 2</button>
+          </div>
+          <div class="table-wrap">
+            <table aria-label="NG 与质量候选">
+              <colgroup>
+                <col style="width: 16%">
+                <col style="width: 16%">
+                <col style="width: 27%">
+                <col style="width: 9%">
+                <col style="width: 18%">
+                <col style="width: 14%">
+              </colgroup>
+              <thead><tr><th>范围</th><th>候选类型</th><th>素材</th><th>置信度</th><th>来源</th><th>审核</th></tr></thead>
+              <tbody>
+                ${rows.map((row, index) => `
+                  <tr data-selectable="true" data-select="quality-${index}" class="${index === 0 ? "selected" : ""}">
+                    <td class="cell-mono">${row[0]}</td>
+                    <td class="cell-primary">${row[1]}</td>
+                    <td>${row[2]}</td>
+                    <td class="cell-mono">${row[3]}</td>
+                    <td>${sourceMark(row[4], "ai")}</td>
+                    <td>${statusBadge(row[5], row[5] === "已确认" ? "success" : "warning")}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlans() {
+      const plans = [
+        ["plan-001", "口播粗剪 · 权限设计", "EDIT PLAN", "WAITING APPROVAL"],
+        ["plan-002", "8 图 2×4 固定间距布局", "MOTION PLAN", "PLAN ONLY"],
+        ["plan-003", "字幕与标题信息图", "MOTION PLAN", "DRAFT"]
+      ];
+
+      const stages = [
+        ["输入", "6 个视频、1 份文稿、2 个已锁定人物", "done"],
+        ["分析", "ASR、文稿匹配、NG 候选与证据完成", "done"],
+        ["建议", "18 个保留区间、7 个 Marker、1 个新序列", "done"],
+        ["权限", "等待执行权限；云数据保持禁用", "current"],
+        ["执行", "Premiere Capability 当前为 READY_READONLY", ""],
+        ["产物", "降级时输出 EditPlan JSON + XML", ""]
+      ];
+
+      return `
+        <div class="content-stack">
+          <div class="split-view">
+            <section class="split-pane">
+              <div class="section-title"><span>计划</span><code>3 ITEMS</code></div>
+              ${plans.map((plan, index) => `
+                <div class="list-row${index === 0 ? " selected" : ""}" data-select="${plan[0]}" tabindex="0">
+                  <div class="list-row-main">
+                    <strong>${plan[1]}</strong>
+                    <small>${plan[2]} · rev 03 · sha256:8f3c...a1d2</small>
+                  </div>
+                  ${statusBadge(plan[3], plan[3] === "WAITING APPROVAL" ? "warning" : plan[3] === "PLAN ONLY" ? "accent" : "")}
+                </div>
+              `).join("")}
+            </section>
+            <section class="split-pane">
+              <div class="section-title"><span>口播粗剪 · 阶段</span><code>PlanDetailView / rev 03</code></div>
+              <div class="plan-stages">
+                ${stages.map((stage, index) => `
+                  <div class="plan-stage ${stage[2]}">
+                    <span class="stage-index">${String(index + 1).padStart(2, "0")}</span>
+                    <span class="stage-copy">
+                      <strong>${stage[0]}</strong>
+                      <small>${stage[1]}</small>
+                    </span>
+                    ${index === 3 ? statusBadge("ASK", "warning") : index < 3 ? statusBadge("DONE", "success") : statusBadge("PENDING")}
+                  </div>
+                `).join("")}
+              </div>
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReview() {
+      const queue = [
+        ["权限请求", "执行口播粗剪到 Premiere Agent 新序列", "ASK", "现在"],
+        ["人物候选", "繁星（待确认）← Voice 01 + Face 02", "PROPOSED", "3 分钟前"],
+        ["NG 候选", "确认 4 个重复 / 改口区间", "PENDING", "8 分钟前"],
+        ["冲突", "人工锁定标签与 AI 重跑结果不一致", "HUMAN WINS", "12 分钟前"]
+      ];
+
+      return `
+        <div class="permission-layout">
+          <section class="permission-main">
+            <div class="section-title"><span>审核队列</span><code>4 ITEMS</code></div>
+            <div class="table-wrap">
+              <table aria-label="审核队列">
+                <colgroup><col style="width: 16%"><col style="width: 48%"><col style="width: 18%"><col style="width: 18%"></colgroup>
+                <thead><tr><th>类型</th><th>内容</th><th>状态</th><th>时间</th></tr></thead>
+                <tbody>
+                  ${queue.map((row, index) => `
+                    <tr data-selectable="true" data-select="review-${index}" class="${index === 0 ? "selected" : ""}">
+                      <td class="cell-primary">${row[0]}</td>
+                      <td>${row[1]}</td>
+                      <td>${statusBadge(row[2], row[2] === "ASK" || row[2] === "PENDING" ? "warning" : row[2] === "HUMAN WINS" ? "success" : "accent")}</td>
+                      <td>${row[3]}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <aside class="permission-summary">
+            <div class="section-title"><span>当前权限请求</span><code>ASK</code></div>
+            <ul class="detail-list">
+              <li><span>Command</span><code>ExecutePlan</code></li>
+              <li><span>目标</span><span>Premiere / Agent Rough Cut v001</span></li>
+              <li><span>外部对象</span><span>新建序列、18 片段、7 Marker</span></li>
+              <li><span>既有对象</span><span>0 修改 / 0 删除</span></li>
+              <li><span>云数据</span><span>DISABLED / 0 B</span></li>
+              <li><span>恢复</span><span>COMPENSATE + PROJECT COPY</span></li>
+              <li><span>有效期</span><span>15 分钟 / planHash</span></li>
+            </ul>
+            <div class="permission-actions">
+              <button type="button" data-action="deny-permission">拒绝</button>
+              <button class="warning" type="button" data-action="open-permission">检查并批准</button>
+            </div>
+          </aside>
+        </div>
+      `;
+    }
+
+    function renderExecution() {
+      const steps = [
+        ["01", "校验 Plan Hash 与 Base Revision", "Core Host", "SUCCEEDED", "00:00.08"],
+        ["02", "创建并持久化 Grant", "Policy Gate", "SUCCEEDED", "00:00.03"],
+        ["03", "Premiere Bridge 预检", "Premiere", "SUCCEEDED", "00:00.31"],
+        ["04", "创建 Agent Rough Cut v001", "Premiere", "RUNNING", "00:02.14"],
+        ["05", "放置 18 个片段", "Premiere", "QUEUED", "—"],
+        ["06", "回读对象与 Project Fingerprint", "Premiere", "QUEUED", "—"],
+        ["07", "追加 Journal 与 Audit", "Core Host", "QUEUED", "—"]
+      ];
+
+      return `
+        <div class="content-stack">
+          <div class="task-summary-band">
+            <div class="task-summary-main">
+              <strong>task-01J5-EXEC-204 · 口播粗剪</strong>
+              <small>RUNNING · step 4 / 7 · correlation 7f2a...19c</small>
+              <div class="progress-track"><div class="progress-fill" style="width: 47%"></div></div>
+            </div>
+            <div class="task-summary-cell"><strong>Premiere</strong><small>READY_WRITE / max 1</small></div>
+            <div class="task-summary-cell"><strong>可取消</strong><small>停止创建新副作用</small></div>
+          </div>
+          <div class="table-wrap">
+            <table aria-label="执行步骤">
+              <colgroup><col style="width: 7%"><col style="width: 44%"><col style="width: 18%"><col style="width: 18%"><col style="width: 13%"></colgroup>
+              <thead><tr><th>Step</th><th>动作</th><th>Adapter</th><th>状态</th><th>耗时</th></tr></thead>
+              <tbody>
+                ${steps.map((step, index) => `
+                  <tr data-selectable="true" data-select="step-${step[0]}" class="${index === 3 ? "selected" : ""}">
+                    <td class="cell-mono">${step[0]}</td>
+                    <td class="cell-primary">${step[1]}</td>
+                    <td>${step[2]}</td>
+                    <td>${statusBadge(step[3], step[3] === "SUCCEEDED" ? "success" : step[3] === "RUNNING" ? "accent" : "")}</td>
+                    <td class="cell-mono">${step[4]}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAudit() {
+      const rows = [
+        ["14:32:18", "HUMAN", "ApproveGrant", "plan-001", "ALLOW / 15m", "可撤销"],
+        ["14:31:44", "AI", "PLAN_VALIDATED", "plan-001", "SUCCEEDED", "不适用"],
+        ["14:28:06", "HUMAN", "LockIdentityAssignment", "identity-004", "LOCKED", "可撤销"],
+        ["14:22:11", "SYSTEM", "ASSET_MARKED_OFFLINE", "asset-006", "OFFLINE", "自动恢复"],
+        ["14:18:54", "ADOBE", "BRIDGE_CONNECTED", "premiere-25.6", "READY_READONLY", "不适用"]
+      ];
+
+      return `
+        <div class="content-stack">
+          <div class="filter-strip">
+            <button class="filter-chip active" type="button">全部 Actor</button>
+            <button class="filter-chip" type="button">HUMAN</button>
+            <button class="filter-chip" type="button">AI</button>
+            <button class="filter-chip" type="button">SYSTEM</button>
+            <button class="filter-chip" type="button">ADOBE</button>
+            <button class="filter-chip" type="button">可撤销 18</button>
+            <button class="filter-chip" type="button">冲突 2</button>
+          </div>
+          <div class="table-wrap">
+            <table aria-label="审计日志">
+              <colgroup><col style="width: 11%"><col style="width: 12%"><col style="width: 25%"><col style="width: 20%"><col style="width: 18%"><col style="width: 14%"></colgroup>
+              <thead><tr><th>时间</th><th>Actor</th><th>动作</th><th>对象</th><th>结果</th><th>Undo</th></tr></thead>
+              <tbody>
+                ${rows.map((row, index) => `
+                  <tr data-selectable="true" data-select="audit-${index}" class="${index === 0 ? "selected" : ""}">
+                    <td class="cell-mono">${row[0]}</td>
+                    <td>${sourceMark(row[1], row[1].toLowerCase())}</td>
+                    <td class="cell-primary">${row[2]}</td>
+                    <td class="cell-mono">${row[3]}</td>
+                    <td>${statusBadge(row[4], row[4].includes("ALLOW") || row[4] === "LOCKED" ? "success" : row[4].includes("OFFLINE") ? "warning" : "accent")}</td>
+                    <td>${row[5]}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettings() {
+      const sections = [
+        ["general", "常规"],
+        ["paths", "路径"],
+        ["indexing", "索引"],
+        ["models", "模型"],
+        ["llm", "LLM"],
+        ["adobe", "Adobe"],
+        ["permissions", "权限"],
+        ["cache", "缓存"],
+        ["diagnostics", "诊断"]
+      ];
+
+      return `
+        <div class="settings-layout">
+          <nav class="settings-nav" aria-label="设置分类">
+            ${sections.map((section) => `
+              <button type="button" data-settings="${section[0]}" class="${state.settingsSection === section[0] ? "active" : ""}">${section[1]}</button>
+            `).join("")}
+          </nav>
+          <section>
+            <div class="section-title"><span>系统能力与诊断</span><code>SettingsDiagnosticsView</code></div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>执行权限</strong><small>Adobe 或项目写入前的默认决策模式</small></div>
+              <div class="setting-value">ASK_BEFORE_EXECUTE</div>
+              ${statusBadge("询问", "warning")}
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>云数据权限</strong><small>与执行权限独立；当前项目数据不离机</small></div>
+              <div class="setting-value">DISABLED · ACTUAL 0 B</div>
+              <span class="toggle" aria-label="云数据权限关闭"></span>
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>Premiere Bridge</strong><small>25.6.0 / UXP / 只读握手</small></div>
+              <div class="setting-value">READY_READONLY · protocol 1</div>
+              ${statusBadge("只读", "warning")}
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>After Effects</strong><small>25.4.1 已检测；S2 尚未冻结写能力</small></div>
+              <div class="setting-value">DETECTED · PLAN_ONLY</div>
+              ${statusBadge("计划", "accent")}
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>本地模型</strong><small>ASR 可用；GPU 运行条件不足时回退 CPU</small></div>
+              <div class="setting-value">ASR READY · VISION CPU FALLBACK</div>
+              ${statusBadge("降级", "warning")}
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>缓存空间</strong><small>C:\\ShadowStudio\\Cache · 配额 100 GB</small></div>
+              <div class="setting-value">63.8 GB FREE / 36.2 GB USED</div>
+              ${statusBadge("正常", "success")}
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>诊断包</strong><small>密钥、原始人脸、声纹和未授权媒体不进入导出</small></div>
+              <div class="setting-value">LAST RUN 2026-08-10 14:12</div>
+              <button class="command-button" type="button" data-command="RunDiagnostics" data-capability="diagnostics.run">运行</button>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderOnboarding() {
+      const steps = [
+        "项目目录",
+        "Adobe 探测",
+        "索引与缓存",
+        "硬件",
+        "本地模型",
+        "权限",
+        "身份分析",
+        "初始索引"
+      ];
+
+      return `
+        <div class="onboarding-layout">
+          <nav class="onboarding-steps" aria-label="首次启动步骤">
+            ${steps.map((step, index) => `
+              <button
+                class="onboarding-step${index < state.onboardingStep ? " done" : ""}${index === state.onboardingStep ? " active" : ""}"
+                type="button"
+                data-onboarding-step="${index}"
+              >
+                <span class="step-number">${index < state.onboardingStep ? "✓" : String(index + 1).padStart(2, "0")}</span>
+                <span>${step}</span>
+                <span>${index < state.onboardingStep ? "完成" : index === state.onboardingStep ? "当前" : ""}</span>
+              </button>
+            `).join("")}
+          </nav>
+          <section class="onboarding-main">
+            <div class="setup-header">
+              <h2>执行权限与云数据</h2>
+              <p>当前项目使用执行前询问；云数据保持禁用。两项设置独立保存。</p>
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>只读计划</strong><small>允许读取、私有缓存、分析和生成待审计划</small></div>
+              <div class="setting-value">READ_ONLY_PLAN</div>
+              <input type="radio" name="execution-mode" aria-label="只读计划">
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>执行前询问</strong><small>每次本地或 Adobe 写入前展示副作用并确认</small></div>
+              <div class="setting-value">ASK_BEFORE_EXECUTE</div>
+              <input type="radio" name="execution-mode" checked aria-label="执行前询问">
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>完全访问</strong><small>脚本、删除、覆盖和云数据仍需要独立确认</small></div>
+              <div class="setting-value">FULL_ACCESS</div>
+              <input type="radio" name="execution-mode" aria-label="完全访问">
+            </div>
+            <div class="setting-row">
+              <div class="setting-copy"><strong>云数据权限</strong><small>默认不发送任何项目数据</small></div>
+              <div class="setting-value">DISABLED · 0 B</div>
+              <span class="toggle" aria-label="云数据权限关闭"></span>
+            </div>
+            <div class="setup-actions">
+              <button type="button" data-action="previous-onboarding">上一步</button>
+              <button class="primary" type="button" data-action="next-onboarding">保存并继续</button>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderBaseView(viewId) {
+      const renderers = {
+        "asset.library": renderAssets,
+        "search.results": renderSearch,
+        "identity.people": renderPeople,
+        "quality.candidates": renderQuality,
+        "plan.list": renderPlans,
+        "review.queue": renderReview,
+        "execution.tasks": renderExecution,
+        "audit.log": renderAudit,
+        "settings.diagnostics": renderSettings,
+        "onboarding.setup": renderOnboarding
+      };
+      return renderers[viewId]();
+    }
+
+    function renderReplacementState(descriptor) {
+      const states = {
+        loading: {
+          symbol: "…",
+          title: `正在读取 ${descriptor.title}`,
+          body: `
+            <p>查询已提交，等待 <code>${descriptor.requiredViewModel}</code>。</p>
+            <div class="skeleton-stack" aria-label="加载中">
+              <div class="skeleton-line"></div>
+              <div class="skeleton-line"></div>
+              <div class="skeleton-line"></div>
+            </div>
+          `,
+          actions: '<button type="button" data-scenario="ready">返回正常场景</button>'
+        },
+        empty: {
+          symbol: "∅",
+          title: `${descriptor.title}暂无内容`,
+          body: `<p>查询成功，当前过滤条件下没有结果。索引 revision 为 <code>01J5-19A</code>，没有隐藏失败项。</p>`,
+          actions: '<button type="button" data-scenario="ready">清除过滤</button><button class="primary" type="button" data-view="asset.library">打开素材库</button>'
+        },
+        failed: {
+          symbol: "!",
+          title: `${descriptor.title}读取失败`,
+          body: `<p><code>UI.QUERY.UNAVAILABLE</code></p><p>Query Service 没有返回可用 ViewModel。correlationId：<code>7f2a-118c-09d1</code></p>`,
+          actions: '<button type="button" data-view="settings.diagnostics">打开诊断</button><button class="primary" type="button" data-scenario="ready">重试</button>'
+        },
+        offline: {
+          symbol: "×",
+          title: "部分素材离线",
+          body: `<p><code>ASSET.FILE.OFFLINE</code></p><p>外接盘 MEDIA-02 不可达。索引与证据仍保留；需要原文件的预览与执行已禁用。</p>`,
+          actions: '<button type="button" data-view="settings.diagnostics">重新定位</button><button class="primary" type="button" data-scenario="ready">查看在线素材</button>'
+        }
+      };
+      const item = states[state.scenario];
+      return `
+        <div class="state-panel">
+          <section class="state-panel-inner">
+            <div class="state-panel-head">
+              <span class="state-symbol">${item.symbol}</span>
+              <h2>${item.title}</h2>
+            </div>
+            <div class="state-panel-body">${item.body}</div>
+            <div class="state-panel-actions">${item.actions}</div>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderStateBanner() {
+      const root = document.getElementById("state-banner");
+      const detail = scenarioDetails[state.scenario];
+      if (!detail) {
+        root.innerHTML = "";
+        root.removeAttribute("data-tone");
+        return;
+      }
+      root.dataset.tone = detail.tone;
+      root.innerHTML = `
+        <div class="banner-copy">
+          <code>${detail.code}</code>
+          <strong>${detail.title}</strong>
+          <span>${detail.copy}</span>
+        </div>
+        <div>${detail.action}</div>
+      `;
+    }
+
+    function renderInspector() {
+      const descriptor = workspaceViewRegistry[state.viewId];
+      const allowedTabs = inspectorTabRegistry[descriptor.inspectorContext]
+        .filter((tab) => descriptor.inspectorTabs.includes(tab.tabId));
+
+      if (!allowedTabs.some((tab) => tab.tabId === state.inspectorTab)) {
+        state.inspectorTab = allowedTabs[0].tabId;
+      }
+
+      document.getElementById("inspector-tabs").innerHTML = allowedTabs.map((tab) => `
+        <button
+          id="inspector-tab-${tab.tabId}"
+          class="inspector-tab${state.inspectorTab === tab.tabId ? " active" : ""}"
+          type="button"
+          role="tab"
+          aria-selected="${state.inspectorTab === tab.tabId}"
+          aria-controls="inspector-content"
+          data-inspector-tab="${tab.tabId}"
+        >${tab.label}</button>
+      `).join("");
+
+      const inspectorContent = document.getElementById("inspector-content");
+      inspectorContent.setAttribute("aria-labelledby", `inspector-tab-${state.inspectorTab}`);
+      inspectorContent.innerHTML = renderInspectorContent(
+        descriptor.inspectorContext,
+        state.inspectorTab,
+        descriptor
+      );
+    }
+
+    function renderInspectorContent(context, tabId, descriptor) {
+      if (tabId === "capability") {
+        return renderCapabilityInspector(descriptor);
+      }
+
+      if (context === "asset") {
+        if (tabId === "evidence") {
+          return `
+            <section class="inspector-section">
+              <h3>Evidence</h3>
+              <div class="inspector-kv"><span>时间范围</span><code>00:04:12.000–00:04:38.440</code></div>
+              <div class="inspector-kv"><span>命中原因</span><span>ASR + FTS + Local Embed</span></div>
+              <div class="inspector-kv"><span>置信度</span><code>0.94</code></div>
+              <div class="inspector-kv"><span>Revision</span><code>01J5-19A</code></div>
+            </section>
+            <section class="inspector-section">
+              <h3>Transcript</h3>
+              <div class="state-panel-body">“权限判断不能散落在 UI 和 Adapter 里，执行前必须生成绑定计划哈希的 Grant。”</div>
+            </section>
+          `;
+        }
+
+        if (tabId === "history") {
+          return `
+            <section class="inspector-section">
+              <h3>History</h3>
+              <div class="inspector-kv"><span>14:22</span><span>${sourceMark("SYSTEM", "system")}增量索引完成</span></div>
+              <div class="inspector-kv"><span>14:18</span><span>${sourceMark("AI", "ai")}生成 2 个 NG 候选</span></div>
+              <div class="inspector-kv"><span>13:56</span><span>${sourceMark("HUMAN", "human")}加入集合“主访谈”</span></div>
+            </section>
+          `;
+        }
+
+        const asset = assets.find((item) => item.id === state.selectedId) || assets[0];
+        return `
+          <div class="inspector-preview" aria-label="${asset.name} 预览占位"></div>
+          <section class="inspector-section">
+            <h3>${asset.name}</h3>
+            <div class="inspector-kv"><span>Asset ID</span><code>${asset.id}</code></div>
+            <div class="inspector-kv"><span>类型</span><span>${asset.typeLabel}</span></div>
+            <div class="inspector-kv"><span>时长 / 页</span><code>${asset.duration}</code></div>
+            <div class="inspector-kv"><span>媒体</span><span>${asset.detail}</span></div>
+            <div class="inspector-kv"><span>Revision</span><code>01J5-19A</code></div>
+          </section>
+          <section class="inspector-section">
+            <h3>来源状态</h3>
+            <div class="inspector-kv"><span>人物</span><span>${asset.people}</span></div>
+            <div class="inspector-kv"><span>质量</span><span>${asset.quality}</span></div>
+            <div class="inspector-kv"><span>状态</span><span>${asset.status}</span></div>
+          </section>
+        `;
+      }
+
+      if (context === "evidence") {
+        return `
+          <div class="inspector-preview" aria-label="搜索证据预览"></div>
+          <section class="inspector-section">
+            <h3>${tabId === "source" ? "Source" : "Match"}</h3>
+            <div class="inspector-kv"><span>Result ID</span><code>result-001</code></div>
+            <div class="inspector-kv"><span>范围</span><code>00:04:12–00:04:38</code></div>
+            <div class="inspector-kv"><span>Score</span><code>0.94</code></div>
+            <div class="inspector-kv"><span>Reason</span><span>ASR / FTS / LOCAL</span></div>
+            <div class="inspector-kv"><span>Revision</span><code>01J5-19A</code></div>
+          </section>
+        `;
+      }
+
+      if (context === "identity") {
+        return `
+          <section class="inspector-section">
+            <h3>繁星（待确认）</h3>
+            <div class="inspector-kv"><span>状态</span><span>${statusBadge("PROPOSED", "accent")}</span></div>
+            <div class="inspector-kv"><span>声纹簇</span><code>speaker-cluster-01</code></div>
+            <div class="inspector-kv"><span>人脸簇</span><code>face-cluster-02</code></div>
+            <div class="inspector-kv"><span>锁定</span><span>否</span></div>
+          </section>
+          <section class="inspector-section">
+            <h3>分项置信度</h3>
+            <div class="state-panel-body">
+              ${renderScore("VOICE", 93)}
+              ${renderScore("FACE", 86)}
+              ${renderScore("A/S", 88)}
+            </div>
+          </section>
+          <section class="inspector-section">
+            <h3>来源</h3>
+            <div class="inspector-kv"><span>Proposal</span><span>${sourceMark("AI", "ai")}identity.resolve</span></div>
+            <div class="inspector-kv"><span>人工状态</span><span>尚未确认</span></div>
+          </section>
+        `;
+      }
+
+      if (context === "quality") {
+        return `
+          <section class="inspector-section">
+            <h3>静音过长候选</h3>
+            <div class="inspector-kv"><span>范围</span><code>00:00:18–00:00:22</code></div>
+            <div class="inspector-kv"><span>置信度</span><code>0.96</code></div>
+            <div class="inspector-kv"><span>来源</span><span>VAD / RULE</span></div>
+            <div class="inspector-kv"><span>审核</span><span>${statusBadge("PENDING", "warning")}</span></div>
+          </section>
+          <section class="inspector-section">
+            <h3>证据</h3>
+            <div class="inspector-kv"><span>RMS</span><code>-58.2 dB</code></div>
+            <div class="inspector-kv"><span>阈值</span><code>-42.0 dB</code></div>
+            <div class="inspector-kv"><span>保护</span><code>±180 ms</code></div>
+          </section>
+        `;
+      }
+
+      if (context === "plan") {
+        return `
+          <section class="inspector-section">
+            <h3>口播粗剪 · rev 03</h3>
+            <div class="inspector-kv"><span>Intent</span><code>roughcut_dialogue</code></div>
+            <div class="inspector-kv"><span>Risk</span><span>${statusBadge("MEDIUM", "warning")}</span></div>
+            <div class="inspector-kv"><span>Permission</span><span>${statusBadge("ASK", "warning")}</span></div>
+            <div class="inspector-kv"><span>Plan Hash</span><code>8f3c...a1d2</code></div>
+            <div class="inspector-kv"><span>Expires</span><code>2026-08-10 15:30</code></div>
+          </section>
+          <section class="inspector-section">
+            <h3>${tabId === "risk" ? "Risk & Effects" : tabId === "version" ? "Version" : "Inputs"}</h3>
+            <div class="inspector-kv"><span>输入</span><span>6 视频 / 1 文稿</span></div>
+            <div class="inspector-kv"><span>新建</span><span>1 序列 / 18 片段 / 7 Marker</span></div>
+            <div class="inspector-kv"><span>既有对象</span><span>0 修改 / 0 删除</span></div>
+            <div class="inspector-kv"><span>降级</span><span>XML + JSON</span></div>
+          </section>
+        `;
+      }
+
+      if (context === "permission") {
+        return `
+          <section class="inspector-section">
+            <h3>Permission Request</h3>
+            <div class="inspector-kv"><span>Decision</span><span>${statusBadge("ASK", "warning")}</span></div>
+            <div class="inspector-kv"><span>Action</span><code>adobe.create_agent_object</code></div>
+            <div class="inspector-kv"><span>Project</span><code>project-fanxing-01</code></div>
+            <div class="inspector-kv"><span>Plan Hash</span><code>8f3c...a1d2</code></div>
+            <div class="inspector-kv"><span>Cloud</span><span>DISABLED / 0 B</span></div>
+          </section>
+          <section class="inspector-section">
+            <h3>${tabId === "effects" ? "Side Effects" : tabId === "grant" ? "Grant Scope" : "Policy"}</h3>
+            <div class="inspector-kv"><span>新建</span><span>Agent Rough Cut v001</span></div>
+            <div class="inspector-kv"><span>有效期</span><span>本次计划 / 15 分钟</span></div>
+            <div class="inspector-kv"><span>撤销</span><span>COMPENSATE</span></div>
+          </section>
+        `;
+      }
+
+      if (context === "task") {
+        return `
+          <section class="inspector-section">
+            <h3>task-01J5-EXEC-204</h3>
+            <div class="inspector-kv"><span>状态</span><span>${statusBadge(state.scenario === "partial" ? "PARTIAL" : "RUNNING", state.scenario === "partial" ? "danger" : "accent")}</span></div>
+            <div class="inspector-kv"><span>Step</span><code>04 / 07</code></div>
+            <div class="inspector-kv"><span>Adapter</span><span>Premiere UXP</span></div>
+            <div class="inspector-kv"><span>可取消</span><span>是</span></div>
+          </section>
+          <section class="inspector-section">
+            <h3>${tabId === "log" ? "Log" : tabId === "artifact" ? "Artifacts" : "Execution"}</h3>
+            <div class="inspector-kv"><span>Correlation</span><code>7f2a...19c</code></div>
+            <div class="inspector-kv"><span>Project FP</span><code>sha256:d72a...</code></div>
+            <div class="inspector-kv"><span>产物</span><span>EditPlan JSON / XML</span></div>
+          </section>
+        `;
+      }
+
+      if (context === "audit") {
+        return `
+          <section class="inspector-section">
+            <h3>ApproveGrant</h3>
+            <div class="inspector-kv"><span>Actor</span><span>${sourceMark("HUMAN", "human")}繁星</span></div>
+            <div class="inspector-kv"><span>Command</span><code>cmd-01J5-992</code></div>
+            <div class="inspector-kv"><span>Event</span><code>PERMISSION_DECIDED</code></div>
+            <div class="inspector-kv"><span>Revision</span><code>01J5-19B</code></div>
+            <div class="inspector-kv"><span>Undo</span><span>可撤销 Grant，外部动作另行补偿</span></div>
+          </section>
+          ${tabId === "diff" ? `
+            <div class="audit-diff">
+              <div class="diff-pane before">decision: ASK
+grant: null</div>
+              <div class="diff-pane after">decision: ALLOW
+grant: grant-204
+expires: +15m</div>
+            </div>
+          ` : ""}
+        `;
+      }
+
+      if (context === "system") {
+        return `
+          <section class="inspector-section">
+            <h3>System Snapshot</h3>
+            <div class="inspector-kv"><span>Core</span><span>NOT CREATED / M0A</span></div>
+            <div class="inspector-kv"><span>Prototype</span><span>STATIC / NO ADAPTER</span></div>
+            <div class="inspector-kv"><span>Protocol</span><code>DESIGN v1</code></div>
+            <div class="inspector-kv"><span>Fixture</span><code>m0a-lowfi-static</code></div>
+          </section>
+          <section class="inspector-section">
+            <h3>${tabId === "version" ? "Version" : "Diagnostics"}</h3>
+            <div class="inspector-kv"><span>Windows</span><span>11 x64 target</span></div>
+            <div class="inspector-kv"><span>Premiere</span><span>25.6.x target</span></div>
+            <div class="inspector-kv"><span>After Effects</span><span>25.x target</span></div>
+            <div class="inspector-kv"><span>License</span><span>Apache-2.0</span></div>
+          </section>
+        `;
+      }
+
+      return `
+        <section class="inspector-section">
+          <h3>Setup</h3>
+          <div class="inspector-kv"><span>当前步骤</span><span>权限</span></div>
+          <div class="inspector-kv"><span>执行权限</span><span>ASK_BEFORE_EXECUTE</span></div>
+          <div class="inspector-kv"><span>云数据</span><span>DISABLED / 0 B</span></div>
+          <div class="inspector-kv"><span>身份分析</span><span>等待用户选择</span></div>
+        </section>
+      `;
+    }
+
+    function renderCapabilityInspector(descriptor) {
+      const maturity = state.scenario === "degraded" ? "DISABLED / PLAN_ONLY" : "CONTRACT_DEFINED";
+      return `
+        <section class="inspector-section">
+          <h3>View Contract</h3>
+          <div class="inspector-kv"><span>View ID</span><code>${descriptor.viewId}</code></div>
+          <div class="inspector-kv"><span>ViewModel</span><code>${descriptor.requiredViewModel}</code></div>
+          <div class="inspector-kv"><span>Route</span><code>${descriptor.routePattern}</code></div>
+        </section>
+        <section class="inspector-section">
+          <h3>Commands</h3>
+          ${descriptor.commandIds.map((id) => `<div class="capability-row"><code>${id}</code>${statusBadge("TIER-1", "accent")}</div>`).join("")}
+        </section>
+        <section class="inspector-section">
+          <h3>Capabilities</h3>
+          ${descriptor.capabilityIds.map((id, index) => `
+            <div class="capability-row">
+              <code>${id}</code>
+              ${statusBadge(index === 0 ? maturity : "CONTRACT_DEFINED", state.scenario === "degraded" && index === 0 ? "warning" : "accent")}
+            </div>
+          `).join("")}
+        </section>
+      `;
+    }
+
+    function renderDrawer() {
+      const tabs = [
+        { id: "tasks", label: "任务", count: 2 },
+        { id: "permissions", label: "权限请求", count: 1 },
+        { id: "logs", label: "日志", count: 12 }
+      ];
+      document.getElementById("drawer-tabs").innerHTML = tabs.map((tab) => `
+        <button
+          class="drawer-tab${state.drawerTab === tab.id ? " active" : ""}"
+          type="button"
+          data-drawer-tab="${tab.id}"
+        >${tab.label} ${tab.count}</button>
+      `).join("");
+
+      const renderers = {
+        tasks: renderDrawerTasks,
+        permissions: renderDrawerPermissions,
+        logs: renderDrawerLogs
+      };
+      document.getElementById("drawer-content").innerHTML = renderers[state.drawerTab]();
+    }
+
+    function renderDrawerTasks() {
+      return `
+        <div class="drawer-task-row">
+          <div>${statusBadge(state.scenario === "partial" ? "PARTIAL" : "RUNNING", state.scenario === "partial" ? "danger" : "accent")}</div>
+          <div class="cell-primary">口播粗剪</div>
+          <div>Premiere · 创建 Agent Rough Cut v001 · step 4 / 7</div>
+          <div><div class="progress-track"><div class="progress-fill" style="width: 47%"></div></div></div>
+          <div><button class="command-button" type="button" data-view="execution.tasks">打开</button></div>
+        </div>
+        <div class="drawer-task-row">
+          <div>${statusBadge("QUEUED")}</div>
+          <div class="cell-primary">人物审核索引</div>
+          <div>Identity Sampling Lane · 26 条轨迹</div>
+          <div><div class="progress-track"><div class="progress-fill" style="width: 0%"></div></div></div>
+          <div><button class="command-button" type="button" data-view="identity.people">打开</button></div>
+        </div>
+      `;
+    }
+
+    function renderDrawerPermissions() {
+      return `
+        <div class="drawer-task-row">
+          <div>${statusBadge("ASK", "warning")}</div>
+          <div class="cell-primary">执行口播粗剪</div>
+          <div>新建 1 个 Premiere 序列 · 18 个片段 · 云数据 0 B</div>
+          <div>有效 15 分钟</div>
+          <div><button class="command-button warning" type="button" data-action="open-permission">查看</button></div>
+        </div>
+      `;
+    }
+
+    function renderDrawerLogs() {
+      const logs = [
+        ["14:32:18", "INFO", "Policy Gate", "Grant waiting for explicit approval"],
+        ["14:31:44", "INFO", "Plan Compiler", "Plan hash verified: 8f3c...a1d2"],
+        ["14:31:12", "WARN", "Premiere", "Bridge capability is READY_READONLY in current fixture"],
+        ["14:30:55", "INFO", "Query Service", "PlanDetailView projected at revision 01J5-19B"]
+      ];
+      return logs.map((log) => `
+        <div class="drawer-log-row">
+          <div>${log[0]}</div>
+          <div>${log[1]}</div>
+          <div>${log[2]}</div>
+          <div>${log[3]}</div>
+        </div>
+      `).join("");
+    }
+
+    function applyLayoutState() {
+      const shell = document.getElementById("app-shell");
+      shell.classList.toggle("nav-collapsed", state.navCollapsed);
+      shell.classList.toggle("inspector-collapsed", state.inspectorCollapsed);
+      shell.classList.toggle("drawer-collapsed", state.drawerCollapsed);
+
+      const navButton = document.querySelector('[data-action="toggle-nav"]');
+      if (navButton) navButton.textContent = state.navCollapsed ? "▶" : "◀";
+
+      const drawerButtons = document.querySelectorAll('[data-action="toggle-drawer"]');
+      drawerButtons.forEach((button) => {
+        if (button.classList.contains("drawer-collapse")) {
+          button.textContent = state.drawerCollapsed ? "⌃" : "⌄";
+        }
+      });
+    }
+
+    function syncStatusbar() {
+      const modelDot = document.getElementById("model-status-dot");
+      const modelStatus = document.getElementById("model-status");
+      const adobeDot = document.getElementById("adobe-status-dot");
+      const adobeStatus = document.getElementById("adobe-status");
+
+      if (state.scenario === "degraded") {
+        modelDot.className = "status-dot danger";
+        modelStatus.textContent = "MODEL MISSING · RULE FALLBACK";
+        adobeDot.className = "status-dot danger";
+        adobeStatus.textContent = "ADOBE UNAVAILABLE · ARTIFACT ONLY";
+      } else if (state.scenario === "offline") {
+        modelDot.className = "status-dot warning";
+        modelStatus.textContent = "MODEL READY · MEDIA PARTIAL";
+        adobeDot.className = "status-dot warning";
+        adobeStatus.textContent = "PREMIERE READONLY · AE DETECTED";
+      } else {
+        modelDot.className = "status-dot warning";
+        modelStatus.textContent = "MODEL CPU FALLBACK";
+        adobeDot.className = "status-dot warning";
+        adobeStatus.textContent = "PREMIERE READONLY · AE DETECTED";
+      }
+    }
+
+    function render() {
+      const descriptor = workspaceViewRegistry[state.viewId];
+      document.getElementById("view-title").textContent = descriptor.title;
+      document.getElementById("view-contract").textContent = `${descriptor.requiredViewModel} · ${descriptor.viewId}`;
+      document.getElementById("view-actions").innerHTML = renderViewActions(state.viewId);
+      const scenarioSelect = document.getElementById("scenario-select");
+      Array.from(scenarioSelect.options).forEach((option) => {
+        option.disabled = !descriptor.supportedStates.includes(SCENARIO_CONTRACT_STATE[option.value]);
+      });
+      scenarioSelect.value = state.scenario;
+
+      renderNavigation();
+      renderStateBanner();
+
+      const replacementStates = ["loading", "empty", "failed", "offline"];
+      document.getElementById("view-content").innerHTML = replacementStates.includes(state.scenario)
+        ? renderReplacementState(descriptor)
+        : renderBaseView(state.viewId);
+
+      renderInspector();
+      renderDrawer();
+      applyLayoutState();
+      syncStatusbar();
+      syncPermissionModal();
+    }
+
+    function syncPermissionModal() {
+      document.getElementById("permission-modal").hidden = !state.permissionOpen;
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.hidden = false;
+      window.clearTimeout(showToast.timer);
+      showToast.timer = window.setTimeout(() => {
+        toast.hidden = true;
+      }, 2600);
+    }
+
+    function showCommandFeedback(target) {
+      const commandId = target.dataset.command;
+      if (!commandId) return;
+      const capabilityId = target.dataset.capability || "未声明 Capability";
+      showToast(`${commandId} 已映射到 ${capabilityId}；低保真原型未执行真实 Command`);
+    }
+
+    function setView(viewId) {
+      if (!workspaceViewRegistry[viewId]) return;
+      state.viewId = viewId;
+      state.inspectorTab = null;
+      const descriptor = workspaceViewRegistry[viewId];
+      const contractState = SCENARIO_CONTRACT_STATE[state.scenario];
+      const didResetScenario = !descriptor.supportedStates.includes(contractState);
+      if (didResetScenario) state.scenario = "ready";
+      render();
+      if (didResetScenario) {
+        showToast(`${descriptor.title} 不支持 ${contractState} 场景；已回到 READY`);
+      }
+    }
+
+    function setScenario(scenario) {
+      const contractState = SCENARIO_CONTRACT_STATE[scenario];
+      if (!contractState) return;
+      const descriptor = workspaceViewRegistry[state.viewId];
+      if (!descriptor.supportedStates.includes(contractState)) {
+        document.getElementById("scenario-select").value = state.scenario;
+        showToast(`${descriptor.title} 不支持 ${contractState} 场景；保持 ${SCENARIO_CONTRACT_STATE[state.scenario]}`);
+        return;
+      }
+      state.scenario = scenario;
+      state.permissionOpen = false;
+      render();
+    }
+
+    document.addEventListener("click", (event) => {
+      const viewTarget = event.target.closest("[data-view]");
+      if (viewTarget) {
+        setView(viewTarget.dataset.view);
+        showCommandFeedback(viewTarget);
+        return;
+      }
+
+      const scenarioTarget = event.target.closest("[data-scenario]");
+      if (scenarioTarget) {
+        setScenario(scenarioTarget.dataset.scenario);
+        return;
+      }
+
+      const inspectorTarget = event.target.closest("[data-inspector-tab]");
+      if (inspectorTarget) {
+        state.inspectorTab = inspectorTarget.dataset.inspectorTab;
+        renderInspector();
+        return;
+      }
+
+      const drawerTarget = event.target.closest("[data-drawer-tab]");
+      if (drawerTarget) {
+        state.drawerTab = drawerTarget.dataset.drawerTab;
+        state.drawerCollapsed = false;
+        renderDrawer();
+        applyLayoutState();
+        return;
+      }
+
+      const settingsTarget = event.target.closest("[data-settings]");
+      if (settingsTarget) {
+        state.settingsSection = settingsTarget.dataset.settings;
+        showToast(`设置分类已切换：${settingsTarget.textContent.trim()}`);
+        render();
+        return;
+      }
+
+      const selectTarget = event.target.closest("[data-select]");
+      if (selectTarget) {
+        state.selectedId = selectTarget.dataset.select;
+        render();
+        return;
+      }
+
+      const onboardingTarget = event.target.closest("[data-onboarding-step]");
+      if (onboardingTarget) {
+        state.onboardingStep = Number(onboardingTarget.dataset.onboardingStep);
+        render();
+        return;
+      }
+
+      const actionTarget = event.target.closest("[data-action]");
+      if (actionTarget) {
+        switch (actionTarget.dataset.action) {
+          case "toggle-nav":
+            state.navCollapsed = !state.navCollapsed;
+            applyLayoutState();
+            break;
+          case "toggle-inspector":
+            state.inspectorCollapsed = !state.inspectorCollapsed;
+            applyLayoutState();
+            break;
+          case "toggle-drawer":
+            state.drawerCollapsed = !state.drawerCollapsed;
+            applyLayoutState();
+            break;
+          case "project-switch":
+            showToast("当前使用固定项目 Fixture；低保真阶段不执行真实项目切换");
+            break;
+          case "asset-list":
+            state.assetMode = "list";
+            render();
+            break;
+          case "asset-grid":
+            state.assetMode = "grid";
+            render();
+            break;
+          case "open-permission":
+            state.permissionOpen = true;
+            syncPermissionModal();
+            break;
+          case "close-permission":
+            state.permissionOpen = false;
+            syncPermissionModal();
+            break;
+          case "deny-permission":
+            state.permissionOpen = false;
+            state.scenario = "ready";
+            render();
+            showToast("权限请求已拒绝；未产生外部副作用");
+            break;
+          case "approve-permission":
+            state.permissionOpen = false;
+            state.scenario = "ready";
+            state.drawerTab = "tasks";
+            render();
+            showToast("已创建本次 Grant；原型未执行任何真实 Command");
+            break;
+          case "simulate-degradation":
+            setScenario("degraded");
+            break;
+          case "next-onboarding":
+            state.onboardingStep = Math.min(7, state.onboardingStep + 1);
+            render();
+            break;
+          case "previous-onboarding":
+            state.onboardingStep = Math.max(0, state.onboardingStep - 1);
+            render();
+            break;
+          default:
+            break;
+        }
+        return;
+      }
+
+      const commandTarget = event.target.closest("[data-command]");
+      if (commandTarget && commandTarget.type !== "submit") {
+        showCommandFeedback(commandTarget);
+      }
+    });
+
+    document.getElementById("scenario-select").addEventListener("change", (event) => {
+      setScenario(event.target.value);
+    });
+
+    document.getElementById("global-search-input").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      const value = event.currentTarget.value.trim();
+      if (value) state.searchQuery = value;
+      state.viewId = "search.results";
+      state.inspectorTab = null;
+      state.scenario = "ready";
+      render();
+    });
+
+    document.addEventListener("submit", (event) => {
+      if (event.target.id !== "search-form") return;
+      event.preventDefault();
+      const input = document.getElementById("search-query-input");
+      state.searchQuery = input.value.trim() || state.searchQuery;
+      state.scenario = "ready";
+      render();
+      showToast("已使用固定低保真结果刷新查询");
+    });
+
+    document.getElementById("permission-modal").addEventListener("click", (event) => {
+      if (event.target.id === "permission-modal") {
+        state.permissionOpen = false;
+        syncPermissionModal();
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && state.permissionOpen) {
+        state.permissionOpen = false;
+        syncPermissionModal();
+      }
+    });
+
+    window.__shadowstudioPrototype = Object.freeze({
+      navigationRegistry: navigationRegistry.map((item) => ({ ...item })),
+      workspaceViewRegistry: Object.values(workspaceViewRegistry).map((item) => ({ ...item })),
+      inspectorTabRegistry: Object.fromEntries(
+        Object.entries(inspectorTabRegistry).map(([key, value]) => [key, value.map((item) => ({ ...item }))])
+      ),
+      scenarioContractState: { ...SCENARIO_CONTRACT_STATE },
+      getState: () => ({ ...state }),
+      setScenario,
+      setView
+    });
+
+    render();
+  </script>
+</body>
+</html>

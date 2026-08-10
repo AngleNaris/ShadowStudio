@@ -2,7 +2,7 @@
 
 > 文档版本：0.2
 > 日期：2026-08-10
-> 当前阶段：整体结构与 UI 设计准备（M0A）
+> 当前阶段：M0A-04 低保真 UI
 > 前一版本：[Agent-Media-Production-Overall-Structure-v0.1.md](./docs/archive/Agent-Media-Production-Overall-Structure-v0.1.md)
 > 修订依据：[Agent-Media-Production-Architecture-Review-v0.1.md](./Agent-Media-Production-Architecture-Review-v0.1.md)
 > 关联需求：[Agent-Media-Production-Requirements-v0.2.md](./Agent-Media-Production-Requirements-v0.2.md)
@@ -699,6 +699,22 @@ UI 信息架构、页面地图、左侧资源树、中央工作区视图、右�
 - NG 一律使用「候选」措辞。
 - 执行权限与云数据权限是两个独立入口。
 
+### 11.3 可扩展应用壳
+
+完整 V1 页面在 M0A 统一纳入信息架构，真实能力仍按 M1 至 M5 分阶段接入。应用壳采用注册式扩展，不允许新增功能时重写顶栏、导航、工作区、检查器或任务抽屉。
+
+| 注册表 / 槽位 | 职责 |
+| --- | --- |
+| `NavigationRegistry` | 注册分组、顺序、路由、工作区与 Badge 槽位 |
+| `WorkspaceViewRegistry` | 注册 ViewModel、Command、Capability、检查器和状态槽位 |
+| `InspectorTabRegistry` | 按当前对象上下文注册检查器标签 |
+| 全局任务抽屉 | 承载任务、权限请求、日志和恢复，不由页面复制 |
+| 全局状态栏 | 承载索引、模型、Adobe、云和 revision 状态 |
+
+每个工作区必须声明 `viewId`、`routePattern`、`requiredViewModel`、`commandIds`、`capabilityIds`、`inspectorTabs`、`statusSlots` 和支持的通用状态。左导航、右检查器和任务抽屉可独立折叠，折叠只影响瞬态布局，不改变业务状态。
+
+详细规范见 [M0A-02 信息架构与可扩展布局规范](./docs/ui/M0A-02-Information-Architecture-v0.1.md)。
+
 ## 12. UI-first 开发流程
 
 ### UI-0 整体结构
@@ -838,10 +854,10 @@ M0A 必须建立的 ADR：
 | ADR-004 | M0A 允许契约沙盒，禁令按目的而非技术表述 | 本版决定 |
 | ADR-005 | 读写分离，ViewModel 由 Query Service 生产 | 本版决定 |
 | ADR-006 | Policy Kernel 为纯函数，决策矩阵为数据 | 本版决定 |
-| ADR-007 | 核心许可证 Apache-2.0 或 GPL-3.0-or-later | 待定 |
-| ADR-008 | Tauri 2 与 Electron 的最终选择 | 待定，已移出关键路径 |
-| ADR-009 | 是否缩小首发支持基线 | 待定 |
-| ADR-010 | 云 LLM Provider 最小统一协议 | 待定 |
+| ADR-007 | 核心许可证采用 Apache-2.0 | `ACCEPTED` |
+| ADR-008 | Tauri 2 与 Electron 的最终选择 | `PROPOSED`，推迟到 Gate E |
+| ADR-009 | 保留完整 V1 UI 基线并分阶段实现 | `ACCEPTED` |
+| ADR-010 | 云 LLM Provider 最小统一协议 | `PROPOSED`，推迟到 Gate D |
 | ADR-011 | Premiere UXP 实际可用写 API | 待 S1 |
 | ADR-012 | AE 任意脚本与模板脚本的审批边界 | 待 S2 |
 | ADR-013 | 内部标注数据集、评测脚本、阈值与责任人 | 待定 |
@@ -920,16 +936,15 @@ Mock Contract Test
 - 模型。
 - 真实 API 调用。
 
-## 18. 下一阶段
+## 18. 当前进度与下一阶段
 
-进入 UI-1 与 UI-2，同时并行推进契约体系建设：
+Gate A 已通过，M0A-02 信息架构、M0A-03 Tier-1 契约目录设计和 M0A-04 静态低保真 UI 已进入评审。当前产物包括：
 
-1. 冻结页面地图与导航。
-2. 建立 `contracts/` 骨架与代码生成管线。
-3. 将权限矩阵与错误码目录录入 `contracts/`。
-4. 绘制主工作区低保真线框。
-5. 绘制素材库、搜索、计划、人物、执行和审计流程。
-6. 为每个页面补齐空、错、加载、权限和降级状态。
-7. 评审通过后进入高保真视觉系统。
+1. ADR-001 至 ADR-010、V1 范围基线与 CR 模板。
+2. 页面地图、注册式导航、工作区、检查器和状态槽位规范。
+3. Tier-1 契约对象、目录、版本、生产者与消费者设计。
+4. 覆盖完整 V1 页面和非 Happy Path 的可交互低保真 UI。
+
+评审通过后进入 M0A-05 视觉系统，再推进高保真关键页、Fixture Catalog、契约沙盒和 Tier-1 冻结。`contracts/` 真源、codegen 与运行时代码尚未在本阶段创建。
 
 以上属于 M0A。Tier-1 契约冻结前不开始 M0B 技术 Spike 或任何真实功能开发；M0B 通过并冻结 Tier-2 后才进入第 15 节的真实功能接入。
