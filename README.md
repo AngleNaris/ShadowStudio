@@ -2,7 +2,7 @@
 
 ShadowStudio 是面向 Adobe Premiere Pro 与 After Effects 工作流的 Windows 本地优先媒体制作 Agent。
 
-当前推进到 M0A-04 低保真 UI。仓库包含需求、架构、ADR、UI/契约设计文档和无依赖静态原型，不包含桌面应用工程、插件、数据库、模型服务或真实 Adapter。
+当前推进到 M0A-04 低保真 UI。素材库已采用 Premiere Project Panel 心智的虚拟素材箱工作区；仓库包含需求、架构、ADR、UI/契约设计文档和无依赖静态原型，不包含桌面应用工程、插件、数据库、模型服务或真实 Adapter。
 
 ## 当前文档基线
 
@@ -16,7 +16,8 @@ ShadowStudio 是面向 Adobe Premiere Pro 与 After Effects 工作流的 Windows
 - [M0A-03 Tier-1 契约目录设计](./docs/contracts/M0A-03-Tier-1-Contract-Directory-Design-v0.1.md)
 - [M0A-04 低保真 UI](./docs/ui/low-fidelity/index.html)
 - [Gate A 证据](./docs/verification/EV-GATE-A-001.md)
-- [M0A-04 验证证据](./docs/verification/EV-M0A-04-001.md)
+- [M0A-04 初始验证证据](./docs/verification/EV-M0A-04-001.md)
+- [M0A-04 素材箱修订证据](./docs/verification/EV-M0A-04-002.md)
 
 历史版本统一保存在 [docs/archive](./docs/archive/README.md)。当前版本引用但尚未重述的历史章节仍可从归档中追溯。
 

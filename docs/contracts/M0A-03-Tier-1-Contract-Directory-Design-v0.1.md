@@ -129,7 +129,7 @@ generatedAt
 | ViewModel | 对应工作区 | 生产者 | 主要消费者 |
 | --- | --- | --- | --- |
 | `ProjectSummaryView` | 顶栏、首次启动 | Query Service | App Shell |
-| `AssetListView` | 素材库 | Query Service | `asset.library` |
+| `AssetLibraryView` | 虚拟素材箱树、当前素材箱内容、三视图和查询状态 | Query Service | `asset.library` |
 | `AssetInspectorView` | 素材检查器 | Query Service | Asset tabs |
 | `SearchResultsView` | 搜索 | Query Service | `search.results` |
 | `IdentityWorkspaceView` | 人物 | Query Service | `identity.people` |
@@ -144,6 +144,8 @@ generatedAt
 | `SettingsDiagnosticsView` | 设置与诊断 | Query Service | System UI |
 | `OnboardingStateView` | 首次启动 | Query Service | `onboarding.setup` |
 | `CapabilitySummaryView` | 全局与检查器 | Capability Registry | App Shell / Inspector |
+
+`AssetLibraryView` 是复合查询投影，至少容纳素材箱树、当前路径、List / Icon / Freeform 模式、过滤、排序、选择与分页/虚拟化游标；它不承载文件移动或 Premiere Bin 写入语义。
 
 UI 不能通过组合多个领域对象自行制造这些 ViewModel。
 

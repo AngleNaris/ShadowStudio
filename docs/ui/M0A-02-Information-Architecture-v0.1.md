@@ -22,6 +22,7 @@
 5. 新功能通过注册表扩展，不修改应用壳结构。
 6. 所有可执行动作都必须能声明 `commandId` 与 `capabilityId`。
 7. 每个主要视图都必须容纳加载、空、错误、离线、权限、降级、部分成功和恢复状态。
+8. 素材库复用 Premiere Project Panel 的专业工作流心智，但只维护虚拟素材箱，不复制 Adobe 品牌资产，也不把 UI 组织解释为文件或 Premiere Bin 写入。
 
 ## 3. 应用壳
 
@@ -169,7 +170,7 @@ flowchart TD
 
 | View ID | 主要内容 | 关键选择 | 检查器上下文 |
 | --- | --- | --- | --- |
-| `asset.library` | 素材表格/网格、集合、过滤、批量选择 | Asset / Selection | Asset |
+| `asset.library` | 虚拟素材箱树、List / Icon / Freeform 浏览、路径历史、搜索过滤排序、缩略图尺寸与批量选择 | Asset / Selection | Asset |
 | `search.results` | 查询、过滤、证据结果、revision | SearchResult | Evidence |
 | `identity.people` | 匿名簇、人物、声音、人脸与 Active Speaker | IdentityCluster | Identity |
 | `quality.candidates` | 技术、语音、文稿、画面和同步候选 | NgCandidate | Quality |
@@ -182,7 +183,9 @@ flowchart TD
 
 ### 7.1 素材与搜索
 
-- 素材列表支持紧凑表格与缩略图网格。
+- 素材库采用 Premiere Project Panel 心智：左侧显示项目、媒体类型、制作分组和 Agent 集合等虚拟素材箱树，中央显示当前素材箱内容。
+- 浏览面支持 List、Icon 和 Freeform 三视图，并提供路径、后退、前进、上一级、当前素材箱搜索、类型过滤、排序和缩略图尺寸。
+- 虚拟素材箱只改变 ShadowStudio 的组织和查询视图，不移动或重命名源文件，也不代表已经写入 Premiere Bin。
 - 预览提供播放、进度、时间码、逐帧与单行事件标尺。
 - 事件标尺只展示证据点，不出现轨道、修剪、转场或关键帧。
 - 搜索结果必须展示命中原因、范围、证据、置信度和 `sourceRevisionId`。
@@ -311,5 +314,6 @@ M0A-04 必须证明：
 - 通用状态可注入并保留可操作的恢复入口。
 - 权限确认同时显示执行副作用与云数据范围。
 - Capability 降级不会让 UI 暗示 Adobe 已可写。
+- 素材箱树可使用鼠标和键盘导航；List / Icon / Freeform、路径历史、搜索过滤排序与缩略图尺寸均可走查。
 - 1366x768、1440x900、1920x1080 无重叠、截断或页面级横向滚动。
 - 原型中不存在多轨时间线、AE 关键帧曲线或替代 Adobe 的编辑控件。

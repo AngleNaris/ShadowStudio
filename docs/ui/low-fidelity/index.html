@@ -385,6 +385,7 @@
     .view-toolbar {
       min-width: 0;
       display: flex;
+      grid-row: 1;
       align-items: stretch;
       justify-content: space-between;
       border-bottom: 1px solid var(--line);
@@ -487,6 +488,7 @@
     .state-banner {
       min-height: 34px;
       display: flex;
+      grid-row: 2;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
@@ -538,6 +540,7 @@
     .view-content {
       min-width: 0;
       min-height: 0;
+      grid-row: 3;
       overflow: auto;
       background: var(--surface-0);
     }
@@ -769,6 +772,24 @@
       box-shadow: 0 5px 0 #849198, 0 10px 0 #849198;
     }
 
+    .thumbnail.sequence::before {
+      left: 8px;
+      right: 8px;
+      top: 7px;
+      height: 3px;
+      background: var(--accent);
+      box-shadow: 0 6px 0 #7b878d, 0 12px 0 #59666d;
+    }
+
+    .thumbnail.sequence::after {
+      right: 7px;
+      bottom: 4px;
+      width: 8px;
+      height: 8px;
+      border: 1px solid #87949a;
+      background: #263036;
+    }
+
     .status-badge,
     .source-mark,
     .registry-chip {
@@ -834,75 +855,565 @@
       border-color: #754149;
     }
 
-    .asset-grid {
+    .asset-library-shell {
+      --asset-thumb-size: 136px;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-      gap: 1px;
-      padding: 1px;
-      background: var(--line);
+      grid-template-columns: clamp(174px, 21%, 218px) minmax(0, 1fr);
+      overflow: hidden;
+      background: #0d1113;
     }
 
-    .asset-tile {
+    .asset-bin-panel,
+    .asset-browser-panel {
       min-width: 0;
-      min-height: 156px;
-      padding: 8px;
-      border: 0;
+      min-height: 0;
+      display: grid;
+      overflow: hidden;
+    }
+
+    .asset-bin-panel {
+      grid-template-rows: 34px minmax(0, 1fr) 34px;
+      border-right: 1px solid var(--line-strong);
+      background: #101518;
+    }
+
+    .asset-browser-panel {
+      grid-template-rows: 34px 34px minmax(0, 1fr) 34px;
+      background: #111619;
+    }
+
+    .asset-panel-heading,
+    .asset-browser-titlebar,
+    .asset-browser-filterbar,
+    .asset-bin-toolbar,
+    .asset-browser-footer {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
       background: #151b1f;
+    }
+
+    .asset-panel-heading {
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 8px;
+    }
+
+    .asset-panel-heading strong,
+    .asset-browser-heading strong {
+      overflow: hidden;
+      color: var(--text-soft);
+      font-size: 10px;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .asset-panel-heading code,
+    .asset-browser-heading small {
+      overflow: hidden;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 8px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .asset-bin-tree {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      padding: 4px 0 10px;
+      background: #0f1417;
+    }
+
+    .asset-bin-row {
+      min-width: 0;
+      height: 27px;
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr);
+      align-items: stretch;
+      padding-left: calc(var(--bin-depth) * 14px + 3px);
+    }
+
+    .asset-bin-toggle {
+      width: 20px;
+      height: 27px;
+      padding: 0;
+      border: 0;
+      color: #758188;
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+
+    .asset-bin-toggle:hover {
+      color: var(--text);
+      background: #182024;
+    }
+
+    .asset-bin-toggle.placeholder {
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .asset-bin-main {
+      min-width: 0;
+      height: 27px;
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 4px;
+      padding: 0 7px 0 2px;
+      border: 0;
+      border-left: 2px solid transparent;
+      color: var(--text-soft);
+      background: transparent;
+      text-align: left;
+    }
+
+    .asset-bin-main:hover {
+      background: #182024;
+    }
+
+    .asset-bin-main.selected {
+      color: var(--text);
+      background: #1a292e;
+      border-left-color: var(--accent);
+    }
+
+    .asset-bin-icon {
+      color: #8a969c;
+      font-family: var(--mono);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .asset-bin-main.selected .asset-bin-icon {
+      color: var(--accent-strong);
+    }
+
+    .asset-bin-label,
+    .asset-bin-count {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .asset-bin-count {
+      color: #667279;
+      font-family: var(--mono);
+      font-size: 8px;
+    }
+
+    .asset-bin-toolbar,
+    .asset-browser-footer {
+      min-height: 34px;
+      border-top: 1px solid var(--line);
+      border-bottom: 0;
+    }
+
+    .asset-bin-toolbar {
+      padding: 0 3px;
+    }
+
+    .panel-icon-button {
+      width: 30px;
+      min-width: 30px;
+      height: 30px;
+      padding: 0;
+      border-width: 0 1px 0 0;
+      border-color: #273036;
+      color: var(--text-soft);
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+
+    .panel-icon-button:hover {
+      color: var(--text);
+      background: #20292e;
+    }
+
+    .asset-browser-titlebar {
+      gap: 0;
+      padding-right: 8px;
+    }
+
+    .asset-history-controls {
+      height: 33px;
+      display: flex;
+      flex: 0 0 auto;
+      border-right: 1px solid var(--line);
+    }
+
+    .asset-history-controls .panel-icon-button {
+      height: 33px;
+    }
+
+    .asset-browser-heading {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 0 9px;
+    }
+
+    .asset-breadcrumb {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .asset-breadcrumb button {
+      max-width: 150px;
+      height: 24px;
+      padding: 0 5px;
+      overflow: hidden;
+      border: 0;
+      color: var(--text-soft);
+      background: transparent;
+      font-size: 10px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .asset-breadcrumb button:hover {
+      color: var(--accent-strong);
+      background: #20292e;
+    }
+
+    .asset-breadcrumb-separator {
+      color: #5e696f;
+      font-family: var(--mono);
+      font-size: 9px;
+    }
+
+    .asset-browser-filterbar {
+      display: grid;
+      grid-template-columns: minmax(130px, 1fr) 112px 112px;
+      gap: 5px;
+      padding: 3px 6px;
+      background: #12181b;
+    }
+
+    .asset-panel-search {
+      min-width: 0;
+      height: 27px;
+      display: grid;
+      grid-template-columns: 22px minmax(0, 1fr) 26px;
+      align-items: center;
+      border: 1px solid var(--line);
+      background: #0c1012;
+      color: var(--muted);
+    }
+
+    .asset-panel-search > span {
+      text-align: center;
+    }
+
+    .asset-panel-search input {
+      width: 100%;
+      height: 25px;
+      padding: 0 4px;
+      border: 0;
+      background: transparent;
+    }
+
+    .asset-panel-search button {
+      width: 25px;
+      height: 25px;
+      padding: 0;
+      border-width: 0 0 0 1px;
+      border-color: #273036;
+      background: transparent;
+    }
+
+    .asset-browser-filterbar select {
+      width: 100%;
+      height: 27px;
+      padding: 0 5px;
+      font-size: 10px;
+    }
+
+    .asset-browser-content {
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: #0d1113;
+    }
+
+    .asset-list-wrap,
+    .asset-icon-view,
+    .asset-freeform-scroll {
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .asset-project-table {
+      min-width: 720px;
+    }
+
+    .asset-project-table th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      height: 27px;
+    }
+
+    .asset-project-table td {
+      height: 38px;
+      padding-top: 4px;
+      padding-bottom: 4px;
+      font-size: 10px;
+    }
+
+    .asset-icon-view {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(var(--asset-thumb-size), 1fr));
+      grid-auto-rows: max-content;
+      align-content: start;
+      gap: 5px;
+      padding: 5px;
+      background: #0d1113;
+    }
+
+    .asset-icon-item,
+    .asset-freeform-item {
+      min-width: 0;
+      padding: 6px;
+      border: 1px solid transparent;
+      background: #12181b;
       color: var(--text);
       text-align: left;
     }
 
-    .asset-tile:hover,
-    .asset-tile.selected {
-      background: #19272c;
+    .asset-icon-item:hover,
+    .asset-freeform-item:hover {
+      background: #182126;
     }
 
-    .asset-tile-visual {
+    .asset-icon-item.selected,
+    .asset-freeform-item.selected {
+      border-color: var(--accent);
+      background: #18282d;
+      box-shadow: inset 0 0 0 1px #244e55;
+    }
+
+    .asset-card-visual {
       position: relative;
-      height: 92px;
-      margin-bottom: 8px;
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      margin-bottom: 5px;
       overflow: hidden;
-      border: 1px solid #3d474d;
-      background: #263036;
+      border: 1px solid #424c52;
+      background: #273036;
     }
 
-    .asset-tile-visual::before {
+    .asset-card-visual::before,
+    .asset-card-visual::after {
       content: "";
       position: absolute;
-      left: 10%;
-      right: 10%;
-      bottom: 12%;
-      height: 58%;
-      background: #5b6970;
-      clip-path: polygon(0 100%, 22% 35%, 41% 69%, 63% 18%, 78% 52%, 100% 2%, 100% 100%);
+      display: block;
     }
 
-    .asset-tile-visual::after {
+    .asset-card-visual::after {
       content: attr(data-type);
-      position: absolute;
-      left: 6px;
-      top: 6px;
-      padding: 2px 4px;
+      left: 4px;
+      top: 4px;
+      padding: 1px 3px;
       color: #071012;
       background: var(--accent);
       font-family: var(--mono);
-      font-size: 8px;
+      font-size: 7px;
       font-weight: 700;
     }
 
-    .asset-tile strong,
-    .asset-tile small {
+    .asset-card-visual.video::before,
+    .asset-card-visual.image::before {
+      left: 7%;
+      right: 7%;
+      bottom: 8%;
+      height: 58%;
+      background: #5f6c72;
+      clip-path: polygon(0 100%, 22% 36%, 41% 70%, 65% 15%, 80% 56%, 100% 4%, 100% 100%);
+    }
+
+    .asset-card-visual.video {
+      background: #29353a;
+    }
+
+    .asset-card-visual.image {
+      background: #30383b;
+    }
+
+    .asset-card-visual.audio::before {
+      left: 7%;
+      right: 7%;
+      top: 49%;
+      height: 2px;
+      background: var(--accent);
+      box-shadow:
+        8px -9px 0 #76838a,
+        18px 7px 0 #76838a,
+        28px -13px 0 #76838a,
+        38px 10px 0 #76838a,
+        48px -6px 0 #76838a,
+        58px 12px 0 #76838a,
+        68px -11px 0 #76838a;
+    }
+
+    .asset-card-visual.document::before {
+      left: 34%;
+      top: 13%;
+      width: 32%;
+      height: 70%;
+      border: 1px solid #849198;
+      background: #323c42;
+      box-shadow: inset 0 -18px 0 #273036;
+    }
+
+    .asset-card-visual.sequence::before {
+      left: 9%;
+      right: 9%;
+      top: 28%;
+      height: 4px;
+      background: var(--accent);
+      box-shadow: 0 12px 0 #8a969c, 0 24px 0 #59666d;
+    }
+
+    .asset-card-label,
+    .asset-card-meta {
       display: block;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .asset-tile small {
-      margin-top: 4px;
+    .asset-card-label {
+      color: var(--text);
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .asset-card-meta {
+      margin-top: 3px;
       color: var(--muted);
       font-family: var(--mono);
+      font-size: 8px;
+    }
+
+    .asset-freeform-scroll {
+      background: #0d1113;
+    }
+
+    .asset-freeform-canvas {
+      position: relative;
+      min-width: 760px;
+      min-height: 520px;
+      border-right: 1px solid #20282d;
+      border-bottom: 1px solid #20282d;
+      background: #101518;
+    }
+
+    .asset-freeform-item {
+      position: absolute;
+      width: var(--asset-thumb-size);
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.28);
+    }
+
+    .asset-empty-bin {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .asset-empty-bin strong,
+    .asset-empty-bin span {
+      display: block;
+    }
+
+    .asset-empty-bin strong {
+      color: var(--text-soft);
+      font-size: 13px;
+    }
+
+    .asset-empty-bin span {
+      margin-top: 7px;
+      font-family: var(--mono);
       font-size: 9px;
+    }
+
+    .asset-browser-footer {
+      gap: 4px;
+      padding: 0 4px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 8px;
+    }
+
+    .asset-footer-summary {
+      min-width: 0;
+      overflow: hidden;
+      padding: 0 5px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .asset-footer-spacer {
+      flex: 1;
+    }
+
+    .thumbnail-size-control {
+      height: 30px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+
+    .thumbnail-size-control input[type="range"] {
+      width: 88px;
+      height: 18px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      accent-color: var(--accent);
+    }
+
+    .thumbnail-size-control output {
+      width: 34px;
+      color: var(--text-soft);
+      text-align: right;
+    }
+
+    .asset-view-switch {
+      margin-left: 0;
+    }
+
+    .asset-view-switch button {
+      width: 30px;
+      min-width: 30px;
+      padding: 0;
+      font-family: var(--mono);
+      font-size: 13px;
     }
 
     .search-bar {
@@ -2075,7 +2586,7 @@
         <div class="view-toolbar">
           <div class="view-heading">
             <h1 id="view-title">素材库</h1>
-            <code id="view-contract">AssetListView</code>
+            <code id="view-contract">AssetLibraryView</code>
           </div>
           <div class="view-actions" id="view-actions"></div>
         </div>
@@ -2224,7 +2735,7 @@
         viewId: "asset.library",
         title: "素材库",
         routePattern: "/project/:projectId/assets",
-        requiredViewModel: "AssetListView",
+        requiredViewModel: "AssetLibraryView",
         commandIds: ["ImportFolder", "CreateCollection", "AddAssetsToCollection"],
         capabilityIds: ["asset.import", "asset.preview", "asset.collection.write"],
         inspectorContext: "asset",
@@ -2343,12 +2854,67 @@
     };
 
     const assets = [
-      { id: "asset-001", name: "FXS_Interview_A_031.mp4", type: "video", typeLabel: "视频", duration: "00:12:48", detail: "3840×2160 · 25p", transcript: "READY", people: "繁星? / SPK-02", quality: "2 候选", status: "已索引" },
-      { id: "asset-002", name: "Broll_City_014.mov", type: "video", typeLabel: "视频", duration: "00:00:26", detail: "4096×2160 · 50p", transcript: "N/A", people: "Unknown", quality: "正常", status: "已索引" },
-      { id: "asset-003", name: "VO_take_07.wav", type: "audio", typeLabel: "音频", duration: "00:03:19", detail: "48 kHz · 24 bit", transcript: "READY", people: "SPK-01", quality: "4 候选", status: "待审核" },
-      { id: "asset-004", name: "storyboard_v12.pdf", type: "document", typeLabel: "文档", duration: "24 页", detail: "PDF · OCR READY", transcript: "N/A", people: "—", quality: "1 警告", status: "已索引" },
-      { id: "asset-005", name: "product_grid_08.png", type: "image", typeLabel: "图片", duration: "—", detail: "3200×2400", transcript: "OCR", people: "Face-08", quality: "正常", status: "已索引" },
-      { id: "asset-006", name: "ExtDrive_CamB_006.mp4", type: "video", typeLabel: "视频", duration: "00:18:04", detail: "1920×1080 · VFR", transcript: "PARTIAL", people: "Unknown", quality: "6 候选", status: "离线" }
+      { id: "asset-001", name: "FXS_Interview_A_031.mp4", type: "video", typeLabel: "视频", duration: "00:12:48", detail: "3840×2160 · 25p", transcript: "READY", people: "繁星? / SPK-02", quality: "2 候选", status: "已索引", modified: "今天 14:22", modifiedAt: "2026-08-10T14:22:00+08:00", bins: ["bin-interview"], favorite: true, freeform: [26, 22] },
+      { id: "asset-002", name: "Broll_City_014.mov", type: "video", typeLabel: "视频", duration: "00:00:26", detail: "4096×2160 · 50p", transcript: "N/A", people: "Unknown", quality: "正常", status: "已索引", modified: "今天 13:48", modifiedAt: "2026-08-10T13:48:00+08:00", bins: ["bin-broll"], favorite: false, freeform: [216, 34] },
+      { id: "asset-003", name: "VO_take_07.wav", type: "audio", typeLabel: "音频", duration: "00:03:19", detail: "48 kHz · 24 bit", transcript: "READY", people: "SPK-01", quality: "4 候选", status: "待审核", modified: "今天 13:42", modifiedAt: "2026-08-10T13:42:00+08:00", bins: ["bin-audio"], favorite: true, freeform: [416, 26] },
+      { id: "asset-004", name: "storyboard_v12.pdf", type: "document", typeLabel: "文档", duration: "24 页", detail: "PDF · OCR READY", transcript: "N/A", people: "—", quality: "1 警告", status: "已索引", modified: "昨天 21:18", modifiedAt: "2026-08-09T21:18:00+08:00", bins: ["bin-documents"], favorite: false, freeform: [590, 46] },
+      { id: "asset-005", name: "product_grid_08.png", type: "image", typeLabel: "图片", duration: "—", detail: "3200×2400", transcript: "OCR", people: "Face-08", quality: "正常", status: "已索引", modified: "昨天 20:04", modifiedAt: "2026-08-09T20:04:00+08:00", bins: ["bin-graphics"], favorite: true, freeform: [78, 214] },
+      { id: "asset-006", name: "ExtDrive_CamB_006.mp4", type: "video", typeLabel: "视频", duration: "00:18:04", detail: "1920×1080 · VFR", transcript: "PARTIAL", people: "Unknown", quality: "6 候选", status: "离线", modified: "昨天 18:56", modifiedAt: "2026-08-09T18:56:00+08:00", bins: ["bin-broll"], favorite: false, freeform: [286, 226] },
+      { id: "asset-007", name: "CamC_Reaction_022.mp4", type: "video", typeLabel: "视频", duration: "00:02:14", detail: "3840×2160 · 25p", transcript: "READY", people: "繁星? / SPK-02", quality: "正常", status: "已索引", modified: "昨天 18:12", modifiedAt: "2026-08-09T18:12:00+08:00", bins: ["bin-interview"], favorite: false, freeform: [500, 212] },
+      { id: "asset-008", name: "Logo_White_4K.png", type: "image", typeLabel: "图片", duration: "—", detail: "4096×2160 · Alpha", transcript: "OCR", people: "—", quality: "正常", status: "已索引", modified: "08-08 16:40", modifiedAt: "2026-08-08T16:40:00+08:00", bins: ["bin-graphics"], favorite: false, freeform: [624, 242] },
+      { id: "asset-009", name: "Music_Theme_v03.wav", type: "audio", typeLabel: "音频", duration: "00:01:46", detail: "48 kHz · Stereo", transcript: "N/A", people: "—", quality: "正常", status: "已索引", modified: "08-08 15:12", modifiedAt: "2026-08-08T15:12:00+08:00", bins: ["bin-audio"], favorite: false, freeform: [174, 390] },
+      { id: "asset-010", name: "Agent_RoughCut_v001", type: "sequence", typeLabel: "序列", duration: "00:02:38", detail: "1920×1080 · 25p", transcript: "PLAN", people: "繁星 / SPK-01", quality: "待批准", status: "计划产物", modified: "今天 14:31", modifiedAt: "2026-08-10T14:31:00+08:00", bins: ["bin-sequences"], favorite: true, freeform: [430, 382] }
+    ];
+
+    const assetBinTree = [
+      {
+        id: "bin-project",
+        label: "繁星宣传片",
+        icon: "◇",
+        totalCount: 1286,
+        query: { all: true },
+        children: [
+          { id: "bin-all", label: "全部素材", icon: "□", totalCount: 1286, query: { all: true } },
+          {
+            id: "bin-media",
+            label: "媒体类型",
+            icon: "▣",
+            totalCount: 1286,
+            children: [
+              { id: "bin-video", label: "视频", icon: "V", totalCount: 684, query: { type: "video" } },
+              { id: "bin-audio-type", label: "音频", icon: "A", totalCount: 238, query: { type: "audio" } },
+              { id: "bin-image", label: "图片", icon: "I", totalCount: 284, query: { type: "image" } },
+              { id: "bin-document", label: "文档", icon: "D", totalCount: 80, query: { type: "document" } },
+              { id: "bin-sequence-type", label: "序列", icon: "S", totalCount: 12, query: { type: "sequence" } }
+            ]
+          },
+          {
+            id: "bin-production",
+            label: "制作素材箱",
+            icon: "▣",
+            totalCount: 946,
+            children: [
+              { id: "bin-interview", label: "01 主访谈", icon: "□", totalCount: 84, query: { binId: "bin-interview" } },
+              { id: "bin-broll", label: "02 B-Roll", icon: "□", totalCount: 416, query: { binId: "bin-broll" } },
+              { id: "bin-audio", label: "03 配音与音乐", icon: "□", totalCount: 96, query: { binId: "bin-audio" } },
+              { id: "bin-graphics", label: "04 图片与图形", icon: "□", totalCount: 296, query: { binId: "bin-graphics" } },
+              { id: "bin-documents", label: "05 文稿与分镜", icon: "□", totalCount: 54, query: { binId: "bin-documents" } },
+              { id: "bin-sequences", label: "06 序列参考", icon: "□", totalCount: 12, query: { binId: "bin-sequences" } }
+            ]
+          },
+          {
+            id: "bin-agent",
+            label: "Agent 集合",
+            icon: "⌁",
+            totalCount: 62,
+            children: [
+              { id: "bin-favorites", label: "精选", icon: "◆", totalCount: 18, query: { favorite: true } },
+              { id: "bin-review", label: "待审核", icon: "!", totalCount: 41, query: { review: true } },
+              { id: "bin-offline", label: "离线素材", icon: "×", totalCount: 3, query: { status: "离线" } }
+            ]
+          }
+        ]
+      }
     ];
 
     const state = {
@@ -2359,7 +2925,15 @@
       drawerCollapsed: false,
       inspectorTab: null,
       drawerTab: "tasks",
-      assetMode: "list",
+      assetViewMode: "icon",
+      selectedBinId: "bin-all",
+      expandedBinIds: ["bin-project", "bin-media", "bin-production", "bin-agent"],
+      assetBinHistory: ["bin-all"],
+      assetBinHistoryIndex: 0,
+      assetSearch: "",
+      assetTypeFilter: "all",
+      assetSort: "name",
+      assetThumbnailSize: 136,
       selectedId: "asset-001",
       searchQuery: "繁星讲到 Agent 权限设计",
       onboardingStep: 6,
@@ -2427,6 +3001,124 @@
       return `<span class="source-mark ${className}">${label}</span>`;
     }
 
+    const assetBinIndex = new Map();
+
+    function indexAssetBins(nodes, parentId = null) {
+      nodes.forEach((node) => {
+        assetBinIndex.set(node.id, { ...node, parentId });
+        if (node.children) indexAssetBins(node.children, node.id);
+      });
+    }
+
+    indexAssetBins(assetBinTree);
+
+    function getAssetBin(binId) {
+      return assetBinIndex.get(binId) || assetBinIndex.get("bin-all");
+    }
+
+    function getAssetBinPath(binId) {
+      const path = [];
+      let current = getAssetBin(binId);
+      while (current) {
+        path.unshift(current);
+        current = current.parentId ? assetBinIndex.get(current.parentId) : null;
+      }
+      return path;
+    }
+
+    function assetMatchesBin(asset, bin) {
+      const query = bin.query || {};
+      if (query.all) return true;
+      if (query.type) return asset.type === query.type;
+      if (query.binId) return asset.bins.includes(query.binId);
+      if (query.favorite) return asset.favorite;
+      if (query.review) return asset.status === "待审核" || asset.quality.includes("候选") || asset.quality === "待批准";
+      if (query.status) return asset.status === query.status;
+      if (bin.children) return bin.children.some((child) => assetMatchesBin(asset, getAssetBin(child.id)));
+      return false;
+    }
+
+    function getVisibleAssets() {
+      const bin = getAssetBin(state.selectedBinId);
+      const query = state.assetSearch.trim().toLocaleLowerCase("zh-CN");
+      const visible = assets.filter((asset) => {
+        const matchesBin = assetMatchesBin(asset, bin);
+        const matchesType = state.assetTypeFilter === "all" || asset.type === state.assetTypeFilter;
+        const haystack = `${asset.name} ${asset.typeLabel} ${asset.detail} ${asset.people} ${asset.quality} ${asset.status}`.toLocaleLowerCase("zh-CN");
+        return matchesBin && matchesType && (!query || haystack.includes(query));
+      });
+
+      return visible.sort((left, right) => {
+        if (state.assetSort === "type") {
+          const typeCompare = left.typeLabel.localeCompare(right.typeLabel, "zh-CN");
+          return typeCompare || left.name.localeCompare(right.name, "zh-CN", { numeric: true });
+        }
+        if (state.assetSort === "modified") {
+          return right.modifiedAt.localeCompare(left.modifiedAt)
+            || left.name.localeCompare(right.name, "zh-CN", { numeric: true });
+        }
+        if (state.assetSort === "status") {
+          const statusCompare = left.status.localeCompare(right.status, "zh-CN");
+          return statusCompare || left.name.localeCompare(right.name, "zh-CN", { numeric: true });
+        }
+        return left.name.localeCompare(right.name, "zh-CN", { numeric: true });
+      });
+    }
+
+    function syncAssetSelection() {
+      const visibleAssets = getVisibleAssets();
+      if (!visibleAssets.some((asset) => asset.id === state.selectedId)) {
+        state.selectedId = visibleAssets[0]?.id || null;
+      }
+      return visibleAssets;
+    }
+
+    function selectAssetBin(binId, recordHistory = true) {
+      if (!assetBinIndex.has(binId)) return;
+      if (recordHistory && state.selectedBinId !== binId) {
+        state.assetBinHistory = state.assetBinHistory.slice(0, state.assetBinHistoryIndex + 1);
+        state.assetBinHistory.push(binId);
+        state.assetBinHistoryIndex = state.assetBinHistory.length - 1;
+      }
+      state.selectedBinId = binId;
+      syncAssetSelection();
+      render();
+    }
+
+    function setAssetViewMode(mode) {
+      if (!["list", "icon", "freeform"].includes(mode)) return;
+      state.assetViewMode = mode;
+      render();
+    }
+
+    function setAssetThumbnailSize(size) {
+      const value = Math.max(72, Math.min(160, Number(size) || 136));
+      state.assetThumbnailSize = value;
+      render();
+    }
+
+    function toggleAssetBin(binId, forceExpanded) {
+      const bin = getAssetBin(binId);
+      if (!bin.children?.length) return;
+      const isExpanded = state.expandedBinIds.includes(binId);
+      const shouldExpand = typeof forceExpanded === "boolean" ? forceExpanded : !isExpanded;
+      state.expandedBinIds = shouldExpand
+        ? [...new Set([...state.expandedBinIds, binId])]
+        : state.expandedBinIds.filter((id) => id !== binId);
+      render();
+      requestAnimationFrame(() => {
+        document.querySelector(`.asset-bin-main[data-bin="${binId}"]`)?.focus();
+      });
+    }
+
+    function focusAssetTreeItem(item) {
+      if (!item) return;
+      document.querySelectorAll(".asset-bin-main").forEach((candidate) => {
+        candidate.tabIndex = candidate === item ? 0 : -1;
+      });
+      item.focus();
+    }
+
     function renderNavigation() {
       const root = document.getElementById("navigation-root");
       const groups = ["PROJECT", "ANALYSIS", "AGENT", "SYSTEM"];
@@ -2459,11 +3151,8 @@
     function renderViewActions(viewId) {
       const actions = {
         "asset.library": `
-          <div class="segmented" aria-label="素材显示模式">
-            <button type="button" data-action="asset-list" class="${state.assetMode === "list" ? "active" : ""}" title="列表模式">☷</button>
-            <button type="button" data-action="asset-grid" class="${state.assetMode === "grid" ? "active" : ""}" title="网格模式">▦</button>
-          </div>
-          <button class="command-button primary" type="button" data-command="ImportFolder" data-capability="asset.import">＋ 导入目录</button>
+          <button class="command-button" type="button" data-command="CreateCollection" data-capability="asset.collection.write">＋ 素材箱</button>
+          <button class="command-button primary" type="button" data-command="ImportFolder" data-capability="asset.import">＋ 导入素材</button>
         `,
         "search.results": `
           <button class="command-button" type="button" data-command="SaveSearch" data-capability="search.local.hybrid">保存查询</button>
@@ -2504,101 +3193,234 @@
       return actions[viewId] || "";
     }
 
-    function renderAssets() {
-      const selected = assets.find((asset) => asset.id === state.selectedId) || assets[0];
-      if (state.assetMode === "grid") {
+    function renderAssetBinNodes(nodes, depth = 0, parentId = "") {
+      return nodes.map((node, index) => {
+        const hasChildren = Boolean(node.children?.length);
+        const expanded = state.expandedBinIds.includes(node.id);
+        const selected = state.selectedBinId === node.id;
+        const count = Number(node.totalCount).toLocaleString("zh-CN");
         return `
-          <div class="content-stack">
-            ${renderAssetMetrics()}
-            ${renderAssetFilters()}
-            <div class="asset-grid">
-              ${assets.map((asset) => `
-                <button class="asset-tile${selected.id === asset.id ? " selected" : ""}" type="button" data-select="${asset.id}">
-                  <div class="asset-tile-visual" data-type="${asset.typeLabel.toUpperCase()}"></div>
-                  <strong>${asset.name}</strong>
-                  <small>${asset.duration} · ${asset.detail}</small>
-                  <small>${asset.status} · ${asset.quality}</small>
-                </button>
+          <div class="asset-bin-row" style="--bin-depth: ${depth}">
+            <button
+              class="asset-bin-toggle${hasChildren ? "" : " placeholder"}"
+              type="button"
+              tabindex="-1"
+              ${hasChildren ? `data-bin-toggle="${node.id}" aria-label="${expanded ? "折叠" : "展开"} ${node.label}" aria-expanded="${expanded}"` : ""}
+            >${hasChildren ? (expanded ? "▾" : "▸") : "·"}</button>
+            <button
+              class="asset-bin-main${selected ? " selected" : ""}"
+              type="button"
+              role="treeitem"
+              aria-level="${depth + 1}"
+              aria-posinset="${index + 1}"
+              aria-setsize="${nodes.length}"
+              aria-selected="${selected}"
+              ${hasChildren ? `aria-expanded="${expanded}"` : ""}
+              tabindex="${selected ? "0" : "-1"}"
+              data-bin="${node.id}"
+              data-bin-parent="${parentId}"
+              data-bin-has-children="${hasChildren}"
+              title="${node.label}"
+            >
+              <span class="asset-bin-icon" aria-hidden="true">${node.icon || "□"}</span>
+              <span class="asset-bin-label">${node.label}</span>
+              <span class="asset-bin-count">${count}</span>
+            </button>
+          </div>
+          ${hasChildren && expanded ? `<div role="group">${renderAssetBinNodes(node.children, depth + 1, node.id)}</div>` : ""}
+        `;
+      }).join("");
+    }
+
+    function renderAssetList(visibleAssets) {
+      return `
+        <div class="asset-list-wrap">
+          <table class="asset-project-table" role="grid" aria-label="素材箱列表">
+            <colgroup>
+              <col style="width: 31%">
+              <col style="width: 9%">
+              <col style="width: 12%">
+              <col style="width: 20%">
+              <col style="width: 12%">
+              <col style="width: 16%">
+            </colgroup>
+            <thead>
+              <tr>
+                <th>名称</th>
+                <th>类型</th>
+                <th>时长 / 页</th>
+                <th>媒体信息</th>
+                <th>状态</th>
+                <th>修改时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${visibleAssets.map((asset) => `
+                <tr
+                  data-selectable="true"
+                  data-select="${asset.id}"
+                  tabindex="0"
+                  aria-selected="${state.selectedId === asset.id}"
+                  aria-label="选择素材 ${asset.name}"
+                  class="${state.selectedId === asset.id ? "selected" : ""}"
+                >
+                  <td>
+                    <div class="asset-name-cell">
+                      <span class="thumbnail ${asset.type}" aria-hidden="true"></span>
+                      <span class="cell-primary">${asset.name}</span>
+                    </div>
+                  </td>
+                  <td>${asset.typeLabel}</td>
+                  <td class="cell-mono">${asset.duration}</td>
+                  <td>${asset.detail}</td>
+                  <td>${asset.status === "离线" ? statusBadge(asset.status, "danger") : asset.status === "待审核" || asset.status === "计划产物" ? statusBadge(asset.status, "warning") : statusBadge(asset.status, "accent")}</td>
+                  <td class="cell-mono">${asset.modified}</td>
+                </tr>
               `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderAssetIcon(visibleAssets) {
+      return `
+        <div class="asset-icon-view" aria-label="素材缩略图">
+          ${visibleAssets.map((asset) => `
+            <button class="asset-icon-item${state.selectedId === asset.id ? " selected" : ""}" type="button" data-select="${asset.id}" title="${asset.name}">
+              <span class="asset-card-visual ${asset.type}" data-type="${asset.typeLabel.toUpperCase()}" aria-hidden="true"></span>
+              <span class="asset-card-label">${asset.name}</span>
+              <span class="asset-card-meta">${asset.duration} · ${asset.status}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function renderAssetFreeform(visibleAssets) {
+      return `
+        <div class="asset-freeform-scroll" aria-label="素材自由布局">
+          <div class="asset-freeform-canvas">
+            ${visibleAssets.map((asset) => `
+              <button
+                class="asset-freeform-item${state.selectedId === asset.id ? " selected" : ""}"
+                type="button"
+                data-select="${asset.id}"
+                title="${asset.name}"
+                style="left: ${asset.freeform[0]}px; top: ${asset.freeform[1]}px"
+              >
+                <span class="asset-card-visual ${asset.type}" data-type="${asset.typeLabel.toUpperCase()}" aria-hidden="true"></span>
+                <span class="asset-card-label">${asset.name}</span>
+                <span class="asset-card-meta">${asset.duration}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAssetBrowserContent(visibleAssets) {
+      if (!visibleAssets.length) {
+        return `
+          <div class="asset-empty-bin">
+            <div>
+              <strong>此素材箱没有匹配项</strong>
+              <span>BIN_FILTER_EMPTY · INDEX REV 01J5-19A</span>
             </div>
           </div>
         `;
       }
-
-      return `
-        <div class="content-stack">
-          ${renderAssetMetrics()}
-          ${renderAssetFilters()}
-          <div class="table-wrap">
-            <table aria-label="素材列表">
-              <colgroup>
-                <col style="width: 31%">
-                <col style="width: 8%">
-                <col style="width: 10%">
-                <col style="width: 15%">
-                <col style="width: 10%">
-                <col style="width: 12%">
-                <col style="width: 8%">
-                <col style="width: 8%">
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>名称</th>
-                  <th>类型</th>
-                  <th>时长 / 页</th>
-                  <th>媒体信息</th>
-                  <th>转写</th>
-                  <th>人物</th>
-                  <th>质量</th>
-                  <th>状态</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${assets.map((asset) => `
-                  <tr data-selectable="true" data-select="${asset.id}" class="${selected.id === asset.id ? "selected" : ""}">
-                    <td>
-                      <div class="asset-name-cell">
-                        <span class="thumbnail ${asset.type}" aria-hidden="true"></span>
-                        <span class="cell-primary">${asset.name}</span>
-                      </div>
-                    </td>
-                    <td>${asset.typeLabel}</td>
-                    <td class="cell-mono">${asset.duration}</td>
-                    <td>${asset.detail}</td>
-                    <td>${asset.transcript === "READY" ? statusBadge(asset.transcript, "success") : statusBadge(asset.transcript, asset.transcript === "PARTIAL" ? "warning" : "")}</td>
-                    <td>${asset.people}</td>
-                    <td>${asset.quality.includes("候选") ? statusBadge(asset.quality, "warning") : asset.quality}</td>
-                    <td>${asset.status === "离线" ? statusBadge(asset.status, "danger") : statusBadge(asset.status, "accent")}</td>
-                  </tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
+      if (state.assetViewMode === "list") return renderAssetList(visibleAssets);
+      if (state.assetViewMode === "freeform") return renderAssetFreeform(visibleAssets);
+      return renderAssetIcon(visibleAssets);
     }
 
-    function renderAssetMetrics() {
-      return `
-        <div class="metric-band">
-          <div class="metric"><span class="metric-label">全部素材</span><span class="metric-value">1,286</span></div>
-          <div class="metric"><span class="metric-label">未分析</span><span class="metric-value">12</span></div>
-          <div class="metric"><span class="metric-label">离线</span><span class="metric-value">3</span></div>
-          <div class="metric"><span class="metric-label">Source Revision</span><span class="metric-value">01J5-19A</span></div>
-        </div>
-      `;
-    }
+    function renderAssets() {
+      const visibleAssets = syncAssetSelection();
+      const selectedBin = getAssetBin(state.selectedBinId);
+      const path = getAssetBinPath(state.selectedBinId);
+      const parentBin = selectedBin.parentId ? assetBinIndex.get(selectedBin.parentId) : null;
+      const canGoBack = state.assetBinHistoryIndex > 0;
+      const canGoForward = state.assetBinHistoryIndex < state.assetBinHistory.length - 1;
+      const selectedTotal = Number(selectedBin.totalCount).toLocaleString("zh-CN");
 
-    function renderAssetFilters() {
       return `
-        <div class="filter-strip">
-          <button class="filter-chip active" type="button">全部</button>
-          <button class="filter-chip" type="button">视频 684</button>
-          <button class="filter-chip" type="button">音频 238</button>
-          <button class="filter-chip" type="button">图片 284</button>
-          <button class="filter-chip" type="button">文档 80</button>
-          <button class="filter-chip" type="button">待审核 41</button>
-          <button class="filter-chip" type="button">离线 3</button>
+        <div class="asset-library-shell" style="--asset-thumb-size: ${state.assetThumbnailSize}px">
+          <section class="asset-bin-panel" aria-label="项目素材箱">
+            <div class="asset-panel-heading">
+              <strong>项目素材箱</strong>
+              <code>VIRTUAL BINS</code>
+            </div>
+            <div class="asset-bin-tree" role="tree" aria-label="素材箱树">
+              ${renderAssetBinNodes(assetBinTree)}
+            </div>
+            <div class="asset-bin-toolbar">
+              <button class="panel-icon-button" type="button" data-command="CreateCollection" data-capability="asset.collection.write" title="新建素材箱" aria-label="新建素材箱">＋</button>
+              <button class="panel-icon-button" type="button" data-command="AddAssetsToCollection" data-capability="asset.collection.write" title="把所选素材加入当前素材箱" aria-label="加入当前素材箱">↳</button>
+              <button class="panel-icon-button" type="button" disabled title="删除动作尚未进入低保真 Command 契约" aria-label="删除动作尚未定义">×</button>
+            </div>
+          </section>
+
+          <section class="asset-browser-panel" aria-label="${selectedBin.label} 素材">
+            <div class="asset-browser-titlebar">
+              <div class="asset-history-controls">
+                <button class="panel-icon-button" type="button" data-action="asset-back" title="后退" aria-label="素材箱后退" ${canGoBack ? "" : "disabled"}>←</button>
+                <button class="panel-icon-button" type="button" data-action="asset-forward" title="前进" aria-label="素材箱前进" ${canGoForward ? "" : "disabled"}>→</button>
+                <button class="panel-icon-button" type="button" data-action="asset-up" title="上一级" aria-label="返回上一级素材箱" ${parentBin ? "" : "disabled"}>↑</button>
+              </div>
+              <div class="asset-browser-heading">
+                <div class="asset-breadcrumb" aria-label="素材箱路径">
+                  ${path.map((bin, index) => `
+                    ${index > 0 ? '<span class="asset-breadcrumb-separator">/</span>' : ""}
+                    <button type="button" data-bin="${bin.id}" title="${bin.label}">${bin.label}</button>
+                  `).join("")}
+                </div>
+                <small>${visibleAssets.length} / ${selectedTotal} · INDEX ONLY</small>
+              </div>
+            </div>
+
+            <div class="asset-browser-filterbar">
+              <label class="asset-panel-search">
+                <span aria-hidden="true">⌕</span>
+                <input id="asset-search-input" type="search" aria-label="在当前素材箱中搜索" value="${escapeHtml(state.assetSearch)}" placeholder="在当前素材箱中搜索，Enter 应用">
+                <button type="button" data-action="asset-clear-search" title="清除搜索" aria-label="清除素材搜索" ${state.assetSearch ? "" : "disabled"}>×</button>
+              </label>
+              <select id="asset-type-filter" aria-label="素材类型过滤">
+                <option value="all"${state.assetTypeFilter === "all" ? " selected" : ""}>全部类型</option>
+                <option value="video"${state.assetTypeFilter === "video" ? " selected" : ""}>视频</option>
+                <option value="audio"${state.assetTypeFilter === "audio" ? " selected" : ""}>音频</option>
+                <option value="image"${state.assetTypeFilter === "image" ? " selected" : ""}>图片</option>
+                <option value="document"${state.assetTypeFilter === "document" ? " selected" : ""}>文档</option>
+                <option value="sequence"${state.assetTypeFilter === "sequence" ? " selected" : ""}>序列</option>
+              </select>
+              <select id="asset-sort" aria-label="素材排序">
+                <option value="name"${state.assetSort === "name" ? " selected" : ""}>名称</option>
+                <option value="type"${state.assetSort === "type" ? " selected" : ""}>类型</option>
+                <option value="modified"${state.assetSort === "modified" ? " selected" : ""}>修改时间</option>
+                <option value="status"${state.assetSort === "status" ? " selected" : ""}>状态</option>
+              </select>
+            </div>
+
+            <div class="asset-browser-content">
+              ${renderAssetBrowserContent(visibleAssets)}
+            </div>
+
+            <div class="asset-browser-footer">
+              <span class="asset-footer-summary">显示 ${visibleAssets.length} / ${selectedTotal} · ${selectedBin.label}</span>
+              <span class="asset-footer-spacer"></span>
+              <label class="thumbnail-size-control" title="缩略图尺寸">
+                <span>−</span>
+                <input id="asset-thumbnail-range" type="range" min="72" max="160" step="8" value="${state.assetThumbnailSize}" aria-label="缩略图尺寸" ${state.assetViewMode === "list" ? "disabled" : ""}>
+                <span>＋</span>
+                <output id="asset-thumbnail-value">${state.assetThumbnailSize}px</output>
+              </label>
+              <div class="segmented asset-view-switch" aria-label="素材显示模式">
+                <button type="button" data-action="asset-view-list" class="${state.assetViewMode === "list" ? "active" : ""}" aria-label="列表视图" aria-pressed="${state.assetViewMode === "list"}" title="列表视图">☷</button>
+                <button type="button" data-action="asset-view-icon" class="${state.assetViewMode === "icon" ? "active" : ""}" aria-label="Icon 视图" aria-pressed="${state.assetViewMode === "icon"}" title="Icon 视图">▦</button>
+                <button type="button" data-action="asset-view-freeform" class="${state.assetViewMode === "freeform" ? "active" : ""}" aria-label="Freeform 视图" aria-pressed="${state.assetViewMode === "freeform"}" title="Freeform 视图">⤢</button>
+              </div>
+            </div>
+          </section>
         </div>
       `;
     }
@@ -3204,7 +4026,19 @@
           `;
         }
 
-        const asset = assets.find((item) => item.id === state.selectedId) || assets[0];
+        const asset = assets.find((item) => item.id === state.selectedId);
+        if (!asset) {
+          const bin = getAssetBin(state.selectedBinId);
+          return `
+            <section class="inspector-section">
+              <h3>${bin.label}</h3>
+              <div class="inspector-kv"><span>类型</span><span>虚拟素材箱</span></div>
+              <div class="inspector-kv"><span>总数</span><code>${Number(bin.totalCount).toLocaleString("zh-CN")}</code></div>
+              <div class="inspector-kv"><span>Revision</span><code>01J5-19A</code></div>
+              <div class="inspector-kv"><span>源文件</span><span>未移动 / 未重命名</span></div>
+            </section>
+          `;
+        }
         return `
           <div class="inspector-preview" aria-label="${asset.name} 预览占位"></div>
           <section class="inspector-section">
@@ -3639,6 +4473,18 @@ expires: +15m</div>
         return;
       }
 
+      const binToggleTarget = event.target.closest("[data-bin-toggle]");
+      if (binToggleTarget) {
+        toggleAssetBin(binToggleTarget.dataset.binToggle);
+        return;
+      }
+
+      const binTarget = event.target.closest("[data-bin]");
+      if (binTarget) {
+        selectAssetBin(binTarget.dataset.bin);
+        return;
+      }
+
       const selectTarget = event.target.closest("[data-select]");
       if (selectTarget) {
         state.selectedId = selectTarget.dataset.select;
@@ -3671,12 +4517,39 @@ expires: +15m</div>
           case "project-switch":
             showToast("当前使用固定项目 Fixture；低保真阶段不执行真实项目切换");
             break;
-          case "asset-list":
-            state.assetMode = "list";
-            render();
+          case "asset-view-list":
+            setAssetViewMode("list");
             break;
-          case "asset-grid":
-            state.assetMode = "grid";
+          case "asset-view-icon":
+            setAssetViewMode("icon");
+            break;
+          case "asset-view-freeform":
+            setAssetViewMode("freeform");
+            break;
+          case "asset-back":
+            if (state.assetBinHistoryIndex > 0) {
+              state.assetBinHistoryIndex -= 1;
+              state.selectedBinId = state.assetBinHistory[state.assetBinHistoryIndex];
+              syncAssetSelection();
+              render();
+            }
+            break;
+          case "asset-forward":
+            if (state.assetBinHistoryIndex < state.assetBinHistory.length - 1) {
+              state.assetBinHistoryIndex += 1;
+              state.selectedBinId = state.assetBinHistory[state.assetBinHistoryIndex];
+              syncAssetSelection();
+              render();
+            }
+            break;
+          case "asset-up": {
+            const selectedBin = getAssetBin(state.selectedBinId);
+            if (selectedBin.parentId) selectAssetBin(selectedBin.parentId);
+            break;
+          }
+          case "asset-clear-search":
+            state.assetSearch = "";
+            syncAssetSelection();
             render();
             break;
           case "open-permission":
@@ -3727,6 +4600,28 @@ expires: +15m</div>
       setScenario(event.target.value);
     });
 
+    document.addEventListener("change", (event) => {
+      if (event.target.id === "asset-type-filter") {
+        state.assetTypeFilter = event.target.value;
+        syncAssetSelection();
+        render();
+      }
+      if (event.target.id === "asset-sort") {
+        state.assetSort = event.target.value;
+        syncAssetSelection();
+        render();
+      }
+    });
+
+    document.addEventListener("input", (event) => {
+      if (event.target.id !== "asset-thumbnail-range") return;
+      state.assetThumbnailSize = Number(event.target.value);
+      const shell = document.querySelector(".asset-library-shell");
+      if (shell) shell.style.setProperty("--asset-thumb-size", `${state.assetThumbnailSize}px`);
+      const output = document.getElementById("asset-thumbnail-value");
+      if (output) output.value = `${state.assetThumbnailSize}px`;
+    });
+
     document.getElementById("global-search-input").addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       const value = event.currentTarget.value.trim();
@@ -3755,6 +4650,78 @@ expires: +15m</div>
     });
 
     document.addEventListener("keydown", (event) => {
+      const treeItem = event.target.closest(".asset-bin-main");
+      if (treeItem) {
+        const items = [...document.querySelectorAll(".asset-bin-main")];
+        const index = items.indexOf(treeItem);
+        const binId = treeItem.dataset.bin;
+        const parentId = treeItem.dataset.binParent;
+        const hasChildren = treeItem.dataset.binHasChildren === "true";
+        const expanded = treeItem.getAttribute("aria-expanded") === "true";
+
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          focusAssetTreeItem(items[Math.min(items.length - 1, index + 1)]);
+          return;
+        }
+        if (event.key === "ArrowUp") {
+          event.preventDefault();
+          focusAssetTreeItem(items[Math.max(0, index - 1)]);
+          return;
+        }
+        if (event.key === "Home") {
+          event.preventDefault();
+          focusAssetTreeItem(items[0]);
+          return;
+        }
+        if (event.key === "End") {
+          event.preventDefault();
+          focusAssetTreeItem(items.at(-1));
+          return;
+        }
+        if (event.key === "ArrowRight" && hasChildren) {
+          event.preventDefault();
+          if (!expanded) {
+            toggleAssetBin(binId, true);
+          } else {
+            focusAssetTreeItem(items.find((item) => item.dataset.binParent === binId));
+          }
+          return;
+        }
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          if (hasChildren && expanded) {
+            toggleAssetBin(binId, false);
+          } else if (parentId) {
+            focusAssetTreeItem(items.find((item) => item.dataset.bin === parentId));
+          }
+          return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectAssetBin(binId);
+          return;
+        }
+      }
+
+      const assetRow = event.target.closest(".asset-project-table tbody tr[data-select]");
+      if (assetRow && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        state.selectedId = assetRow.dataset.select;
+        render();
+        requestAnimationFrame(() => {
+          document.querySelector(`.asset-project-table tbody tr[data-select="${state.selectedId}"]`)?.focus();
+        });
+        return;
+      }
+
+      if (event.target.id === "asset-search-input" && event.key === "Enter") {
+        event.preventDefault();
+        state.assetSearch = event.target.value.trim();
+        syncAssetSelection();
+        render();
+        return;
+      }
       if (event.key === "Escape" && state.permissionOpen) {
         state.permissionOpen = false;
         syncPermissionModal();
@@ -3768,9 +4735,16 @@ expires: +15m</div>
         Object.entries(inspectorTabRegistry).map(([key, value]) => [key, value.map((item) => ({ ...item }))])
       ),
       scenarioContractState: { ...SCENARIO_CONTRACT_STATE },
-      getState: () => ({ ...state }),
+      getState: () => ({
+        ...state,
+        expandedBinIds: [...state.expandedBinIds],
+        assetBinHistory: [...state.assetBinHistory]
+      }),
       setScenario,
-      setView
+      setView,
+      setAssetViewMode,
+      setAssetBin: selectAssetBin,
+      setAssetThumbnailSize
     });
 
     render();

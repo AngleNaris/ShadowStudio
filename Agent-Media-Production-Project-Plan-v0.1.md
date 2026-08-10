@@ -52,6 +52,7 @@
 | Domain 规范实现 | Rust |
 | 桌面壳 | 只负责窗口与 IPC 转发；Tauri/Electron 待 M0B |
 | UI | React + TypeScript，紧凑、直角、工业风 |
+| 素材箱 UI | Premiere Project Panel 心智的虚拟素材箱；树 + List / Icon / Freeform；不移动源文件、不直接写 Premiere Bin |
 | 契约 | `contracts/` 语言中立单一真源 |
 | 契约冻结 | M0A 冻结 Tier-1；M0B 冻结 Tier-2 |
 | 本地模型 | ASR、OCR、视觉、人物分析默认本地 |
@@ -93,7 +94,7 @@ PLAN-01 与 Gate A 已完成，当前进入 **M0A-04 低保真 UI**。当前允�
 - 同步需求、结构、计划、ADR、范围与 Gate 证据。
 - 完成 M0A-02 信息架构和 M0A-03 Tier-1 契约目录设计。
 - 创建无需安装依赖、无需开发服务器的静态低保真 UI。
-- 使用固定内存数据演示导航、面板折叠、状态、权限和降级位置。
+- 使用固定内存数据演示导航、虚拟素材箱、面板折叠、状态、权限和降级位置。
 
 当前不允许：
 
@@ -199,7 +200,7 @@ EV-<GATE或MILESTONE>-<三位序号>
 | M0A-01 | Gate A 决策准备 | PLAN-01 | ADR-001 至 ADR-010、范围基线、CR 模板 | ADR-007/009 有决定；其余有截止点 | ACCEPTED |
 | M0A-02 | 信息架构 | Gate A | 页面地图、导航树、核心流程、状态矩阵 | V1 任务全部有入口；不出现隐性 NLE | READY_FOR_REVIEW |
 | M0A-03 | Tier-1 契约目录设计 | Gate A | Schema 清单、枚举、错误码、Policy Matrix、canonicalization 规范 | 契约对象、版本、生产者、消费者完整 | READY_FOR_REVIEW |
-| M0A-04 | 低保真线框 | M0A-02 | [主工作区与关键流程线框](./docs/ui/low-fidelity/index.html)、[验证证据](./docs/verification/EV-M0A-04-001.md) | 空、错、加载、权限、降级均有位置 | READY_FOR_REVIEW |
+| M0A-04 | 低保真线框 | M0A-02 | [主工作区与关键流程线框](./docs/ui/low-fidelity/index.html)、[初始证据](./docs/verification/EV-M0A-04-001.md)、[素材箱修订证据](./docs/verification/EV-M0A-04-002.md) | 空、错、加载、权限、降级均有位置；素材箱树与三视图可操作 | READY_FOR_REVIEW |
 | M0A-05 | 视觉系统 | M0A-04 | Token、组件状态、工业风规范 | 全直角；1366x768 无重叠；键盘焦点清晰 | NOT_STARTED |
 | M0A-06 | 高保真关键页 | M0A-03 至 05 | 素材、搜索、计划、人物、执行、审计、设置 | 每个动作对应 Command 与 `capabilityId` | NOT_STARTED |
 | M0A-07 | Fixture 与覆盖设计 | M0A-03、M0A-06 | `catalog.json` 设计、场景清单、事件序列 | 非 Happy Path 覆盖矩阵完整 | NOT_STARTED |
@@ -245,7 +246,7 @@ M5 完成的是高级审计、50 步复合撤销、10 个 Adobe 快照、诊断�
 | M1-03 | 媒体元数据与代理 | ffprobe 元数据、缩略、波形、代理 | 失败有错误码和降级 |
 | M1-04 | FTS、过滤与基础 Embedding | 混合查询与可复现排序 | 相同 revision/config 返回相同排序 |
 | M1-05 | 自适应截图与 Contact Sheet | 采样证据 | 运行 S5；不作为人物向量来源 |
-| M1-06 | 素材 UI 接入 | 列表、网格、检查器、搜索 | 500+ 项虚拟化；空错加载离线态完整 |
+| M1-06 | 素材 UI 接入 | Premiere Project Panel 心智素材箱：树、List / Icon / Freeform、路径历史、搜索过滤排序、缩略图尺寸和检查器 | 500+ 项虚拟化；视图与排序状态可复现；空错加载离线态完整；只做虚拟组织，不移动源文件或直接写 Premiere Bin |
 
 ### 7.6 M2 转写、NG 与人物
 
