@@ -63,8 +63,8 @@ git diff --check
 | --- | --- |
 | TypeScript | `PASSED` |
 | Vite 生产构建 | `PASSED`，2479 modules |
-| 生产 JS | 525.05 kB，gzip 165.30 kB；存在 Vite 500 kB chunk 非阻断警告 |
-| 生产 CSS | 45.93 kB，gzip 8.17 kB |
+| 生产 JS | 529.31 kB，gzip 166.53 kB；存在 Vite 500 kB chunk 非阻断警告 |
+| 生产 CSS | 46.94 kB，gzip 8.32 kB |
 | npm audit | 0 vulnerabilities |
 | 浏览器控制台 | 0 errors / 0 warnings |
 | 契约沙盒边界 | 15 场景、97 Fixture、108 权限组合、15 个客户端任务投影与 Policy 逐项一致、0 runtime dependencies |
@@ -98,6 +98,9 @@ git diff --check
 | Agent Tab | 会话、任务、对话历史可双向切换 |
 | Agent 任务投影 | 生成层保留 15 场景；任务页显示 14 个本地入口，列表与详情无重叠 |
 | Agent 任务选择 | 选择态使用 `aria-current=true`，部分成功与恢复任务同步更新进度、错误、权限与恢复摘要 |
+| 状态栏任务入口 | 状态栏同步 14 项任务与当前状态；点击后打开 Agent 任务页，切页动画中的请求会排队并在稳定后生效 |
+| Agent 任务回放 | 默认显示最终状态；回到起点、上一步、播放/暂停、下一步依次遍历既有事件序列，10 步任务可确定性完成 |
+| Agent 回放隔离 | 暂停后 900 ms 游标不变；播放中切换任务会清理计时器，等待 900 ms 后新任务状态不受旧回放影响；切回原任务恢复最终态 |
 | Agent 任务边界 | 不显示云入口、Fixture/Mock 或 Journal/Adapter 等内部实现词 |
 | Agent Policy：执行前询问 | 删除类候选动作显示 `需要确认`，并明确 0 副作用 |
 | Agent Policy：只读计划 | 本地元数据动作显示 `仅计划`；删除类动作显示 `已阻止` |
@@ -126,7 +129,7 @@ git diff --check
 截图：
 
 - [1920x1080](../../output/playwright/shadowstudio-client-1920x1080.png)
-  - SHA-256：`B015CD856815174BCCBAFA9314B0AA58BDD091D25851F093A13357EAC66EBBEE`
+  - SHA-256：`3FEE6CAF89280B0AF93C77F439892F0FBF7914EACE05B505D56EC1A9432B4EAC`
 
 截图已单张目视复核，未见文本遮挡、面板交叠、页面级滚动、
 闪烁残影或突然跳变。低饱和黑紫主题、全直角和 Adobe 工业工作区密度
@@ -143,5 +146,6 @@ CLIENT-UI-01 已达到可评审状态：
 - Policy 结果来自候选生成运行时，只作为决策预览；不创建 Grant、Task
   或任何外部副作用。
 - Agent 任务来自候选 Fixture 投影，只展示只读状态，不启动执行、恢复
-  或 Adobe 写入。
+  或 Adobe 写入；事件回放仅使用 React 本地状态遍历不可变序列，不实例化
+  Adapter，也不访问 IO、网络、数据库或模型。
 - Tauri/Electron、IPC、SQLite、模型、网络和 Adapter 仍未启动。

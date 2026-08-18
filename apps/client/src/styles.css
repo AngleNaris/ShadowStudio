@@ -742,6 +742,47 @@ body.resizing-row * {
   display: block;
   height: 100%;
   background: var(--color-focus);
+  transition: width var(--motion-fast);
+}
+
+.task-replay {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 9px;
+  padding: 6px 0;
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.task-replay-status {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.task-replay-status span {
+  color: var(--color-fg-muted);
+  font-size: 9px;
+}
+
+.task-replay-status strong {
+  color: var(--color-fg-secondary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.task-replay-controls {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 3px;
+}
+
+.task-replay-controls .tool-button.compact {
+  width: 24px;
+  height: 22px;
 }
 
 .task-detail > p {
@@ -2722,6 +2763,28 @@ body.resizing-row * {
   white-space: nowrap;
 }
 
+.status-task-button {
+  border: 0;
+  border-right: 1px solid var(--color-line);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.status-task-button:hover {
+  background: var(--color-control);
+  color: var(--color-fg-secondary);
+}
+
+.status-task-button:focus-visible {
+  outline: 1px solid var(--color-focus);
+  outline-offset: -1px;
+}
+
 .status-dot {
   width: 6px;
   height: 6px;
@@ -2734,6 +2797,10 @@ body.resizing-row * {
 
 .status-dot.warn {
   background: var(--color-warning);
+}
+
+.status-dot.danger {
+  background: var(--color-danger);
 }
 
 .status-dot.muted {

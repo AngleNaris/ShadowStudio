@@ -8,16 +8,21 @@ import {
 } from '@mui/material';
 import {
   Bot,
+  ChevronLeft,
+  ChevronRight,
   CircleAlert,
   CheckCircle2,
   CircleDashed,
   CirclePause,
+  Pause,
+  Play,
   RefreshCw,
+  RotateCcw,
   Send,
   Settings2,
   SquarePen,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CLIENT_FIXTURE_TASKS,
   type ClientFixtureTaskProjection,
@@ -50,6 +55,15 @@ interface AgentPanelProps {
   onExecModeChange: (mode: ExecMode) => void;
   onToast: (message: string) => void;
   settingsRequest: number;
+  taskTabRequest: number;
+  onTaskSummaryChange: (summary: AgentTaskSummary) => void;
+}
+
+export interface AgentTaskSummary {
+  count: number;
+  label: string;
+  status: string;
+  tone: 'success' | 'warn' | 'danger' | 'muted';
 }
 
 const INITIAL_MESSAGES: Message[] = [
@@ -111,7 +125,6 @@ const taskLabels: Readonly<Record<string, string>> = {
   'low-confidence': '低置信度候选复核',
   'identity-conflict': '人物身份冲突',
   'permission-denied': '执行权限被拒绝',
-  'cloud-blocked': '云数据操作被阻止',
   'adobe-unavailable': 'Adobe 当前不可用',
   'task-partial': '复合任务部分完成',
   'cancel-and-recover': '取消后恢复任务',
@@ -185,12 +198,59 @@ function taskPresentation(
   return { label: '已准备', tone: 'muted', progress: 0 };
 }
 
+function replayPresentation(
+  task: ClientFixtureTaskProjection,
+  cursor: number,
+): TaskPresentation {
+  const lastIndex = Math.max(0, task.eventSequence.length - 1);
+  if (cursor >= lastIndex) return taskPresentation(task);
+  return {
+    label: cursor === 0 ? '回放起点' : '回放中',
+    tone: cursor === 0 ? 'muted' : 'running',
+    progress: Math.round(((cursor + 1) / task.eventSequence.length) * 100),
+  };
+}
+
+const eventLabels: Readonly<Record<string, string>> = {
+  ASSET_DISCOVERED: '发现素材',
+  ASSET_MARKED_OFFLINE: '标记素材离线',
+  ASSET_REJECTED: '拒绝不支持的素材',
+  CAPABILITY_SNAPSHOT_UPDATED: '更新能力快照',
+  DEGRADATION_CHANGED: '更新受限状态',
+  GRANT_CREATED: '创建执行授权',
+  IDENTITY_CONFLICT_DETECTED: '发现人物身份冲突',
+  PERMISSION_DECIDED: '完成权限决策',
+  PLAN_APPROVED: '批准计划',
+  PLAN_CREATED: '创建计划',
+  PLAN_VALIDATED: '校验计划',
+  PROJECT_DRIFT_DETECTED: '检测到工程漂移',
+  PROJECT_OPEN_REQUESTED: '请求打开工程',
+  PROPOSAL_CREATED: '生成候选方案',
+  SEARCH_COMPLETED: '完成素材搜索',
+  SEARCH_FAILED: '素材搜索失败',
+  SEARCH_REQUESTED: '请求素材搜索',
+  TASK_CANCEL_REQUESTED: '请求取消任务',
+  TASK_PARTIAL: '任务部分完成',
+  TASK_QUEUED: '任务进入队列',
+  TASK_RECOVERY_REQUIRED: '任务需要恢复',
+  TASK_RECOVERY_STARTED: '开始恢复任务',
+  TASK_STARTED: '开始任务',
+  TASK_SUCCEEDED: '任务完成',
+  UNDO_REJECTED: '撤销请求被拒绝',
+  UNDO_REQUESTED: '请求撤销',
+};
+
 function formatEvent(value: string) {
-  return value
-    .toLowerCase()
-    .split('_')
-    .map((word) => word[0]?.toUpperCase() + word.slice(1))
-    .join(' ');
+  return eventLabels[value] ?? value.replaceAll('_', ' ');
+}
+
+function summaryTone(tone: TaskTone): AgentTaskSummary['tone'] {
+  if (tone === 'complete') return 'success';
+  if (tone === 'failed') return 'danger';
+  if (tone === 'running' || tone === 'attention' || tone === 'recovering') {
+    return 'warn';
+  }
+  return 'muted';
 }
 
 function TaskStateIcon({ tone }: { tone: TaskTone }) {
@@ -228,7 +288,7 @@ function inferMockAction(body: string): PolicyActionId {
 
 function policyReply(actionLabel: string, decision: PermissionDecision) {
   const messages: Record<PermissionDecision, string> = {
-    ALLOW: `候选动作「${actionLabel}」在当前权限下允许继续。当前客户端只返回 Mock 结果，不会执行真实副作用。`,
+    ALLOW: `候选动作「${actionLabel}」在当前权限下允许继续。当前客户端只预览本地候选结果，不会执行真实副作用。`,
     ASK: `候选动作「${actionLabel}」需要执行前确认。当前没有产生任何副作用。`,
     PLAN_ONLY: `候选动作「${actionLabel}」当前只能生成计划，不会执行。`,
     DENY: `候选动作「${actionLabel}」已被当前策略阻止。`,
@@ -241,6 +301,8 @@ export default function AgentPanel({
   onExecModeChange,
   onToast,
   settingsRequest,
+  taskTabRequest,
+  onTaskSummaryChange,
 }: AgentPanelProps) {
   const [tab, setTab] = useState<AgentTab>('chat');
   const [motion, setMotion] = useState<'stable' | 'leaving' | 'entering'>('stable');
@@ -251,12 +313,70 @@ export default function AgentPanel({
   const [selectedTaskId, setSelectedTaskId] = useState<string>(
     CLIENT_TASKS[0]?.scenarioId ?? '',
   );
+  const [replayCursor, setReplayCursor] = useState(
+    Math.max(0, (CLIENT_TASKS[0]?.eventSequence.length ?? 1) - 1),
+  );
+  const [replayPlaying, setReplayPlaying] = useState(false);
   const [settingsAnchor, setSettingsAnchor] = useState<HTMLElement | null>(null);
-  const timerRef = useRef<number | null>(null);
   const pendingReplyTimersRef = useRef(new Set<number>());
+  const transitionTimersRef = useRef(new Set<number>());
+  const replayTimerRef = useRef<number | null>(null);
+  const replayGenerationRef = useRef(0);
+  const replayCursorRef = useRef(replayCursor);
   const conversationVersionRef = useRef(0);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const lastSettingsRequestRef = useRef(settingsRequest);
+  const lastTaskTabRequestRef = useRef(taskTabRequest);
+  const pendingTaskTabRequestRef = useRef(false);
+
+  const selectedTask = useMemo(
+    () =>
+      CLIENT_TASKS.find((task) => task.scenarioId === selectedTaskId) ??
+      CLIENT_TASKS[0],
+    [selectedTaskId],
+  );
+  const selectedTaskPresentation = useMemo(
+    () => (selectedTask ? replayPresentation(selectedTask, replayCursor) : null),
+    [replayCursor, selectedTask],
+  );
+
+  const scheduleTransition = (callback: () => void, delay: number) => {
+    const timer = window.setTimeout(() => {
+      transitionTimersRef.current.delete(timer);
+      callback();
+    }, delay);
+    transitionTimersRef.current.add(timer);
+  };
+
+  const clearTransitionTimers = () => {
+    for (const timer of transitionTimersRef.current) {
+      window.clearTimeout(timer);
+    }
+    transitionTimersRef.current.clear();
+  };
+
+  const clearReplayTimer = () => {
+    if (replayTimerRef.current !== null) {
+      window.clearInterval(replayTimerRef.current);
+      replayTimerRef.current = null;
+    }
+  };
+
+  const stopReplay = () => {
+    replayGenerationRef.current += 1;
+    clearReplayTimer();
+    setReplayPlaying(false);
+  };
+
+  const switchTab = (next: AgentTab) => {
+    if (next === tab || motion !== 'stable') return;
+    setMotion('leaving');
+    scheduleTransition(() => {
+      setTab(next);
+      setMotion('entering');
+      scheduleTransition(() => setMotion('stable'), 20);
+    }, 170);
+  };
 
   useEffect(() => {
     if (settingsRequest === lastSettingsRequestRef.current) return;
@@ -264,9 +384,67 @@ export default function AgentPanel({
     if (settingsButtonRef.current) setSettingsAnchor(settingsButtonRef.current);
   }, [settingsRequest]);
 
+  useEffect(() => {
+    if (taskTabRequest === lastTaskTabRequestRef.current) return;
+    lastTaskTabRequestRef.current = taskTabRequest;
+    if (motion !== 'stable') {
+      pendingTaskTabRequestRef.current = true;
+      return;
+    }
+    if (tab !== 'tasks') switchTab('tasks');
+  }, [taskTabRequest]);
+
+  useEffect(() => {
+    if (motion !== 'stable' || !pendingTaskTabRequestRef.current) return;
+    pendingTaskTabRequestRef.current = false;
+    if (tab !== 'tasks') switchTab('tasks');
+  }, [motion, tab]);
+
+  useEffect(() => {
+    if (!selectedTask || !selectedTaskPresentation) return;
+    onTaskSummaryChange({
+      count: CLIENT_TASKS.length,
+      label: taskLabels[selectedTask.scenarioId] ?? selectedTask.description,
+      status: selectedTaskPresentation.label,
+      tone: summaryTone(selectedTaskPresentation.tone),
+    });
+  }, [onTaskSummaryChange, selectedTask, selectedTaskPresentation]);
+
+  useEffect(() => {
+    replayCursorRef.current = replayCursor;
+  }, [replayCursor]);
+
+  useEffect(() => {
+    if (!replayPlaying || !selectedTask) return;
+    clearReplayTimer();
+    const generation = replayGenerationRef.current;
+    const lastIndex = Math.max(0, selectedTask.eventSequence.length - 1);
+    const timer = window.setInterval(() => {
+      if (generation !== replayGenerationRef.current) {
+        window.clearInterval(timer);
+        return;
+      }
+      const nextCursor = Math.min(replayCursorRef.current + 1, lastIndex);
+      replayCursorRef.current = nextCursor;
+      setReplayCursor(nextCursor);
+      if (nextCursor >= lastIndex) {
+        window.clearInterval(timer);
+        if (replayTimerRef.current === timer) replayTimerRef.current = null;
+        setReplayPlaying(false);
+      }
+    }, 650);
+    replayTimerRef.current = timer;
+    return () => {
+      window.clearInterval(timer);
+      if (replayTimerRef.current === timer) replayTimerRef.current = null;
+    };
+  }, [replayPlaying, selectedTask]);
+
   useEffect(
     () => () => {
-      if (timerRef.current) window.clearTimeout(timerRef.current);
+      clearTransitionTimers();
+      replayGenerationRef.current += 1;
+      clearReplayTimer();
       for (const timer of pendingReplyTimersRef.current) {
         window.clearTimeout(timer);
       }
@@ -283,14 +461,45 @@ export default function AgentPanel({
     pendingReplyTimersRef.current.clear();
   };
 
-  const switchTab = (next: AgentTab) => {
-    if (next === tab || motion !== 'stable') return;
-    setMotion('leaving');
-    window.setTimeout(() => {
-      setTab(next);
-      setMotion('entering');
-      window.setTimeout(() => setMotion('stable'), 20);
-    }, 170);
+  const selectTask = (task: ClientFixtureTaskProjection) => {
+    stopReplay();
+    const lastIndex = Math.max(0, task.eventSequence.length - 1);
+    replayCursorRef.current = lastIndex;
+    setReplayCursor(lastIndex);
+    setSelectedTaskId(task.scenarioId);
+  };
+
+  const resetReplay = () => {
+    stopReplay();
+    replayCursorRef.current = 0;
+    setReplayCursor(0);
+  };
+
+  const stepReplay = (offset: number) => {
+    if (!selectedTask) return;
+    stopReplay();
+    const nextCursor = Math.min(
+      Math.max(replayCursorRef.current + offset, 0),
+      Math.max(0, selectedTask.eventSequence.length - 1),
+    );
+    replayCursorRef.current = nextCursor;
+    setReplayCursor(nextCursor);
+  };
+
+  const toggleReplay = () => {
+    if (!selectedTask || selectedTask.eventSequence.length <= 1) return;
+    if (replayPlaying) {
+      stopReplay();
+      return;
+    }
+    clearReplayTimer();
+    replayGenerationRef.current += 1;
+    const lastIndex = selectedTask.eventSequence.length - 1;
+    if (replayCursorRef.current >= lastIndex) {
+      replayCursorRef.current = 0;
+      setReplayCursor(0);
+    }
+    setReplayPlaying(true);
   };
 
   const send = () => {
@@ -329,14 +538,14 @@ export default function AgentPanel({
   const startNewConversation = () => {
     if (motion !== 'stable') return;
     cancelPendingReplies();
-    if (timerRef.current) window.clearTimeout(timerRef.current);
+    clearTransitionTimers();
     setMotion('leaving');
-    timerRef.current = window.setTimeout(() => {
+    scheduleTransition(() => {
       setTab('chat');
       setMessages([]);
       setInput('');
       setMotion('entering');
-      timerRef.current = window.setTimeout(() => setMotion('stable'), 20);
+      scheduleTransition(() => setMotion('stable'), 20);
       onToast('已新建对话');
     }, 170);
   };
@@ -352,13 +561,6 @@ export default function AgentPanel({
     tasks: '任务',
     history: '对话历史',
   } satisfies Record<AgentTab, string>;
-  const selectedTask =
-    CLIENT_TASKS.find((task) => task.scenarioId === selectedTaskId) ??
-    CLIENT_TASKS[0];
-  const selectedTaskPresentation = selectedTask
-    ? taskPresentation(selectedTask)
-    : null;
-
   return (
     <section className="panel agent-panel" aria-label="Agent 对话">
       <PanelHeader
@@ -438,7 +640,7 @@ export default function AgentPanel({
                     type="button"
                     key={task.scenarioId}
                     aria-current={selected ? 'true' : undefined}
-                    onClick={() => setSelectedTaskId(task.scenarioId)}
+                    onClick={() => selectTask(task)}
                   >
                     <TaskStateIcon tone={presentation.tone} />
                     <span>{taskLabels[task.scenarioId] ?? task.description}</span>
@@ -473,6 +675,47 @@ export default function AgentPanel({
                     style={{ width: `${selectedTaskPresentation.progress}%` }}
                   />
                 </div>
+                <div className="task-replay">
+                  <div className="task-replay-status" aria-live="polite">
+                    <span>只读回放</span>
+                    <strong>
+                      {replayCursor + 1} / {selectedTask.eventSequence.length}
+                    </strong>
+                  </div>
+                  <div className="task-replay-controls">
+                    <ToolButton
+                      label="回到起点"
+                      icon={RotateCcw}
+                      compact
+                      disabled={replayCursor === 0 && !replayPlaying}
+                      onClick={resetReplay}
+                    />
+                    <ToolButton
+                      label="上一步"
+                      icon={ChevronLeft}
+                      compact
+                      disabled={replayCursor === 0}
+                      onClick={() => stepReplay(-1)}
+                    />
+                    <ToolButton
+                      label={replayPlaying ? '暂停回放' : '播放回放'}
+                      icon={replayPlaying ? Pause : Play}
+                      active={replayPlaying}
+                      compact
+                      disabled={selectedTask.eventSequence.length <= 1}
+                      onClick={toggleReplay}
+                    />
+                    <ToolButton
+                      label="下一步"
+                      icon={ChevronRight}
+                      compact
+                      disabled={
+                        replayCursor >= selectedTask.eventSequence.length - 1
+                      }
+                      onClick={() => stepReplay(1)}
+                    />
+                  </div>
+                </div>
                 <p>
                   {taskSummaries[selectedTask.scenarioId] ??
                     selectedTask.description}
@@ -482,14 +725,14 @@ export default function AgentPanel({
                     <dt>当前步骤</dt>
                     <dd>
                       {formatEvent(
-                        selectedTask.eventSequence.at(-1) ?? 'NOT_STARTED',
+                        selectedTask.eventSequence[replayCursor] ?? 'NOT_STARTED',
                       )}
                     </dd>
                   </div>
                   <div>
                     <dt>步骤</dt>
                     <dd>
-                      {selectedTask.eventSequence.length} 个事件 ·{' '}
+                      第 {replayCursor + 1} / {selectedTask.eventSequence.length} 个事件 ·{' '}
                       {selectedTask.auditEntries.length} 条审计
                     </dd>
                   </div>

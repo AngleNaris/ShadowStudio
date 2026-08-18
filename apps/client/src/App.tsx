@@ -27,7 +27,9 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import AgentPanel from './components/AgentPanel';
+import AgentPanel, {
+  type AgentTaskSummary,
+} from './components/AgentPanel';
 import { ToolButton } from './components/Controls';
 import InspectorPanel from './components/InspectorPanel';
 import MediaWorkspace, {
@@ -145,6 +147,9 @@ export default function App() {
   const [workspaceCommand, setWorkspaceCommand] =
     useState<WorkspaceCommand | null>(null);
   const [agentSettingsRequest, setAgentSettingsRequest] = useState(0);
+  const [agentTaskRequest, setAgentTaskRequest] = useState(0);
+  const [agentTaskSummary, setAgentTaskSummary] =
+    useState<AgentTaskSummary | null>(null);
   const [menu, setMenu] = useState<{ key: MenuKey; anchor: HTMLElement } | null>(
     null,
   );
@@ -411,6 +416,8 @@ export default function App() {
             onExecModeChange={setExecMode}
             onToast={showToast}
             settingsRequest={agentSettingsRequest}
+            taskTabRequest={agentTaskRequest}
+            onTaskSummaryChange={setAgentTaskSummary}
           />
           <div
             className="splitter-v"
@@ -505,6 +512,21 @@ export default function App() {
             <i className={`status-dot ${selectedAsset ? 'success' : 'muted'}`} />
             {selectedAsset ? selectedAsset.name : '未选择素材'}
           </span>
+          <button
+            className="status-segment status-task-button"
+            type="button"
+            title={
+              agentTaskSummary
+                ? `打开 Agent 任务：${agentTaskSummary.label}`
+                : '打开 Agent 任务'
+            }
+            onClick={() => setAgentTaskRequest((request) => request + 1)}
+          >
+            <i className={`status-dot ${agentTaskSummary?.tone ?? 'muted'}`} />
+            {agentTaskSummary
+              ? `任务 ${agentTaskSummary.count} 项 · ${agentTaskSummary.status}`
+              : '任务载入中'}
+          </button>
           <span className="status-spacer" />
         </footer>
       </div>
