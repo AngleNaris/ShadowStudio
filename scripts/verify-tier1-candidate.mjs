@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import { inspectClientSource } from "./architecture/client-dependency-guard.mjs";
 import { inspectDependencyGraph } from "./architecture/dependency-graph-guard.mjs";
+import { discoverProductionDependencyGraph } from "./architecture/production-dependency-graph.mjs";
 import { renderContractBindings } from "./generate-contract-bindings.mjs";
 import { renderTier1CandidateBaseline } from "./generate-tier1-baseline.mjs";
 import { canonicalize, canonicalSha256 } from "./lib/canonical-json.mjs";
@@ -869,14 +870,6 @@ expectThrow(
   "D8 unknown channel guard"
 );
 
-const domainApplicationRoots = [
-  fromRoot("crates", "domain"),
-  fromRoot("crates", "application"),
-  fromRoot("packages", "domain"),
-  fromRoot("packages", "application"),
-  fromRoot("src", "domain"),
-  fromRoot("src", "application")
-];
 const adapterRoots = [
   fromRoot("crates", "adapters"),
   fromRoot("packages", "adapters"),
@@ -887,10 +880,6 @@ const bridgeRoots = [
   fromRoot("packages", "adobe-bridge"),
   fromRoot("apps", "adobe-bridge")
 ];
-const presentDomainApplicationRoots = [];
-for (const root of domainApplicationRoots) {
-  if (await exists(root)) presentDomainApplicationRoots.push(toRepoPath(root));
-}
 const presentAdapterRoots = [];
 for (const root of adapterRoots) {
   if (await exists(root)) presentAdapterRoots.push(toRepoPath(root));
@@ -1060,6 +1049,41 @@ for (const guardId of ["D1", "D3", "D4", "D5", "D6"]) {
     `Dependency graph vectors do not cover ${guardId}.`
   );
 }
+const productionModulePolicy = await readJson(
+  "scripts",
+  "architecture",
+  "production-module-policy.json"
+);
+assert(
+  productionModulePolicy.lifecycle === "PRE_FREEZE" &&
+    productionModulePolicy.schemaVersion === manifest.schemaVersion &&
+    productionModulePolicy.graphVersion === dependencyGraphPolicy.graphVersion,
+  "Production module policy lifecycle or version drifted."
+);
+const productionDependencyGraph = discoverProductionDependencyGraph({
+  rootDir,
+  policy: productionModulePolicy
+});
+const productionDependencyViolations = inspectDependencyGraph({
+  graph: productionDependencyGraph,
+  policy: dependencyGraphPolicy
+});
+assert(
+  productionDependencyViolations.length === 0,
+  `Production dependency graph violations: ${productionDependencyViolations
+    .map((entry) => `${entry.guardId}:${entry.message}`)
+    .join(", ")}`
+);
+const productionDomainNodes = productionDependencyGraph.nodes.filter((node) =>
+  node.tags.includes("DOMAIN")
+);
+const productionApplicationNodes = productionDependencyGraph.nodes.filter((node) =>
+  node.tags.includes("APPLICATION")
+);
+assert(
+  productionDomainNodes.length > 0 && productionApplicationNodes.length > 0,
+  "Production dependency graph must contain Domain and Application nodes."
+);
 
 const generatedBrowserBundle = fromRoot(
   "apps",
@@ -1159,12 +1183,8 @@ assert(
 
 const candidateGuardResults = {
   D1: {
-    status:
-      presentDomainApplicationRoots.length === 0 ? "ABSENCE_VERIFIED" : "PARTIAL",
-    detail:
-      presentDomainApplicationRoots.length === 0
-        ? "The generic dependency graph guard rejects Domain-to-UI/runtime edges, but Domain/Application production modules do not exist yet."
-        : "Production modules exist; their discovered dependency graph is not wired into the generic guard yet."
+    status: "PASSED",
+    detail: `${productionDomainNodes.length} Domain and ${productionApplicationNodes.length} Application production nodes pass the source-derived dependency graph guard.`
   },
   D2: {
     status: "PASSED",
@@ -1268,7 +1288,7 @@ console.log(
       fixtureCount: fixturePaths.length,
       candidateGuardResults,
       gateDConclusion:
-        "NOT_PASSED: D1 and D3-D6 guard semantics are executable, but production dependency discovery and formal Gate D review/freeze evidence remain."
+        "NOT_PASSED: D1 production dependency evidence passes, while D3-D6 production evidence and formal Gate D review/freeze evidence remain."
     },
     null,
     2

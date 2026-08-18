@@ -93,7 +93,19 @@ export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
       !relativePath.endsWith(".pyc")
     );
   });
+  const rustCoreSources = (
+    await Promise.all(
+      ["domain-kernel", "ports", "app-core"].map((crate) =>
+        listFiles(fromRoot("crates", crate))
+      )
+    )
+  )
+    .flat()
+    .filter((file) => !toRepoPath(rootDir, file).includes("/target/"));
   const guardAndBuildSources = [
+    fromRoot("Cargo.toml"),
+    fromRoot("Cargo.lock"),
+    fromRoot("rust-toolchain.toml"),
     fromRoot("package.json"),
     fromRoot("package-lock.json"),
     fromRoot("apps", "client", "package.json"),
@@ -102,6 +114,8 @@ export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
     fromRoot("scripts", "architecture", "dependency-graph-policy.json"),
     fromRoot("scripts", "architecture", "dependency-graph-guard.mjs"),
     fromRoot("scripts", "architecture", "dependency-graph-vectors.json"),
+    fromRoot("scripts", "architecture", "production-dependency-graph.mjs"),
+    fromRoot("scripts", "architecture", "production-module-policy.json"),
     fromRoot("scripts", "build-contract-sandbox.mjs"),
     fromRoot("scripts", "generate-client-fixtures.mjs"),
     fromRoot("scripts", "generate-client-policy.mjs"),
@@ -111,9 +125,11 @@ export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
     fromRoot("scripts", "lib", "redacted-serialization.mjs"),
     fromRoot("scripts", "verify-contract-sandbox.mjs"),
     fromRoot("scripts", "verify-contract-runtimes.mjs"),
+    fromRoot("scripts", "verify-core.mjs"),
     fromRoot("scripts", "verify-gate-d-readiness.mjs"),
     fromRoot("scripts", "verify-tier1-candidate.mjs"),
-    ...codegenHarnessSources
+    ...codegenHarnessSources,
+    ...rustCoreSources
   ];
 
   const groups = {
@@ -138,7 +154,6 @@ export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
     groupCounts,
     groups,
     openGates: [
-      "D1_DOMAIN_DEPENDENCY_GRAPH",
       "D3_JOURNALSTORE_OWNERSHIP",
       "D4_BRIDGE_DEPENDENCY_GRAPH",
       "D5_ADAPTER_VIEWMODEL_REVERSE_DEPENDENCY",

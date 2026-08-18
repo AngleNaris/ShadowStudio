@@ -8,6 +8,7 @@
     "build:sandbox": "node scripts/build-contract-sandbox.mjs",
     "build:baseline": "node scripts/generate-tier1-baseline.mjs",
     "verify:sandbox": "node scripts/verify-contract-sandbox.mjs",
+    "verify:core": "node scripts/verify-core.mjs",
     "verify:contracts:runtimes": "node scripts/verify-contract-runtimes.mjs",
     "verify:tier1:candidate": "node scripts/verify-tier1-candidate.mjs",
     "verify:gate-d:readiness": "node scripts/verify-gate-d-readiness.mjs",
@@ -16,7 +17,7 @@
     "build:client": "npm --prefix apps/client run build",
     "setup:client:browser": "npm --prefix apps/client run test:e2e:install",
     "verify:client:browser": "npm --prefix apps/client run test:e2e",
-    "test": "npm run build:contracts && npm run build:sandbox && npm run build:baseline && npm run verify:sandbox && npm run verify:tier1:candidate",
+    "test": "npm run build:contracts && npm run build:sandbox && npm run verify:core && npm run build:baseline && npm run verify:sandbox && npm run verify:tier1:candidate",
     "verify:all": "npm test && npm run verify:gate-d:readiness && npm run build:client"
   },
   "devDependencies": {

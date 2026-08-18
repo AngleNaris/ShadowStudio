@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "graphVersion": "1",
+  "workspaceManifest": "Cargo.toml",
+  "modules": [
+    {
+      "packageName": "shadowstudio-domain-kernel",
+      "manifestPath": "crates/domain-kernel/Cargo.toml",
+      "role": "DOMAIN_KERNEL"
+    },
+    {
+      "packageName": "shadowstudio-ports",
+      "manifestPath": "crates/ports/Cargo.toml",
+      "role": "PORTS"
+    },
+    {
+      "packageName": "shadowstudio-app-core",
+      "manifestPath": "crates/app-core/Cargo.toml",
+      "role": "APP_CORE"
+    }
+  ]
+}

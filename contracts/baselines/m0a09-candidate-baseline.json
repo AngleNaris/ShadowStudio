@@ -9,7 +9,7 @@
     "fixtureFiles": 98,
     "generatedBindings": 8,
     "designInputs": 2,
-    "guardAndBuildSources": 24
+    "guardAndBuildSources": 36
   },
   "groups": {
     "contractSources": [
@@ -777,14 +777,59 @@
         "sha256": "sha256:e5881d8ac9ceb295b4b556bbc9b924ea18e2c9da2643888a5b48faa9eb0d9b1b"
       },
       {
+        "path": "Cargo.lock",
+        "bytes": 414,
+        "sha256": "sha256:50f358a6adb13c251cc03abcf75bc82eb8ba1bd4c38f67dc6eab640c8233c259"
+      },
+      {
+        "path": "Cargo.toml",
+        "bytes": 258,
+        "sha256": "sha256:26a9b181e7a1e8f26409a6e41a2e958f0d6e8dca88465fcee9ba8d904c8229b1"
+      },
+      {
+        "path": "crates/app-core/Cargo.toml",
+        "bytes": 291,
+        "sha256": "sha256:d123dd484c84aac6fb85c5c309178e77a80f7df1c90fafc65a04fb007aa6e181"
+      },
+      {
+        "path": "crates/app-core/src/lib.rs",
+        "bytes": 7217,
+        "sha256": "sha256:a944092b2d0e034310e0cc529c944c52884e48e2fd9901d13c2fa2d69c8af561"
+      },
+      {
+        "path": "crates/domain-kernel/Cargo.toml",
+        "bytes": 178,
+        "sha256": "sha256:cebc8d910f08d2e22c56814fcc3b582f2b0569ac86f607be842f8d01047abbe2"
+      },
+      {
+        "path": "crates/domain-kernel/src/lib.rs",
+        "bytes": 3579,
+        "sha256": "sha256:4340df249f1c24e881893bf8e786b72ace3d375c5adbdff4348ce86c61b41323"
+      },
+      {
+        "path": "crates/ports/Cargo.toml",
+        "bytes": 245,
+        "sha256": "sha256:362ef27f94d3ae436c73f32689c7fcb6b59fcf592b658fd2eaba6d25eefdb4c6"
+      },
+      {
+        "path": "crates/ports/src/lib.rs",
+        "bytes": 574,
+        "sha256": "sha256:f411ac1c9318262ba8f06b467408671184c83a26245d3ad792027683eaff651a"
+      },
+      {
         "path": "package-lock.json",
         "bytes": 2492,
         "sha256": "sha256:99884d9ef4169f07b70450741622997008ae5fa65461e7d0d3fba158274e850b"
       },
       {
         "path": "package.json",
-        "bytes": 1331,
-        "sha256": "sha256:f161ef5d1c6338a2ba3a3f7b0cf92a15671228b24d559b0e991f759ef24a12cc"
+        "bytes": 1405,
+        "sha256": "sha256:9aa93b7f91da118d9093607f3aa62761ac38bce504f8144a5e94ad7df65853d3"
+      },
+      {
+        "path": "rust-toolchain.toml",
+        "bytes": 86,
+        "sha256": "sha256:0c9b811689c2817b6404b2858b3e8f7aebf513af379da94774521025b7008863"
       },
       {
         "path": "scripts/architecture/client-dependency-guard.mjs",
@@ -810,6 +855,16 @@
         "path": "scripts/architecture/dependency-graph-vectors.json",
         "bytes": 9609,
         "sha256": "sha256:18fc9a3955fb9f5ed17606e3a3e7b4557509930cc552de4e21f0219cd8f16ea7"
+      },
+      {
+        "path": "scripts/architecture/production-dependency-graph.mjs",
+        "bytes": 4782,
+        "sha256": "sha256:2b788816d60997beaef7a48cec1e27d913e74f9cbe7f8b90425d174e3056af9e"
+      },
+      {
+        "path": "scripts/architecture/production-module-policy.json",
+        "bytes": 565,
+        "sha256": "sha256:90f5a5b14e3b43f9176616a93ad097a34cf06a60da9d2510b710c7922bf2e463"
       },
       {
         "path": "scripts/build-contract-sandbox.mjs",
@@ -858,8 +913,8 @@
       },
       {
         "path": "scripts/generate-tier1-baseline.mjs",
-        "bytes": 6286,
-        "sha256": "sha256:09fad5ac5593ca43d670de66175994d5b6761d1465f8dc900b4c5ef234a4d2db"
+        "bytes": 6819,
+        "sha256": "sha256:3fb2ea9fd0e6d94b30e0cf6fc23706e9e982e24cf9b71b46809b46345d96077b"
       },
       {
         "path": "scripts/lib/canonical-json.mjs",
@@ -882,19 +937,23 @@
         "sha256": "sha256:30c49b8f77b27389f58c804eef97bd265ad250f7e89f97fd5a31c8bbfd66fa57"
       },
       {
+        "path": "scripts/verify-core.mjs",
+        "bytes": 4065,
+        "sha256": "sha256:3ff4503a5dc5748a28b24710c60052a40c5897b5496aeef93e1fd57c4d64aa1a"
+      },
+      {
         "path": "scripts/verify-gate-d-readiness.mjs",
         "bytes": 8590,
         "sha256": "sha256:a80b1826d0a325af45c42396d9fbed3c68b2716fdc1e0654fadf0e77aa5b06b9"
       },
       {
         "path": "scripts/verify-tier1-candidate.mjs",
-        "bytes": 43078,
-        "sha256": "sha256:58eeb9e46c9bd98212d4a23c771de190a5128e706568c9467fd140b84c91145a"
+        "bytes": 43796,
+        "sha256": "sha256:a5e163522d0ec5d1237444009a738de1bbda6077ec90bf9094300dfc060d1465"
       }
     ]
   },
   "openGates": [
-    "D1_DOMAIN_DEPENDENCY_GRAPH",
     "D3_JOURNALSTORE_OWNERSHIP",
     "D4_BRIDGE_DEPENDENCY_GRAPH",
     "D5_ADAPTER_VIEWMODEL_REVERSE_DEPENDENCY",
@@ -902,5 +961,5 @@
     "GATE_C_M0A06_FORMAL_REVIEW",
     "FORMAL_GATE_D_REVIEW"
   ],
-  "baselineDigest": "sha256:556a4505ad25a6984d493245fdcd01bb23f1ba40a16c1294e29a3965d9add603"
+  "baselineDigest": "sha256:d9c5f09220a5637cc76d7204fe93e29c596735073e5a30de6ac0e2f58c7ba052"
 }

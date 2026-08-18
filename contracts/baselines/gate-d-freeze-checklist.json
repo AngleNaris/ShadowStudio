@@ -7,7 +7,7 @@
   "readinessStatus": "NOT_READY",
   "candidateBaseline": {
     "path": "contracts/baselines/m0a09-candidate-baseline.json",
-    "baselineDigest": "sha256:556a4505ad25a6984d493245fdcd01bb23f1ba40a16c1294e29a3965d9add603",
+    "baselineDigest": "sha256:d9c5f09220a5637cc76d7204fe93e29c596735073e5a30de6ac0e2f58c7ba052",
     "sourceDigest": "sha256:d06a03d66f0ae207fd0ee33dcb00542747b007298807212294d96ca79b77402c"
   },
   "gateCReview": {
@@ -22,13 +22,19 @@
   "checks": [
     {
       "id": "D1",
-      "status": "ABSENCE_VERIFIED",
-      "blocker": true,
+      "status": "PASSED",
+      "blocker": false,
       "evidencePaths": [
+        "Cargo.toml",
+        "crates/domain-kernel/src/lib.rs",
+        "crates/app-core/src/lib.rs",
+        "scripts/architecture/production-module-policy.json",
+        "scripts/architecture/production-dependency-graph.mjs",
         "scripts/architecture/dependency-graph-guard.mjs",
+        "scripts/verify-core.mjs",
         "docs/verification/EV-M0A-09-002.md"
       ],
-      "detail": "Generic Domain dependency rules are executable, but no production Domain/Application graph has been discovered and checked."
+      "detail": "Cargo metadata derives one Domain and one Application node from canonical manifest paths with fixed role mappings and three internal path-dependency edges; the graph passes D1, while role-spoofing and Domain-to-Presentation negative probes are rejected."
     },
     {
       "id": "D2",
