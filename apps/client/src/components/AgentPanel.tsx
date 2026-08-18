@@ -240,8 +240,63 @@ const eventLabels: Readonly<Record<string, string>> = {
   UNDO_REQUESTED: '请求撤销',
 };
 
+const errorLabels: Readonly<Record<string, string>> = {
+  'ADOBE.PREMIERE.PROJECT_DRIFT': 'Premiere 工程已发生变化',
+  'ADOBE.PREMIERE.UNMAPPED': 'Premiere 对象尚未映射',
+  'ASSET.FILE.OFFLINE': '源素材离线',
+  'ASSET.FORMAT.UNSUPPORTED': '媒体格式不受支持',
+  'AUDIT.UNDO.EXPIRED': '撤销窗口已过期',
+  'CONTEXT.PACKAGE.PROJECT_DRIFT': '上下文包与工程不一致',
+  'CONTEXT.PROJECTION.HASH_MISMATCH': '上下文投影校验失败',
+  'CONTEXT.ROOT.UNKNOWN': '上下文根对象未知',
+  'IDENTITY.MATCH.CONFLICT': '人物身份匹配冲突',
+  'POLICY.CLOUD.BLOCKED': '数据策略已阻止操作',
+  'POLICY.EXECUTION.APPROVAL_REQUIRED': '执行需要人工批准',
+  'REVIEW.ANNOTATION.AMBIGUOUS': '批注意图存在歧义',
+  'REVIEW.ANNOTATION.ORPHANED': '批注失去对应对象',
+  'REVIEW.PATCH.VERIFICATION_FAILED': '候选修改校验失败',
+  'SEARCH.INDEX.UNMAPPED': '素材索引尚未映射',
+  'TASK.EXECUTION.PARTIAL': '任务仅部分完成',
+  'TASK.RECOVERY.REQUIRED': '任务需要恢复',
+};
+
+const undoStatusLabels: Readonly<Record<string, string>> = {
+  COMPENSATION_AVAILABLE: '可执行补偿',
+  COMPENSATION_REQUIRED: '需要补偿',
+  EXPIRED: '已过期',
+  NOT_APPLICABLE: '不适用',
+  RECOVERY_IN_PROGRESS: '恢复中',
+  REQUIRES_REVIEW: '需要复核',
+};
+
+const undoReasonLabels: Readonly<Record<string, string>> = {
+  EXECUTION_NOT_STARTED: '执行尚未开始',
+  EXTERNAL_PROJECT_CHANGED: '外部工程已发生变化',
+  EXTERNAL_SOURCE_UNAVAILABLE: '外部源当前不可用',
+  MERGE_NOT_APPLIED: '身份合并尚未应用',
+  NO_IMPORTED_ENTITY: '没有创建导入实体',
+  NO_SIDE_EFFECT: '没有产生外部副作用',
+  PARTIAL_EXTERNAL_EFFECTS: '存在部分外部结果',
+  PROPOSAL_NOT_CONFIRMED: '候选方案尚未确认',
+  READ_ONLY_QUERY: '本次操作仅为只读查询',
+  UNDO_WINDOW_EXPIRED: '已超过撤销有效期',
+  VERIFY_EXTERNAL_EFFECTS: '需要核验外部结果',
+};
+
 function formatEvent(value: string) {
   return eventLabels[value] ?? value.replaceAll('_', ' ');
+}
+
+function formatError(value: string) {
+  return errorLabels[value] ?? value;
+}
+
+function formatUndoStatus(value: string) {
+  return undoStatusLabels[value] ?? value.replaceAll('_', ' ');
+}
+
+function formatUndoReason(value: string) {
+  return undoReasonLabels[value] ?? value.replaceAll('_', ' ');
 }
 
 function summaryTone(tone: TaskTone): AgentTaskSummary['tone'] {
@@ -269,7 +324,7 @@ function TaskStateIcon({ tone }: { tone: TaskTone }) {
   return <CircleDashed size={15} />;
 }
 
-function inferMockAction(body: string): PolicyActionId {
+function inferCandidateAction(body: string): PolicyActionId {
   const normalized = body.toLowerCase();
   if (/删除|覆盖|物理移动|重命名|delete|overwrite|rename/.test(normalized)) {
     return 'filesystem.destructive_mutation';
@@ -339,6 +394,27 @@ export default function AgentPanel({
     () => (selectedTask ? replayPresentation(selectedTask, replayCursor) : null),
     [replayCursor, selectedTask],
   );
+  const selectedAuditEntries = useMemo(
+    () =>
+      selectedTask?.auditEntries.map((entry) => {
+        const eventIndex = (
+          selectedTask.eventSequence as readonly string[]
+        ).indexOf(entry);
+        const state =
+          eventIndex < 0
+            ? 'independent'
+            : eventIndex === replayCursor
+              ? 'current'
+              : eventIndex < replayCursor
+                ? 'recorded'
+                : 'pending';
+        return { entry, eventIndex, state };
+      }) ?? [],
+    [replayCursor, selectedTask],
+  );
+  const recordedAuditCount = selectedAuditEntries.filter(
+    ({ state }) => state === 'recorded' || state === 'current',
+  ).length;
 
   const scheduleTransition = (callback: () => void, delay: number) => {
     const timer = window.setTimeout(() => {
@@ -511,7 +587,7 @@ export default function AgentPanel({
       { id: `u-${stamp}`, author: 'user', body },
     ]);
     setInput('');
-    const actionId = inferMockAction(body);
+    const actionId = inferCandidateAction(body);
     const decision = decideClientPolicy({
       actionId,
       executionMode: executionModes[execMode],
@@ -720,6 +796,43 @@ export default function AgentPanel({
                   {taskSummaries[selectedTask.scenarioId] ??
                     selectedTask.description}
                 </p>
+                <section className="task-audit" aria-label="审计轨迹">
+                  <div className="task-audit-heading">
+                    <strong>审计轨迹</strong>
+                    <span aria-live="polite">
+                      {recordedAuditCount} / {selectedAuditEntries.length} 已记录
+                    </span>
+                  </div>
+                  {selectedAuditEntries.length ? (
+                    <ol className="task-audit-list">
+                      {selectedAuditEntries.map(({ entry, eventIndex, state }) => (
+                        <li
+                          key={entry}
+                          data-state={state}
+                          aria-current={state === 'current' ? 'step' : undefined}
+                        >
+                          {state === 'recorded' || state === 'current' ? (
+                            <CheckCircle2 size={13} />
+                          ) : (
+                            <CircleDashed size={13} />
+                          )}
+                          <span>{formatEvent(entry)}</span>
+                          <small>
+                            {state === 'current'
+                              ? '当前记录'
+                              : state === 'recorded'
+                                ? '已记录'
+                                : state === 'independent'
+                                  ? '独立记录'
+                                  : `等待第 ${eventIndex + 1} 步`}
+                          </small>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="task-audit-empty">此任务没有审计记录</p>
+                  )}
+                </section>
                 <dl className="task-facts">
                   <div>
                     <dt>当前步骤</dt>
@@ -738,9 +851,14 @@ export default function AgentPanel({
                   </div>
                   <div>
                     <dt>权限</dt>
-                    <dd>
+                    <dd className="task-fact-sequence">
                       {selectedTask.permissionDecisions.length
-                        ? selectedTask.permissionDecisions.join(' → ')
+                        ? selectedTask.permissionDecisions.map((decision, index) => (
+                            <span key={decision} data-decision={decision}>
+                              {index > 0 ? <i>→</i> : null}
+                              {decisionLabels[decision]}
+                            </span>
+                          ))
                         : '无需权限决策'}
                     </dd>
                   </div>
@@ -748,16 +866,16 @@ export default function AgentPanel({
                     <dt>错误</dt>
                     <dd>
                       {selectedTask.errors.length
-                        ? selectedTask.errors.join(', ')
+                        ? selectedTask.errors.map(formatError).join('；')
                         : '无'}
                     </dd>
                   </div>
                   <div>
                     <dt>撤销 / 恢复</dt>
                     <dd>
-                      {selectedTask.undoOutcome.status}
+                      {formatUndoStatus(selectedTask.undoOutcome.status)}
                       {selectedTask.undoOutcome.reasonCode
-                        ? ` · ${selectedTask.undoOutcome.reasonCode}`
+                        ? ` · ${formatUndoReason(selectedTask.undoOutcome.reasonCode)}`
                         : ''}
                     </dd>
                   </div>

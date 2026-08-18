@@ -792,6 +792,94 @@ body.resizing-row * {
   line-height: 1.5;
 }
 
+.task-audit {
+  margin: 0 0 10px;
+  border-top: 1px solid var(--color-line-strong);
+  border-bottom: 1px solid var(--color-line-strong);
+}
+
+.task-audit-heading {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.task-audit-heading strong {
+  color: var(--color-fg-secondary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.task-audit-heading span {
+  color: var(--color-fg-muted);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.task-audit-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-audit-list li {
+  display: grid;
+  min-width: 0;
+  min-height: 28px;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-fg-muted);
+}
+
+.task-audit-list li:last-child {
+  border-bottom: 0;
+}
+
+.task-audit-list li[data-state="recorded"],
+.task-audit-list li[data-state="current"] {
+  color: var(--color-success);
+}
+
+.task-audit-list li[data-state="current"] {
+  background: var(--color-selection);
+  box-shadow: inset 2px 0 var(--color-focus);
+}
+
+.task-audit-list li[data-state="independent"] {
+  color: var(--color-warning);
+}
+
+.task-audit-list li > span {
+  overflow: hidden;
+  color: var(--color-fg-secondary);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-audit-list li > small {
+  color: currentColor;
+  font-size: 8.5px;
+  white-space: nowrap;
+}
+
+.task-audit-list li[data-state="pending"] > span {
+  color: var(--color-fg-muted);
+}
+
+.task-audit-empty {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--color-fg-muted);
+  font-size: 9px;
+}
+
 .task-facts {
   display: grid;
   margin: 0;
@@ -822,6 +910,36 @@ body.resizing-row * {
 .task-facts dd {
   overflow-wrap: anywhere;
   color: var(--color-fg-secondary);
+}
+
+.task-fact-sequence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.task-fact-sequence > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.task-fact-sequence i {
+  color: var(--color-fg-muted);
+  font-style: normal;
+}
+
+.task-fact-sequence [data-decision="ALLOW"] {
+  color: var(--color-success);
+}
+
+.task-fact-sequence [data-decision="ASK"],
+.task-fact-sequence [data-decision="PLAN_ONLY"] {
+  color: var(--color-warning);
+}
+
+.task-fact-sequence [data-decision="DENY"] {
+  color: var(--color-danger);
 }
 
 .history-row {
