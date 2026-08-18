@@ -14,5 +14,6 @@
 | [ADR-008](./ADR-008.md) | 桌面壳选型推迟到 Gate E | `PROPOSED` | Gate E |
 | [ADR-009](./ADR-009.md) | 保留完整 V1 UI 基线并分阶段实现 | `ACCEPTED` | Gate A |
 | [ADR-010](./ADR-010.md) | 云 LLM Provider 最小协议推迟到 Gate D | `PROPOSED` | Gate D |
+| [ADR-015](./ADR-015.md) | Canonical 编辑时空世界模型与多模态 Context Package | `ACCEPTED` | Gate D / Gate E |
 
 ADR-011 至 ADR-014 分别依赖 Premiere、After Effects、模型评测和密钥 Spike 证据，按项目计划在对应截止点建立。

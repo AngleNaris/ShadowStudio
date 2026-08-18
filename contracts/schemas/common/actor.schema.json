@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/common/actor.schema.json",
+  "title": "ShadowStudio Actor Candidate",
+  "type": "object",
+  "required": [
+    "type",
+    "id"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "HUMAN",
+        "AI",
+        "SYSTEM",
+        "ADOBE"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

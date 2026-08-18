@@ -1,0 +1,35 @@
+{
+  "scenarioId": "source-offline",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "外接盘或源素材不可达，索引与证据仍可读并提供重新定位入口。",
+  "inputCommands": [
+    "RefreshAssetIndex"
+  ],
+  "initialState": {
+    "uiState": "READY",
+    "assetState": "INDEXED",
+    "sourceMounted": false
+  },
+  "eventSequence": [
+    "ASSET_MARKED_OFFLINE",
+    "DEGRADATION_CHANGED"
+  ],
+  "finalViewModels": [
+    "AssetLibraryView",
+    "AssetInspectorView",
+    "CapabilitySummaryView"
+  ],
+  "errors": [
+    "ASSET.FILE.OFFLINE"
+  ],
+  "permissionDecisions": [
+    "PLAN_ONLY"
+  ],
+  "auditEntries": [
+    "ASSET_MARKED_OFFLINE"
+  ],
+  "undoOutcome": {
+    "status": "NOT_APPLICABLE",
+    "reasonCode": "EXTERNAL_SOURCE_UNAVAILABLE"
+  }
+}

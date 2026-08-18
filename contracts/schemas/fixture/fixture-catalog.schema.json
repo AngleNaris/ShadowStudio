@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/fixture/fixture-catalog.schema.json",
+  "title": "ShadowStudio Fixture Catalog Candidate",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "lifecycle",
+    "frozen",
+    "sourceDesign",
+    "scenarios",
+    "uiStateCoverage",
+    "coverageSummary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1.0-candidate.1"
+    },
+    "lifecycle": {
+      "const": "PRE_FREEZE"
+    },
+    "frozen": {
+      "const": false
+    },
+    "sourceDesign": {
+      "const": "docs/fixtures/catalog.json"
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "scenarioId",
+          "kind",
+          "primaryState",
+          "views",
+          "entityDomains",
+          "fixtureFiles"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "scenarioId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "HAPPY_PATH",
+              "NON_HAPPY_PATH"
+            ]
+          },
+          "primaryState": {
+            "type": "string"
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "entityDomains": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "fixtureFiles": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+/[a-z0-9-]+\\.json$"
+            }
+          }
+        }
+      }
+    },
+    "uiStateCoverage": {
+      "type": "object"
+    },
+    "coverageSummary": {
+      "type": "object",
+      "required": [
+        "scenarioCount",
+        "nonHappyScenarioCount",
+        "fixtureFileCount",
+        "applicableCells",
+        "coveredCells",
+        "coveragePercent",
+        "entityDomainCount"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scenarioCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "nonHappyScenarioCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fixtureFileCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "applicableCells": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "coveredCells": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "coveragePercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "entityDomainCount": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

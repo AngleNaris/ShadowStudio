@@ -1,0 +1,401 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "graphVersion": "1",
+  "positiveVectors": [
+    {
+      "vectorId": "layered-production-shape",
+      "graph": {
+        "graphVersion": "1",
+        "nodes": [
+          {
+            "id": "apps/desktop-ui",
+            "processId": "P1",
+            "tags": [
+              "PRESENTATION"
+            ]
+          },
+          {
+            "id": "contracts/generated/viewmodel",
+            "processId": "P1",
+            "tags": [
+              "GENERATED_CONTRACT",
+              "VIEW_MODEL_CONTRACT"
+            ]
+          },
+          {
+            "id": "contracts/generated/protocol",
+            "processId": "P2",
+            "tags": [
+              "GENERATED_CONTRACT"
+            ]
+          },
+          {
+            "id": "crates/app-core",
+            "processId": "P2",
+            "tags": [
+              "APPLICATION"
+            ]
+          },
+          {
+            "id": "crates/query-service",
+            "processId": "P2",
+            "tags": [
+              "APPLICATION"
+            ]
+          },
+          {
+            "id": "crates/domain-kernel",
+            "processId": "P2",
+            "tags": [
+              "DOMAIN"
+            ]
+          },
+          {
+            "id": "crates/domain-kernel/value-object",
+            "processId": "P2",
+            "tags": [
+              "DOMAIN"
+            ]
+          },
+          {
+            "id": "crates/ports",
+            "processId": "P2",
+            "tags": [
+              "PORT"
+            ]
+          },
+          {
+            "id": "crates/adapters/premiere",
+            "processId": "P2",
+            "adapterId": "premiere",
+            "tags": [
+              "ADAPTER"
+            ]
+          },
+          {
+            "id": "crates/adapters/premiere/internal",
+            "processId": "P2",
+            "adapterId": "premiere",
+            "tags": [
+              "ADAPTER_INTERNAL"
+            ]
+          },
+          {
+            "id": "crates/adapters/after-effects",
+            "processId": "P2",
+            "adapterId": "after-effects",
+            "tags": [
+              "ADAPTER"
+            ]
+          },
+          {
+            "id": "crates/adapters/sqlite",
+            "processId": "P2",
+            "adapterId": "sqlite",
+            "tags": [
+              "ADAPTER",
+              "JOURNAL_STORE_IMPLEMENTATION"
+            ]
+          },
+          {
+            "id": "core/journal",
+            "processId": "P2",
+            "tags": [
+              "JOURNAL"
+            ]
+          },
+          {
+            "id": "infrastructure/runtime",
+            "processId": "P2",
+            "tags": [
+              "INFRASTRUCTURE"
+            ]
+          },
+          {
+            "id": "workers/python-model",
+            "processId": "P3",
+            "tags": [
+              "MODEL_WORKER"
+            ]
+          },
+          {
+            "id": "bridges/premiere-uxp",
+            "processId": "P4",
+            "adapterId": "premiere-uxp",
+            "tags": [
+              "ADAPTER",
+              "ADOBE_BRIDGE"
+            ]
+          },
+          {
+            "id": "runtime/sqlite",
+            "processId": "P2",
+            "tags": [
+              "LOCAL_DATABASE",
+              "DATABASE_RUNTIME"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "apps/desktop-ui",
+            "to": "contracts/generated/viewmodel",
+            "kind": "CONSUMES"
+          },
+          {
+            "from": "crates/app-core",
+            "to": "crates/domain-kernel",
+            "kind": "DEPENDS_ON"
+          },
+          {
+            "from": "crates/app-core",
+            "to": "crates/ports",
+            "kind": "DEPENDS_ON"
+          },
+          {
+            "from": "crates/query-service",
+            "to": "contracts/generated/viewmodel",
+            "kind": "PRODUCES"
+          },
+          {
+            "from": "crates/domain-kernel",
+            "to": "crates/domain-kernel/value-object",
+            "kind": "DEPENDS_ON"
+          },
+          {
+            "from": "crates/adapters/premiere",
+            "to": "crates/ports",
+            "kind": "IMPLEMENTS_PORT"
+          },
+          {
+            "from": "crates/adapters/premiere",
+            "to": "crates/adapters/premiere/internal",
+            "kind": "DEPENDS_ON"
+          },
+          {
+            "from": "crates/adapters/after-effects",
+            "to": "crates/ports",
+            "kind": "IMPLEMENTS_PORT"
+          },
+          {
+            "from": "crates/adapters/sqlite",
+            "to": "core/journal",
+            "kind": "WRITES"
+          },
+          {
+            "from": "crates/adapters/sqlite",
+            "to": "runtime/sqlite",
+            "kind": "DEPENDS_ON"
+          },
+          {
+            "from": "infrastructure/runtime",
+            "to": "crates/adapters/premiere",
+            "kind": "INSTANTIATES"
+          },
+          {
+            "from": "workers/python-model",
+            "to": "contracts/generated/protocol",
+            "kind": "IPC_CONTRACT"
+          },
+          {
+            "from": "bridges/premiere-uxp",
+            "to": "contracts/generated/protocol",
+            "kind": "IPC_CONTRACT"
+          }
+        ]
+      }
+    }
+  ],
+  "negativeVectors": [
+    {
+      "vectorId": "d1-domain-imports-ui",
+      "expectedGuardIds": [
+        "D1"
+      ],
+      "graph": {
+        "graphVersion": "1",
+        "nodes": [
+          {
+            "id": "crates/domain-kernel",
+            "processId": "P2",
+            "tags": [
+              "DOMAIN"
+            ]
+          },
+          {
+            "id": "apps/desktop-ui",
+            "processId": "P1",
+            "tags": [
+              "PRESENTATION",
+              "CONCRETE_RUNTIME"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "crates/domain-kernel",
+            "to": "apps/desktop-ui",
+            "kind": "IMPORTS"
+          }
+        ]
+      }
+    },
+    {
+      "vectorId": "d3-model-worker-writes-journal",
+      "expectedGuardIds": [
+        "D3"
+      ],
+      "graph": {
+        "graphVersion": "1",
+        "nodes": [
+          {
+            "id": "workers/python-model",
+            "processId": "P3",
+            "tags": [
+              "MODEL_WORKER"
+            ]
+          },
+          {
+            "id": "core/journal",
+            "processId": "P2",
+            "tags": [
+              "JOURNAL"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "workers/python-model",
+            "to": "core/journal",
+            "kind": "WRITES"
+          }
+        ]
+      }
+    },
+    {
+      "vectorId": "d3-journalstore-owned-by-model-worker",
+      "expectedGuardIds": [
+        "D3"
+      ],
+      "graph": {
+        "graphVersion": "1",
+        "nodes": [
+          {
+            "id": "workers/python-model/journal-store",
+            "processId": "P3",
+            "adapterId": "model-worker-journal",
+            "tags": [
+              "ADAPTER",
+              "JOURNAL_STORE_IMPLEMENTATION"
+            ]
+          }
+        ],
+        "edges": []
+      }
+    },
+    {
+      "vectorId": "d4-bridge-writes-local-database",
+      "expectedGuardIds": [
+        "D4"
+      ],
+      "graph": {
+        "graphVersion": "1",
+        "nodes": [
+          {
+            "id": "bridges/premiere-uxp",
+            "processId": "P4",
+            "adapterId": "premiere-uxp",
+            "tags": [
+              "ADAPTER",
+              "ADOBE_BRIDGE"
+            ]
+          },
+          {
+            "id": "runtime/sqlite",
+            "processId": "P2",
+            "tags": [
+              "LOCAL_DATABASE",
+              "DATABASE_RUNTIME"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "bridges/premiere-uxp",
+            "to": "runtime/sqlite",
+            "kind": "WRITES"
+          }
+        ]
+      }
+    },
+    {
+      "vectorId": "d5-adapter-imports-viewmodel",
+      "expectedGuardIds": [
+        "D5"
+      ],
+      "graph": {
+        "graphVersion": "1",
+        "nodes": [
+          {
+            "id": "crates/adapters/premiere",
+            "processId": "P2",
+            "adapterId": "premiere",
+            "tags": [
+              "ADAPTER"
+            ]
+          },
+          {
+            "id": "contracts/generated/viewmodel",
+            "processId": "P2",
+            "tags": [
+              "GENERATED_CONTRACT",
+              "VIEW_MODEL_CONTRACT"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "crates/adapters/premiere",
+            "to": "contracts/generated/viewmodel",
+            "kind": "DEPENDS_ON"
+          }
+        ]
+      }
+    },
+    {
+      "vectorId": "d6-adapter-imports-other-internal-type",
+      "expectedGuardIds": [
+        "D6"
+      ],
+      "graph": {
+        "graphVersion": "1",
+        "nodes": [
+          {
+            "id": "crates/adapters/premiere",
+            "processId": "P2",
+            "adapterId": "premiere",
+            "tags": [
+              "ADAPTER"
+            ]
+          },
+          {
+            "id": "crates/adapters/after-effects/internal",
+            "processId": "P2",
+            "adapterId": "after-effects",
+            "tags": [
+              "ADAPTER_INTERNAL"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "crates/adapters/premiere",
+            "to": "crates/adapters/after-effects/internal",
+            "kind": "IMPORTS"
+          }
+        ]
+      }
+    }
+  ]
+}

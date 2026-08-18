@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "sourceRoots": [
+    "apps/client/src"
+  ],
+  "allowedWorkspacePrefixes": [
+    "apps/client/src",
+    "contracts/generated/typescript"
+  ],
+  "allowedRuntimePackages": [
+    "@emotion/react",
+    "@emotion/styled",
+    "@mui/material",
+    "lucide-react",
+    "react",
+    "react-dom"
+  ],
+  "allowedDevPackages": [
+    "@types/react",
+    "@types/react-dom",
+    "@vitejs/plugin-react",
+    "typescript",
+    "vite"
+  ],
+  "forbiddenPathSegments": [
+    "adapter",
+    "adapters",
+    "adobe-bridge",
+    "bridge",
+    "bridges",
+    "database",
+    "filesystem",
+    "infrastructure",
+    "models",
+    "network",
+    "sqlite",
+    "workers"
+  ]
+}

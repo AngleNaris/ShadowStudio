@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/review/review-session.schema.json",
+  "title": "ShadowStudio Review Session Candidate",
+  "type": "object",
+  "required": [
+    "reviewSessionId",
+    "schemaVersion",
+    "status",
+    "intentContractRef",
+    "contextPackageRef",
+    "snapshotId",
+    "projectFingerprint",
+    "rootDeliverableId",
+    "rootDeliverableMissingReason",
+    "reviewScope",
+    "beforePlanRef",
+    "beforeExecutionRef",
+    "beforeEvidenceRefs",
+    "openAnnotationRefs",
+    "resolvedAnnotationRefs",
+    "reopenedAnnotationRefs",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "reviewSessionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schemaVersion": {
+      "const": "review-session/0.1"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "OPEN",
+        "STALE",
+        "COMPLETED"
+      ]
+    },
+    "intentContractRef": {
+      "type": "object",
+      "required": [
+        "intentContractId",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "intentContractId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "contextPackageRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "snapshotId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "projectFingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "rootDeliverableId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rootDeliverableMissingReason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        null,
+        "ROOT_DELIVERABLE_NOT_SELECTED",
+        "ROOT_DELIVERABLE_AMBIGUOUS",
+        "ROOT_MAPPING_UNAVAILABLE"
+      ]
+    },
+    "reviewScope": {
+      "type": "object",
+      "required": [
+        "kind",
+        "targetRefs",
+        "rangeUs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "PROJECT",
+            "DELIVERABLE",
+            "SCENE",
+            "SHOT",
+            "HOST_RANGE"
+          ]
+        },
+        "targetRefs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "rangeUs": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "startUs",
+                "endUs"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "startUs": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "endUs": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "beforePlanRef": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "beforeExecutionRef": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "beforeEvidenceRefs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "openAnnotationRefs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "resolvedAnnotationRefs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "reopenedAnnotationRefs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "rootDeliverableId": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rootDeliverableMissingReason": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "rootDeliverableMissingReason": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

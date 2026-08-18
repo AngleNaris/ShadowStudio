@@ -1,0 +1,35 @@
+{
+  "scenarioId": "undo-expired",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "Undo 请求超过有效期或无法安全补偿，明确说明原因且不伪造恢复。",
+  "inputCommands": [
+    "RequestUndo"
+  ],
+  "initialState": {
+    "uiState": "READY",
+    "undoWindowState": "EXPIRED"
+  },
+  "eventSequence": [
+    "UNDO_REQUESTED",
+    "UNDO_REJECTED"
+  ],
+  "finalViewModels": [
+    "ReviewQueueView",
+    "ExecutionTaskView",
+    "AuditLogView"
+  ],
+  "errors": [
+    "AUDIT.UNDO.EXPIRED"
+  ],
+  "permissionDecisions": [
+    "DENY"
+  ],
+  "auditEntries": [
+    "UNDO_REQUESTED",
+    "UNDO_REJECTED"
+  ],
+  "undoOutcome": {
+    "status": "EXPIRED",
+    "reasonCode": "UNDO_WINDOW_EXPIRED"
+  }
+}

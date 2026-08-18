@@ -1,0 +1,54 @@
+{
+  "scenarioId": "happy-path",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "从素材搜索到计划、授权、执行与审计的 Mock 闭环，不代表 Adobe 写入已验证。",
+  "inputCommands": [
+    "RunSearch",
+    "AddSearchResultsToPlan",
+    "SubmitPlan",
+    "ApprovePlan",
+    "RequestGrant",
+    "ApproveGrant",
+    "ExecutePlan"
+  ],
+  "initialState": {
+    "viewId": "asset.library",
+    "uiState": "READY",
+    "capabilityMaturity": "MOCKED",
+    "adobeState": "READY_READONLY"
+  },
+  "eventSequence": [
+    "SEARCH_REQUESTED",
+    "SEARCH_COMPLETED",
+    "PLAN_CREATED",
+    "PLAN_VALIDATED",
+    "PLAN_APPROVED",
+    "PERMISSION_DECIDED",
+    "GRANT_CREATED",
+    "TASK_QUEUED",
+    "TASK_STARTED",
+    "TASK_SUCCEEDED"
+  ],
+  "finalViewModels": [
+    "SearchResultsView",
+    "PlanDetailView",
+    "PermissionRequestView",
+    "ExecutionTaskView",
+    "AuditLogView"
+  ],
+  "errors": [],
+  "permissionDecisions": [
+    "ASK",
+    "ALLOW"
+  ],
+  "auditEntries": [
+    "SEARCH_COMPLETED",
+    "PLAN_APPROVED",
+    "GRANT_CREATED",
+    "TASK_SUCCEEDED"
+  ],
+  "undoOutcome": {
+    "status": "COMPENSATION_AVAILABLE",
+    "reasonCode": null
+  }
+}

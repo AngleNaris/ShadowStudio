@@ -1,0 +1,11 @@
+{
+  "enumId": "CloudDataLevel",
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "values": [
+    "DISABLED",
+    "TEXT_METADATA",
+    "SELECTED_FRAMES",
+    "SELECTED_MEDIA_CLIPS"
+  ]
+}

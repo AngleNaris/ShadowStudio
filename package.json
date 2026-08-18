@@ -1,0 +1,23 @@
+{
+  "name": "shadowstudio-contract-sandbox",
+  "version": "0.1.0-candidate.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:contracts": "node scripts/generate-contract-bindings.mjs",
+    "build:sandbox": "node scripts/build-contract-sandbox.mjs",
+    "build:baseline": "node scripts/generate-tier1-baseline.mjs",
+    "verify:sandbox": "node scripts/verify-contract-sandbox.mjs",
+    "verify:contracts:runtimes": "node scripts/verify-contract-runtimes.mjs",
+    "verify:tier1:candidate": "node scripts/verify-tier1-candidate.mjs",
+    "verify:gate-d:readiness": "node scripts/verify-gate-d-readiness.mjs",
+    "dev:client": "npm --prefix apps/client run dev",
+    "typecheck:client": "npm --prefix apps/client run typecheck",
+    "build:client": "npm --prefix apps/client run build",
+    "test": "npm run build:contracts && npm run build:sandbox && npm run build:baseline && npm run verify:sandbox && npm run verify:tier1:candidate",
+    "verify:all": "npm test && npm run verify:gate-d:readiness && npm run build:client"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0"
+  }
+}

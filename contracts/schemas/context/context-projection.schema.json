@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/context/context-projection.schema.json",
+  "title": "ShadowStudio Context Projection Candidate",
+  "type": "object",
+  "required": [
+    "projectionId",
+    "kind",
+    "packageId",
+    "snapshotId",
+    "projectFingerprint",
+    "rootDeliverableId",
+    "rootDeliverableMissingReason",
+    "hostObjectId",
+    "hostTimeRangeUs",
+    "sourceEvidenceIds",
+    "generatorVersion",
+    "sha256",
+    "canonicalDigest"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "projectionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "TEXT_SUMMARY",
+        "CANONICAL_GRAPH",
+        "TABLE",
+        "FRAME",
+        "OVERLAY",
+        "VIDEO",
+        "AUDIO",
+        "CONTACT_SHEET"
+      ]
+    },
+    "packageId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "snapshotId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "projectFingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "rootDeliverableId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rootDeliverableMissingReason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        null,
+        "ROOT_DELIVERABLE_NOT_SELECTED",
+        "ROOT_DELIVERABLE_AMBIGUOUS",
+        "ROOT_MAPPING_UNAVAILABLE"
+      ]
+    },
+    "hostObjectId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hostTimeRangeUs": {
+      "type": "object",
+      "required": [
+        "startUs",
+        "endUs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "startUs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endUs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "sourceEvidenceIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "generatorVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "canonicalDigest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "rootDeliverableId": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rootDeliverableMissingReason": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "rootDeliverableMissingReason": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

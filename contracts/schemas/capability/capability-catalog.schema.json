@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/capability/capability-catalog.schema.json",
+  "title": "ShadowStudio Mock Capability Catalog Candidate",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "lifecycle",
+    "frozen",
+    "tier2CapabilityIdsFrozen",
+    "adobeSupportClaimsAllowed",
+    "descriptors"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1.0-candidate.1"
+    },
+    "lifecycle": {
+      "const": "PRE_FREEZE"
+    },
+    "frozen": {
+      "const": false
+    },
+    "tier2CapabilityIdsFrozen": {
+      "const": false
+    },
+    "adobeSupportClaimsAllowed": {
+      "const": false
+    },
+    "descriptors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "capabilityId",
+          "labelKey",
+          "maturity",
+          "availability",
+          "disabledReasonCode",
+          "degradationFlags",
+          "requiredPermissionAction",
+          "supportsPreview",
+          "executionMode",
+          "fallbackArtifactTypes",
+          "source",
+          "adobeCapability"
+        ],
+        "properties": {
+          "capabilityId": {
+            "type": "string",
+            "pattern": "^mock\\."
+          },
+          "labelKey": {
+            "type": "string"
+          },
+          "maturity": {
+            "type": "string",
+            "enum": [
+              "MOCKED",
+              "CONTRACT_DEFINED"
+            ]
+          },
+          "availability": {
+            "const": "AVAILABLE"
+          },
+          "disabledReasonCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "degradationFlags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requiredPermissionAction": {
+            "type": "string"
+          },
+          "supportsPreview": {
+            "type": "boolean"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "fallbackArtifactTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "object"
+          },
+          "adobeCapability": {
+            "const": false
+          }
+        }
+      }
+    }
+  }
+}

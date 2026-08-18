@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "redactionMarker": "[REDACTED]",
+  "sensitiveKeyNames": [
+    "accesskey",
+    "apikey",
+    "authorization",
+    "bearertoken",
+    "clientsecret",
+    "cookie",
+    "credential",
+    "credentials",
+    "password",
+    "passphrase",
+    "privatekey",
+    "proxyauthorization",
+    "refreshtoken",
+    "secret",
+    "setcookie"
+  ],
+  "stringRules": [
+    {
+      "pattern": "\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*",
+      "flags": "gi",
+      "replacement": "Bearer [REDACTED]"
+    },
+    {
+      "pattern": "\\bsk-[A-Za-z0-9_-]{8,}\\b",
+      "flags": "g",
+      "replacement": "[REDACTED]"
+    },
+    {
+      "pattern": "([?&](?:api_key|access_token|refresh_token|client_secret)=)[^&#\\s]+",
+      "flags": "gi",
+      "replacement": "$1[REDACTED]"
+    },
+    {
+      "pattern": "-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\\s\\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+      "flags": "g",
+      "replacement": "[REDACTED PRIVATE KEY]"
+    }
+  ],
+  "channels": {
+    "PROMPT": {
+      "allowedTopLevelKeys": [
+        "contextDigest",
+        "messages",
+        "metadata",
+        "model",
+        "providerId",
+        "requestId",
+        "toolNames"
+      ]
+    },
+    "JOURNAL": {
+      "allowedTopLevelKeys": [
+        "actor",
+        "causationId",
+        "correlationId",
+        "eventId",
+        "eventType",
+        "payload",
+        "projectId",
+        "result",
+        "timestamp"
+      ]
+    },
+    "DIAGNOSTICS": {
+      "allowedTopLevelKeys": [
+        "appVersion",
+        "capabilities",
+        "contractVersion",
+        "errors",
+        "events",
+        "metadata",
+        "platform"
+      ]
+    }
+  }
+}

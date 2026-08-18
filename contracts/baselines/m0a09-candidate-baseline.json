@@ -1,0 +1,886 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "baselineKind": "M0A09_CANDIDATE",
+  "frozen": false,
+  "gateDPassed": false,
+  "groupCounts": {
+    "contractSources": 42,
+    "fixtureFiles": 98,
+    "generatedBindings": 6,
+    "designInputs": 2,
+    "guardAndBuildSources": 22
+  },
+  "groups": {
+    "contractSources": [
+      {
+        "path": "contracts/canonicalization/specification.md",
+        "bytes": 1834,
+        "sha256": "sha256:9c6b70d493a1a5f3d04134636eb822becc153fdc23a4ef54c5ea2eaf06ba7bb3"
+      },
+      {
+        "path": "contracts/canonicalization/vectors/core-vectors.json",
+        "bytes": 1611,
+        "sha256": "sha256:23ac12e7e3fc3864c4811944bfc82af1b5d0f30dbd52b0ee52180ddc4673fed0"
+      },
+      {
+        "path": "contracts/capability/catalog.json",
+        "bytes": 1963,
+        "sha256": "sha256:43ec5256667f900d12fba127ed3d8034396c812b1dded3ecfb7d0716b41d5cc2"
+      },
+      {
+        "path": "contracts/codegen/naming-rules.json",
+        "bytes": 279,
+        "sha256": "sha256:2d9bc66777b36b546bb0a288052678b4c6a0474f7c2243bf377199db834f3aac"
+      },
+      {
+        "path": "contracts/codegen/runtime-validation-vectors.json",
+        "bytes": 4550,
+        "sha256": "sha256:a40a890b6547c0be5669181f655007fc2cfe31ad1b3f2cd46b92cb2573c54dab"
+      },
+      {
+        "path": "contracts/codegen/targets.json",
+        "bytes": 963,
+        "sha256": "sha256:69b8806d18c04e8074c23bf0e7a44b73d32705e3b475dca23737031c2a2b00ab"
+      },
+      {
+        "path": "contracts/contract-manifest.json",
+        "bytes": 513,
+        "sha256": "sha256:a08049d553446af3eb6a0a88e4a337e2eadbf0f2f56b97b88843821a8c63a284"
+      },
+      {
+        "path": "contracts/enums/actor-type.json",
+        "bytes": 165,
+        "sha256": "sha256:f92b6f4f32d44686e2c10b70c38c3f2062c587807fc7de0397ad7e72ea24513e"
+      },
+      {
+        "path": "contracts/enums/annotation-anchor-state.json",
+        "bytes": 222,
+        "sha256": "sha256:f34dca64c0666c1afdee523db12f70dcb30b7466b27ea320c849156f203931f4"
+      },
+      {
+        "path": "contracts/enums/capability-maturity.json",
+        "bytes": 206,
+        "sha256": "sha256:310f982c5742310d512810c633351723824d28177d9ba3bf29899570b111f5bd"
+      },
+      {
+        "path": "contracts/enums/cloud-data-level.json",
+        "bytes": 208,
+        "sha256": "sha256:37a51c9bec098c09e25a16377a322b26bdf95eaa15b0c88559d9f952b935c6bf"
+      },
+      {
+        "path": "contracts/enums/execution-mode.json",
+        "bytes": 186,
+        "sha256": "sha256:3ddb1c6265306b07d59b81ef7decc24c3fe5a3a039c7d0070859e01413c7be38"
+      },
+      {
+        "path": "contracts/enums/patch-state.json",
+        "bytes": 322,
+        "sha256": "sha256:6ec17d216fe46d79f53f91be5f35fdbaa170be5dbaa023134de669b5fabe9c71"
+      },
+      {
+        "path": "contracts/enums/permission-decision.json",
+        "bytes": 177,
+        "sha256": "sha256:2f014dd60257cba0e41ff95f44fc3e8530aa4d74f4a09992f03931d7c0c4b6cb"
+      },
+      {
+        "path": "contracts/enums/ui-state.json",
+        "bytes": 259,
+        "sha256": "sha256:b24754db5c985f17561f3f100ceb585043570d70cd6181e6914eb043df1af30b"
+      },
+      {
+        "path": "contracts/enums/undo-status.json",
+        "bytes": 263,
+        "sha256": "sha256:550b0295a325548efe8434386aac20e5bfe78d8a968b7eca8b1f73353a3f8e64"
+      },
+      {
+        "path": "contracts/errors/catalog.json",
+        "bytes": 4933,
+        "sha256": "sha256:e6d82f9fd9d62616f9e7c810196b6dc7bd86e9c798aa077bf8d3fa75e5b0239e"
+      },
+      {
+        "path": "contracts/examples/m0a09-core-candidates.json",
+        "bytes": 16943,
+        "sha256": "sha256:d9bf77ace37e2927728e8293bba18f4e312ae98cf6e8812171944646f1580f9f"
+      },
+      {
+        "path": "contracts/policy/actions.json",
+        "bytes": 2635,
+        "sha256": "sha256:7dd6779e093e761f19e47e46aa46cee0a77b1ab2db5294826710ad9e824f3d9e"
+      },
+      {
+        "path": "contracts/policy/matrix.json",
+        "bytes": 2052,
+        "sha256": "sha256:7ede0d5d3610fa9e0ced84e17703aeab40987f22636eaf1bf1232c6f318b1f11"
+      },
+      {
+        "path": "contracts/README.md",
+        "bytes": 1947,
+        "sha256": "sha256:274ae9ded425356f72351b3fca4c46f2eb248e992e78ebf4543b0f864f0838af"
+      },
+      {
+        "path": "contracts/schemas/baseline/gate-d-freeze-checklist.schema.json",
+        "bytes": 6968,
+        "sha256": "sha256:d9e41c762263ffdf8a468ab514cadb5cfe99562bd9f2360af85cd911c63a7ed7"
+      },
+      {
+        "path": "contracts/schemas/capability/capability-catalog.schema.json",
+        "bytes": 2418,
+        "sha256": "sha256:633f88d02b3c6a6a6d1666617d2747959bb268b0f36d68a54d040f1cf0a9147f"
+      },
+      {
+        "path": "contracts/schemas/common/actor.schema.json",
+        "bytes": 504,
+        "sha256": "sha256:927f442af185461e9a1b0998d33db26d571f911ce6f3299545b59ed8ca9d58ae"
+      },
+      {
+        "path": "contracts/schemas/common/evidence-ref.schema.json",
+        "bytes": 1568,
+        "sha256": "sha256:3caa32d5f613c15e38478a6d7886c97de2b3d63cb6a33eea2161b6aaeb78c28f"
+      },
+      {
+        "path": "contracts/schemas/common/source-revision.schema.json",
+        "bytes": 719,
+        "sha256": "sha256:5615d75b03bcb2f33892cfda86ade7336a53057d00d9e60c933dd4847ee22f48"
+      },
+      {
+        "path": "contracts/schemas/common/version.schema.json",
+        "bytes": 270,
+        "sha256": "sha256:bc3814176af6f70419871cea06bbeeeacbe101da2b6665bc5f38fc3f3fbba379"
+      },
+      {
+        "path": "contracts/schemas/context/context-package.schema.json",
+        "bytes": 5355,
+        "sha256": "sha256:b86eb415704970673e27988b75962440b78b4b6ad65731f9f09936112a78454a"
+      },
+      {
+        "path": "contracts/schemas/context/context-projection.schema.json",
+        "bytes": 2800,
+        "sha256": "sha256:526bd1d0ac2cbc0a6843cd27da613c6240933575792150eef43569bf55b93512"
+      },
+      {
+        "path": "contracts/schemas/context/temporal-locus.schema.json",
+        "bytes": 5808,
+        "sha256": "sha256:b86c573901b8c6ef217c7aa4fd3a83f752e0722936ceb10ad42081251f95dffd"
+      },
+      {
+        "path": "contracts/schemas/context/world-snapshot-ref.schema.json",
+        "bytes": 720,
+        "sha256": "sha256:7ca17f8e966f834e24dada8096a753f65a653786ac1831f7cf71a43def2c0e77"
+      },
+      {
+        "path": "contracts/schemas/error/error-catalog.schema.json",
+        "bytes": 1598,
+        "sha256": "sha256:f71f81770e7b4c441c215abca0b88141bb984971760c63764e865d6bf8d2ba89"
+      },
+      {
+        "path": "contracts/schemas/fixture/fixture-catalog.schema.json",
+        "bytes": 2929,
+        "sha256": "sha256:18d7d79eae0928e94a347b597f9ace9b16e66a3effdd4aae1d98b7f7afbedada"
+      },
+      {
+        "path": "contracts/schemas/fixture/fixture-scenario.schema.json",
+        "bytes": 6922,
+        "sha256": "sha256:33adb0fb7476f38813d6da76632fe81ef4b64152f1946508bb0a648ee7cacfe6"
+      },
+      {
+        "path": "contracts/schemas/intent/intent-contract.schema.json",
+        "bytes": 3206,
+        "sha256": "sha256:4d4206a84912011361d201093704f126d1d8c321f3e0553c1eae123707b45aa2"
+      },
+      {
+        "path": "contracts/schemas/policy/policy-matrix.schema.json",
+        "bytes": 893,
+        "sha256": "sha256:5b40ca7fa12ea9551318e2de4d321a75e52e762e8545a659771bfcecbc2ff832"
+      },
+      {
+        "path": "contracts/schemas/review/annotation-anchor.schema.json",
+        "bytes": 7610,
+        "sha256": "sha256:d8878030efa2d7cda232f26fd7648e16c0e3eb629b56a40b49afe12d92fb4b29"
+      },
+      {
+        "path": "contracts/schemas/review/annotation-rebase.schema.json",
+        "bytes": 1933,
+        "sha256": "sha256:ea6f1c58f4c4a5b55117aa6041b160b5bbdd1be7801ec43f932ff7574ad09e29"
+      },
+      {
+        "path": "contracts/schemas/review/annotation.schema.json",
+        "bytes": 3856,
+        "sha256": "sha256:9870a1ed860fd3ed73e546c0238c9a88be8774e89b43c8a6ca645790ac7be2bc"
+      },
+      {
+        "path": "contracts/schemas/review/patch.schema.json",
+        "bytes": 7637,
+        "sha256": "sha256:ff1fbe051e4eaef32286235c7362855ab6228ef3442b1719e9da2793f9fc093f"
+      },
+      {
+        "path": "contracts/schemas/review/review-session.schema.json",
+        "bytes": 4627,
+        "sha256": "sha256:519ad3362369c80f60c2e0517b408fbd532bf41c112e668511f2fdf2c29b639e"
+      },
+      {
+        "path": "contracts/security/redaction-policy.json",
+        "bytes": 1728,
+        "sha256": "sha256:dc7f4d09bc9ead635e1fbb0a553ee211d72964389d44615efb0ef8295a5a22c6"
+      }
+    ],
+    "fixtureFiles": [
+      {
+        "path": "fixtures/adobe-unavailable/asset.json",
+        "bytes": 936,
+        "sha256": "sha256:e8e41d6f022fa18d11b7a1e58034dbb936b96a5a8922b2d33fd15a84203c4ee5"
+      },
+      {
+        "path": "fixtures/adobe-unavailable/audit-undo.json",
+        "bytes": 936,
+        "sha256": "sha256:e8e41d6f022fa18d11b7a1e58034dbb936b96a5a8922b2d33fd15a84203c4ee5"
+      },
+      {
+        "path": "fixtures/adobe-unavailable/permission.json",
+        "bytes": 936,
+        "sha256": "sha256:e8e41d6f022fa18d11b7a1e58034dbb936b96a5a8922b2d33fd15a84203c4ee5"
+      },
+      {
+        "path": "fixtures/adobe-unavailable/plan.json",
+        "bytes": 936,
+        "sha256": "sha256:e8e41d6f022fa18d11b7a1e58034dbb936b96a5a8922b2d33fd15a84203c4ee5"
+      },
+      {
+        "path": "fixtures/adobe-unavailable/project.json",
+        "bytes": 936,
+        "sha256": "sha256:e8e41d6f022fa18d11b7a1e58034dbb936b96a5a8922b2d33fd15a84203c4ee5"
+      },
+      {
+        "path": "fixtures/adobe-unavailable/system-capability.json",
+        "bytes": 936,
+        "sha256": "sha256:e8e41d6f022fa18d11b7a1e58034dbb936b96a5a8922b2d33fd15a84203c4ee5"
+      },
+      {
+        "path": "fixtures/adobe-unavailable/task.json",
+        "bytes": 936,
+        "sha256": "sha256:e8e41d6f022fa18d11b7a1e58034dbb936b96a5a8922b2d33fd15a84203c4ee5"
+      },
+      {
+        "path": "fixtures/cancel-and-recover/asset.json",
+        "bytes": 914,
+        "sha256": "sha256:c1dbd60e1e16c5b58575d20cfd23708b7681fbd393405c9eae78f19f801391b6"
+      },
+      {
+        "path": "fixtures/cancel-and-recover/audit-undo.json",
+        "bytes": 914,
+        "sha256": "sha256:c1dbd60e1e16c5b58575d20cfd23708b7681fbd393405c9eae78f19f801391b6"
+      },
+      {
+        "path": "fixtures/cancel-and-recover/permission.json",
+        "bytes": 914,
+        "sha256": "sha256:c1dbd60e1e16c5b58575d20cfd23708b7681fbd393405c9eae78f19f801391b6"
+      },
+      {
+        "path": "fixtures/cancel-and-recover/plan.json",
+        "bytes": 914,
+        "sha256": "sha256:c1dbd60e1e16c5b58575d20cfd23708b7681fbd393405c9eae78f19f801391b6"
+      },
+      {
+        "path": "fixtures/cancel-and-recover/project.json",
+        "bytes": 914,
+        "sha256": "sha256:c1dbd60e1e16c5b58575d20cfd23708b7681fbd393405c9eae78f19f801391b6"
+      },
+      {
+        "path": "fixtures/cancel-and-recover/system-capability.json",
+        "bytes": 914,
+        "sha256": "sha256:c1dbd60e1e16c5b58575d20cfd23708b7681fbd393405c9eae78f19f801391b6"
+      },
+      {
+        "path": "fixtures/cancel-and-recover/task.json",
+        "bytes": 914,
+        "sha256": "sha256:c1dbd60e1e16c5b58575d20cfd23708b7681fbd393405c9eae78f19f801391b6"
+      },
+      {
+        "path": "fixtures/catalog.json",
+        "bytes": 14411,
+        "sha256": "sha256:9ff0c36ffff3ab62513ecabf152409b64a60426aaffa860939e5d27dafefbacc"
+      },
+      {
+        "path": "fixtures/cloud-blocked/audit-undo.json",
+        "bytes": 840,
+        "sha256": "sha256:44acf334cd1174818067e53e9ace00d976e0014fd06590536df9250f4038693d"
+      },
+      {
+        "path": "fixtures/cloud-blocked/permission.json",
+        "bytes": 840,
+        "sha256": "sha256:44acf334cd1174818067e53e9ace00d976e0014fd06590536df9250f4038693d"
+      },
+      {
+        "path": "fixtures/cloud-blocked/plan.json",
+        "bytes": 840,
+        "sha256": "sha256:44acf334cd1174818067e53e9ace00d976e0014fd06590536df9250f4038693d"
+      },
+      {
+        "path": "fixtures/cloud-blocked/search.json",
+        "bytes": 840,
+        "sha256": "sha256:44acf334cd1174818067e53e9ace00d976e0014fd06590536df9250f4038693d"
+      },
+      {
+        "path": "fixtures/cloud-blocked/system-capability.json",
+        "bytes": 840,
+        "sha256": "sha256:44acf334cd1174818067e53e9ace00d976e0014fd06590536df9250f4038693d"
+      },
+      {
+        "path": "fixtures/empty/asset.json",
+        "bytes": 668,
+        "sha256": "sha256:f77c1270cb5026c110229dd974126530ab2c707b298edfcc720e0f2f0483235b"
+      },
+      {
+        "path": "fixtures/empty/audit-undo.json",
+        "bytes": 668,
+        "sha256": "sha256:f77c1270cb5026c110229dd974126530ab2c707b298edfcc720e0f2f0483235b"
+      },
+      {
+        "path": "fixtures/empty/identity.json",
+        "bytes": 668,
+        "sha256": "sha256:f77c1270cb5026c110229dd974126530ab2c707b298edfcc720e0f2f0483235b"
+      },
+      {
+        "path": "fixtures/empty/permission.json",
+        "bytes": 668,
+        "sha256": "sha256:f77c1270cb5026c110229dd974126530ab2c707b298edfcc720e0f2f0483235b"
+      },
+      {
+        "path": "fixtures/empty/plan.json",
+        "bytes": 668,
+        "sha256": "sha256:f77c1270cb5026c110229dd974126530ab2c707b298edfcc720e0f2f0483235b"
+      },
+      {
+        "path": "fixtures/empty/search.json",
+        "bytes": 668,
+        "sha256": "sha256:f77c1270cb5026c110229dd974126530ab2c707b298edfcc720e0f2f0483235b"
+      },
+      {
+        "path": "fixtures/empty/task.json",
+        "bytes": 668,
+        "sha256": "sha256:f77c1270cb5026c110229dd974126530ab2c707b298edfcc720e0f2f0483235b"
+      },
+      {
+        "path": "fixtures/empty/transcript-quality.json",
+        "bytes": 668,
+        "sha256": "sha256:f77c1270cb5026c110229dd974126530ab2c707b298edfcc720e0f2f0483235b"
+      },
+      {
+        "path": "fixtures/happy-path/asset.json",
+        "bytes": 1178,
+        "sha256": "sha256:b32a57f62e814f77a184c2bc3307db9d7f733c0e2dfb5d985e43dcc3f07c3bbc"
+      },
+      {
+        "path": "fixtures/happy-path/audit-undo.json",
+        "bytes": 1178,
+        "sha256": "sha256:b32a57f62e814f77a184c2bc3307db9d7f733c0e2dfb5d985e43dcc3f07c3bbc"
+      },
+      {
+        "path": "fixtures/happy-path/permission.json",
+        "bytes": 1178,
+        "sha256": "sha256:b32a57f62e814f77a184c2bc3307db9d7f733c0e2dfb5d985e43dcc3f07c3bbc"
+      },
+      {
+        "path": "fixtures/happy-path/plan.json",
+        "bytes": 1178,
+        "sha256": "sha256:b32a57f62e814f77a184c2bc3307db9d7f733c0e2dfb5d985e43dcc3f07c3bbc"
+      },
+      {
+        "path": "fixtures/happy-path/project.json",
+        "bytes": 1178,
+        "sha256": "sha256:b32a57f62e814f77a184c2bc3307db9d7f733c0e2dfb5d985e43dcc3f07c3bbc"
+      },
+      {
+        "path": "fixtures/happy-path/search.json",
+        "bytes": 1178,
+        "sha256": "sha256:b32a57f62e814f77a184c2bc3307db9d7f733c0e2dfb5d985e43dcc3f07c3bbc"
+      },
+      {
+        "path": "fixtures/happy-path/task.json",
+        "bytes": 1178,
+        "sha256": "sha256:b32a57f62e814f77a184c2bc3307db9d7f733c0e2dfb5d985e43dcc3f07c3bbc"
+      },
+      {
+        "path": "fixtures/identity-conflict/audit-undo.json",
+        "bytes": 741,
+        "sha256": "sha256:45222c24cd47e9023dae59a1bee600c053d644afdf126770f590e7a27e549eee"
+      },
+      {
+        "path": "fixtures/identity-conflict/identity.json",
+        "bytes": 741,
+        "sha256": "sha256:45222c24cd47e9023dae59a1bee600c053d644afdf126770f590e7a27e549eee"
+      },
+      {
+        "path": "fixtures/identity-conflict/permission.json",
+        "bytes": 741,
+        "sha256": "sha256:45222c24cd47e9023dae59a1bee600c053d644afdf126770f590e7a27e549eee"
+      },
+      {
+        "path": "fixtures/loading/asset.json",
+        "bytes": 582,
+        "sha256": "sha256:80f61fb9665c462f5bc8bf2eed07b1c57afbb0f7618f3ad9b64f28833e42de41"
+      },
+      {
+        "path": "fixtures/loading/audit-undo.json",
+        "bytes": 582,
+        "sha256": "sha256:80f61fb9665c462f5bc8bf2eed07b1c57afbb0f7618f3ad9b64f28833e42de41"
+      },
+      {
+        "path": "fixtures/loading/identity.json",
+        "bytes": 582,
+        "sha256": "sha256:80f61fb9665c462f5bc8bf2eed07b1c57afbb0f7618f3ad9b64f28833e42de41"
+      },
+      {
+        "path": "fixtures/loading/permission.json",
+        "bytes": 582,
+        "sha256": "sha256:80f61fb9665c462f5bc8bf2eed07b1c57afbb0f7618f3ad9b64f28833e42de41"
+      },
+      {
+        "path": "fixtures/loading/plan.json",
+        "bytes": 582,
+        "sha256": "sha256:80f61fb9665c462f5bc8bf2eed07b1c57afbb0f7618f3ad9b64f28833e42de41"
+      },
+      {
+        "path": "fixtures/loading/project.json",
+        "bytes": 582,
+        "sha256": "sha256:80f61fb9665c462f5bc8bf2eed07b1c57afbb0f7618f3ad9b64f28833e42de41"
+      },
+      {
+        "path": "fixtures/loading/search.json",
+        "bytes": 582,
+        "sha256": "sha256:80f61fb9665c462f5bc8bf2eed07b1c57afbb0f7618f3ad9b64f28833e42de41"
+      },
+      {
+        "path": "fixtures/loading/system-capability.json",
+        "bytes": 582,
+        "sha256": "sha256:80f61fb9665c462f5bc8bf2eed07b1c57afbb0f7618f3ad9b64f28833e42de41"
+      },
+      {
+        "path": "fixtures/loading/task.json",
+        "bytes": 582,
+        "sha256": "sha256:80f61fb9665c462f5bc8bf2eed07b1c57afbb0f7618f3ad9b64f28833e42de41"
+      },
+      {
+        "path": "fixtures/loading/transcript-quality.json",
+        "bytes": 582,
+        "sha256": "sha256:80f61fb9665c462f5bc8bf2eed07b1c57afbb0f7618f3ad9b64f28833e42de41"
+      },
+      {
+        "path": "fixtures/low-confidence/identity.json",
+        "bytes": 789,
+        "sha256": "sha256:cfdd4ec7e101e916c05f45d5bda9b71feea68b7a504a2ea76d7001ef9248b916"
+      },
+      {
+        "path": "fixtures/low-confidence/permission.json",
+        "bytes": 789,
+        "sha256": "sha256:cfdd4ec7e101e916c05f45d5bda9b71feea68b7a504a2ea76d7001ef9248b916"
+      },
+      {
+        "path": "fixtures/low-confidence/plan.json",
+        "bytes": 789,
+        "sha256": "sha256:cfdd4ec7e101e916c05f45d5bda9b71feea68b7a504a2ea76d7001ef9248b916"
+      },
+      {
+        "path": "fixtures/low-confidence/search.json",
+        "bytes": 789,
+        "sha256": "sha256:cfdd4ec7e101e916c05f45d5bda9b71feea68b7a504a2ea76d7001ef9248b916"
+      },
+      {
+        "path": "fixtures/low-confidence/transcript-quality.json",
+        "bytes": 789,
+        "sha256": "sha256:cfdd4ec7e101e916c05f45d5bda9b71feea68b7a504a2ea76d7001ef9248b916"
+      },
+      {
+        "path": "fixtures/permission-denied/asset.json",
+        "bytes": 738,
+        "sha256": "sha256:f789a6192f9a6f11b4a90f636c12d0035cdd1bb6fc700fcf10b4a238c8233189"
+      },
+      {
+        "path": "fixtures/permission-denied/audit-undo.json",
+        "bytes": 738,
+        "sha256": "sha256:f789a6192f9a6f11b4a90f636c12d0035cdd1bb6fc700fcf10b4a238c8233189"
+      },
+      {
+        "path": "fixtures/permission-denied/identity.json",
+        "bytes": 738,
+        "sha256": "sha256:f789a6192f9a6f11b4a90f636c12d0035cdd1bb6fc700fcf10b4a238c8233189"
+      },
+      {
+        "path": "fixtures/permission-denied/permission.json",
+        "bytes": 738,
+        "sha256": "sha256:f789a6192f9a6f11b4a90f636c12d0035cdd1bb6fc700fcf10b4a238c8233189"
+      },
+      {
+        "path": "fixtures/permission-denied/plan.json",
+        "bytes": 738,
+        "sha256": "sha256:f789a6192f9a6f11b4a90f636c12d0035cdd1bb6fc700fcf10b4a238c8233189"
+      },
+      {
+        "path": "fixtures/permission-denied/project.json",
+        "bytes": 738,
+        "sha256": "sha256:f789a6192f9a6f11b4a90f636c12d0035cdd1bb6fc700fcf10b4a238c8233189"
+      },
+      {
+        "path": "fixtures/permission-denied/system-capability.json",
+        "bytes": 738,
+        "sha256": "sha256:f789a6192f9a6f11b4a90f636c12d0035cdd1bb6fc700fcf10b4a238c8233189"
+      },
+      {
+        "path": "fixtures/permission-denied/task.json",
+        "bytes": 738,
+        "sha256": "sha256:f789a6192f9a6f11b4a90f636c12d0035cdd1bb6fc700fcf10b4a238c8233189"
+      },
+      {
+        "path": "fixtures/project-drift/audit-undo.json",
+        "bytes": 919,
+        "sha256": "sha256:baad9bdd25d9f772afa0b812399b291e67049171819d4c1f3092c69dca97f287"
+      },
+      {
+        "path": "fixtures/project-drift/permission.json",
+        "bytes": 919,
+        "sha256": "sha256:baad9bdd25d9f772afa0b812399b291e67049171819d4c1f3092c69dca97f287"
+      },
+      {
+        "path": "fixtures/project-drift/plan.json",
+        "bytes": 919,
+        "sha256": "sha256:baad9bdd25d9f772afa0b812399b291e67049171819d4c1f3092c69dca97f287"
+      },
+      {
+        "path": "fixtures/project-drift/project.json",
+        "bytes": 919,
+        "sha256": "sha256:baad9bdd25d9f772afa0b812399b291e67049171819d4c1f3092c69dca97f287"
+      },
+      {
+        "path": "fixtures/project-drift/system-capability.json",
+        "bytes": 919,
+        "sha256": "sha256:baad9bdd25d9f772afa0b812399b291e67049171819d4c1f3092c69dca97f287"
+      },
+      {
+        "path": "fixtures/project-drift/task.json",
+        "bytes": 919,
+        "sha256": "sha256:baad9bdd25d9f772afa0b812399b291e67049171819d4c1f3092c69dca97f287"
+      },
+      {
+        "path": "fixtures/query-failed/asset.json",
+        "bytes": 668,
+        "sha256": "sha256:518fc04d2f9f94ec2b95fbe36275d503dfc77cf7c978d2019e5192b66c0cbf04"
+      },
+      {
+        "path": "fixtures/query-failed/audit-undo.json",
+        "bytes": 668,
+        "sha256": "sha256:518fc04d2f9f94ec2b95fbe36275d503dfc77cf7c978d2019e5192b66c0cbf04"
+      },
+      {
+        "path": "fixtures/query-failed/identity.json",
+        "bytes": 668,
+        "sha256": "sha256:518fc04d2f9f94ec2b95fbe36275d503dfc77cf7c978d2019e5192b66c0cbf04"
+      },
+      {
+        "path": "fixtures/query-failed/permission.json",
+        "bytes": 668,
+        "sha256": "sha256:518fc04d2f9f94ec2b95fbe36275d503dfc77cf7c978d2019e5192b66c0cbf04"
+      },
+      {
+        "path": "fixtures/query-failed/plan.json",
+        "bytes": 668,
+        "sha256": "sha256:518fc04d2f9f94ec2b95fbe36275d503dfc77cf7c978d2019e5192b66c0cbf04"
+      },
+      {
+        "path": "fixtures/query-failed/project.json",
+        "bytes": 668,
+        "sha256": "sha256:518fc04d2f9f94ec2b95fbe36275d503dfc77cf7c978d2019e5192b66c0cbf04"
+      },
+      {
+        "path": "fixtures/query-failed/search.json",
+        "bytes": 668,
+        "sha256": "sha256:518fc04d2f9f94ec2b95fbe36275d503dfc77cf7c978d2019e5192b66c0cbf04"
+      },
+      {
+        "path": "fixtures/query-failed/system-capability.json",
+        "bytes": 668,
+        "sha256": "sha256:518fc04d2f9f94ec2b95fbe36275d503dfc77cf7c978d2019e5192b66c0cbf04"
+      },
+      {
+        "path": "fixtures/query-failed/task.json",
+        "bytes": 668,
+        "sha256": "sha256:518fc04d2f9f94ec2b95fbe36275d503dfc77cf7c978d2019e5192b66c0cbf04"
+      },
+      {
+        "path": "fixtures/query-failed/transcript-quality.json",
+        "bytes": 668,
+        "sha256": "sha256:518fc04d2f9f94ec2b95fbe36275d503dfc77cf7c978d2019e5192b66c0cbf04"
+      },
+      {
+        "path": "fixtures/source-offline/asset.json",
+        "bytes": 774,
+        "sha256": "sha256:6ccabd40b7f2d90905deef6b9fb85a318d430d0d76d668769c86d0e678bca0ba"
+      },
+      {
+        "path": "fixtures/source-offline/identity.json",
+        "bytes": 774,
+        "sha256": "sha256:6ccabd40b7f2d90905deef6b9fb85a318d430d0d76d668769c86d0e678bca0ba"
+      },
+      {
+        "path": "fixtures/source-offline/project.json",
+        "bytes": 774,
+        "sha256": "sha256:6ccabd40b7f2d90905deef6b9fb85a318d430d0d76d668769c86d0e678bca0ba"
+      },
+      {
+        "path": "fixtures/source-offline/search.json",
+        "bytes": 774,
+        "sha256": "sha256:6ccabd40b7f2d90905deef6b9fb85a318d430d0d76d668769c86d0e678bca0ba"
+      },
+      {
+        "path": "fixtures/source-offline/system-capability.json",
+        "bytes": 774,
+        "sha256": "sha256:6ccabd40b7f2d90905deef6b9fb85a318d430d0d76d668769c86d0e678bca0ba"
+      },
+      {
+        "path": "fixtures/source-offline/task.json",
+        "bytes": 774,
+        "sha256": "sha256:6ccabd40b7f2d90905deef6b9fb85a318d430d0d76d668769c86d0e678bca0ba"
+      },
+      {
+        "path": "fixtures/source-offline/transcript-quality.json",
+        "bytes": 774,
+        "sha256": "sha256:6ccabd40b7f2d90905deef6b9fb85a318d430d0d76d668769c86d0e678bca0ba"
+      },
+      {
+        "path": "fixtures/task-partial/asset.json",
+        "bytes": 811,
+        "sha256": "sha256:74d0b1b09c12ce3f2a76346f8709de0bdd97524d404dbf1dc92125656632ecb7"
+      },
+      {
+        "path": "fixtures/task-partial/audit-undo.json",
+        "bytes": 811,
+        "sha256": "sha256:74d0b1b09c12ce3f2a76346f8709de0bdd97524d404dbf1dc92125656632ecb7"
+      },
+      {
+        "path": "fixtures/task-partial/permission.json",
+        "bytes": 811,
+        "sha256": "sha256:74d0b1b09c12ce3f2a76346f8709de0bdd97524d404dbf1dc92125656632ecb7"
+      },
+      {
+        "path": "fixtures/task-partial/plan.json",
+        "bytes": 811,
+        "sha256": "sha256:74d0b1b09c12ce3f2a76346f8709de0bdd97524d404dbf1dc92125656632ecb7"
+      },
+      {
+        "path": "fixtures/task-partial/project.json",
+        "bytes": 811,
+        "sha256": "sha256:74d0b1b09c12ce3f2a76346f8709de0bdd97524d404dbf1dc92125656632ecb7"
+      },
+      {
+        "path": "fixtures/task-partial/system-capability.json",
+        "bytes": 811,
+        "sha256": "sha256:74d0b1b09c12ce3f2a76346f8709de0bdd97524d404dbf1dc92125656632ecb7"
+      },
+      {
+        "path": "fixtures/task-partial/task.json",
+        "bytes": 811,
+        "sha256": "sha256:74d0b1b09c12ce3f2a76346f8709de0bdd97524d404dbf1dc92125656632ecb7"
+      },
+      {
+        "path": "fixtures/undo-expired/audit-undo.json",
+        "bytes": 717,
+        "sha256": "sha256:decbc48cfa0eb0810a1ca435257ae0e4ef27173171d61d629630132d9f24a311"
+      },
+      {
+        "path": "fixtures/undo-expired/permission.json",
+        "bytes": 717,
+        "sha256": "sha256:decbc48cfa0eb0810a1ca435257ae0e4ef27173171d61d629630132d9f24a311"
+      },
+      {
+        "path": "fixtures/undo-expired/task.json",
+        "bytes": 717,
+        "sha256": "sha256:decbc48cfa0eb0810a1ca435257ae0e4ef27173171d61d629630132d9f24a311"
+      },
+      {
+        "path": "fixtures/unsupported-media/asset.json",
+        "bytes": 731,
+        "sha256": "sha256:e78774e7642aeab4379f432976593b114e7beec6b0b44710abf4ecd3eff3edea"
+      },
+      {
+        "path": "fixtures/unsupported-media/audit-undo.json",
+        "bytes": 731,
+        "sha256": "sha256:e78774e7642aeab4379f432976593b114e7beec6b0b44710abf4ecd3eff3edea"
+      },
+      {
+        "path": "fixtures/unsupported-media/project.json",
+        "bytes": 731,
+        "sha256": "sha256:e78774e7642aeab4379f432976593b114e7beec6b0b44710abf4ecd3eff3edea"
+      },
+      {
+        "path": "fixtures/unsupported-media/transcript-quality.json",
+        "bytes": 731,
+        "sha256": "sha256:e78774e7642aeab4379f432976593b114e7beec6b0b44710abf4ecd3eff3edea"
+      }
+    ],
+    "generatedBindings": [
+      {
+        "path": "apps/contract-sandbox/generated/contract-data.js",
+        "bytes": 45806,
+        "sha256": "sha256:647e542a897ad40e19f68ec48dd4a7f7619b5c7c6e7d2e08a9913f6615f32412"
+      },
+      {
+        "path": "contracts/generated/bindings-manifest.json",
+        "bytes": 1805,
+        "sha256": "sha256:9d1d2c3f71e23319cdc3541f5bdfba25102f880f349c01a70bf6e3069b76ef9e"
+      },
+      {
+        "path": "contracts/generated/python/contract_bindings.py",
+        "bytes": 71024,
+        "sha256": "sha256:ec0803a416056d9c7d25aad560c1c461b9a25ceb20788b4eb0d5d5421d3b75e2"
+      },
+      {
+        "path": "contracts/generated/rust/contract_bindings.rs",
+        "bytes": 109239,
+        "sha256": "sha256:6db9d7e5d522eb8b367c25ec4308eed4dc95f0c0fb2d75d4b2120187d4fd3daf"
+      },
+      {
+        "path": "contracts/generated/typescript/contract-bindings.ts",
+        "bytes": 78165,
+        "sha256": "sha256:a75581f8e0ddcf82256dc555fe4667e0956a4123eb3c20d1294e5b394d53a779"
+      },
+      {
+        "path": "contracts/generated/uxp/contract-bindings.js",
+        "bytes": 102760,
+        "sha256": "sha256:45d66c9dfa4da01bb4355879186b1ba32b4ac81ca03053adcc4cd0d847db3226"
+      }
+    ],
+    "designInputs": [
+      {
+        "path": "docs/fixtures/catalog.json",
+        "bytes": 12737,
+        "sha256": "sha256:1e3f58ef355db9201b5ac2596770296221670af35d07f5b686e959824af2d5cf"
+      },
+      {
+        "path": "docs/fixtures/event-sequences.json",
+        "bytes": 11002,
+        "sha256": "sha256:a40c3d3508b7aa3177a4c9ff08e9239d5d062dd71dc9172bcfd0b3a3a5e5a9fd"
+      }
+    ],
+    "guardAndBuildSources": [
+      {
+        "path": "apps/client/package.json",
+        "bytes": 636,
+        "sha256": "sha256:6bf105cb0194bd15d20223a61ca59dd13e1d9bb48ba8992408e3f0c50fd6d068"
+      },
+      {
+        "path": "package-lock.json",
+        "bytes": 2492,
+        "sha256": "sha256:99884d9ef4169f07b70450741622997008ae5fa65461e7d0d3fba158274e850b"
+      },
+      {
+        "path": "package.json",
+        "bytes": 1096,
+        "sha256": "sha256:aed1a216eba1ff8222b4af05aed9417355cf34990e6c8ef0c012c4c7bf07bfe1"
+      },
+      {
+        "path": "scripts/architecture/client-dependency-guard.mjs",
+        "bytes": 2515,
+        "sha256": "sha256:c506574825153b9352c112bf267a2e1e2242380f1a41778759f7a02b126fa8b0"
+      },
+      {
+        "path": "scripts/architecture/client-dependency-policy.json",
+        "bytes": 724,
+        "sha256": "sha256:425d5a0c99cd49260fd08536a7f462b2475dc93ad1512bf6ab4d4a10362fbe25"
+      },
+      {
+        "path": "scripts/architecture/dependency-graph-guard.mjs",
+        "bytes": 5847,
+        "sha256": "sha256:8c4bc96e3cf163bbfc7f903b1dc731c52a77ec82ba92a4867648f07c9e3704fc"
+      },
+      {
+        "path": "scripts/architecture/dependency-graph-policy.json",
+        "bytes": 1615,
+        "sha256": "sha256:442d147d976719c5d343491d8bac6fb284ae853e397ad36bed845ef614f5de69"
+      },
+      {
+        "path": "scripts/architecture/dependency-graph-vectors.json",
+        "bytes": 9609,
+        "sha256": "sha256:18fc9a3955fb9f5ed17606e3a3e7b4557509930cc552de4e21f0219cd8f16ea7"
+      },
+      {
+        "path": "scripts/build-contract-sandbox.mjs",
+        "bytes": 7757,
+        "sha256": "sha256:36ed0a85a9b065eb03850aeaf2a24f55dc7258ebc6ef216bc533089d42db42eb"
+      },
+      {
+        "path": "scripts/codegen/rust-runtime-harness/Cargo.lock",
+        "bytes": 27363,
+        "sha256": "sha256:a252b5466773f8f59e0caabc5941ccf00a2467e8de53189c7d2c870c80b8b080"
+      },
+      {
+        "path": "scripts/codegen/rust-runtime-harness/Cargo.toml",
+        "bytes": 382,
+        "sha256": "sha256:09bb895208e582eb177ade5a0eb0936756f9a660068ea3762637d803b29ae485"
+      },
+      {
+        "path": "scripts/codegen/rust-runtime-harness/src/main.rs",
+        "bytes": 2277,
+        "sha256": "sha256:65d75ab2098c2e2b1fd73022bd849da4f7a33fb6a102f13b6672dfe412379a19"
+      },
+      {
+        "path": "scripts/codegen/verify-js-runtime.mjs",
+        "bytes": 1484,
+        "sha256": "sha256:61a8955c664bc42ef61b671259b765518af8ea354d34ac567fa6c73e27dde27c"
+      },
+      {
+        "path": "scripts/codegen/verify-python-runtime.py",
+        "bytes": 1711,
+        "sha256": "sha256:0cb9041c075b3df167770d7192308729a001b21cdf9ee4e8c1924ff88f3d8f9d"
+      },
+      {
+        "path": "scripts/generate-contract-bindings.mjs",
+        "bytes": 49909,
+        "sha256": "sha256:1f3bb4a87855193653ce4b26dd6704bbd8d1475b16ab1a2050b354a1edf48e88"
+      },
+      {
+        "path": "scripts/generate-tier1-baseline.mjs",
+        "bytes": 6174,
+        "sha256": "sha256:a4659e2e8bd4feaa4c64d1af08c7e9e771bb0fbe6ae7d55ee90590a51e2b8fdb"
+      },
+      {
+        "path": "scripts/lib/canonical-json.mjs",
+        "bytes": 3251,
+        "sha256": "sha256:d97ec496a32f6f54efd9421c295f404aed95e4b1a765d633b414d6e64aa9b204"
+      },
+      {
+        "path": "scripts/lib/redacted-serialization.mjs",
+        "bytes": 3381,
+        "sha256": "sha256:d3cfec2631b74d576f5a62ad4e7f67ca3754c8f9524344f5ea48a869bac60690"
+      },
+      {
+        "path": "scripts/verify-contract-runtimes.mjs",
+        "bytes": 14639,
+        "sha256": "sha256:3e8ff3f608755a41a12dfe7872cec09d53b01c10989edb23f4e7d07985d133f4"
+      },
+      {
+        "path": "scripts/verify-contract-sandbox.mjs",
+        "bytes": 15976,
+        "sha256": "sha256:9801c8ee76039d46a1475a1f96fd94726d152d9a152fe13631b30652d51274b8"
+      },
+      {
+        "path": "scripts/verify-gate-d-readiness.mjs",
+        "bytes": 8590,
+        "sha256": "sha256:a80b1826d0a325af45c42396d9fbed3c68b2716fdc1e0654fadf0e77aa5b06b9"
+      },
+      {
+        "path": "scripts/verify-tier1-candidate.mjs",
+        "bytes": 42402,
+        "sha256": "sha256:ef56247479fbd3783895153c69d37bf0063f58cb0b7d936d7eff63892231fa1c"
+      }
+    ]
+  },
+  "openGates": [
+    "D1_DOMAIN_DEPENDENCY_GRAPH",
+    "D3_JOURNALSTORE_OWNERSHIP",
+    "D4_BRIDGE_DEPENDENCY_GRAPH",
+    "D5_ADAPTER_VIEWMODEL_REVERSE_DEPENDENCY",
+    "D6_CROSS_ADAPTER_INTERNAL_TYPES",
+    "GATE_C_M0A06_FORMAL_REVIEW",
+    "FORMAL_GATE_D_REVIEW"
+  ],
+  "baselineDigest": "sha256:6d78c7174d3ac030e284f0b232a885b55f3c0923b2a7a09b36b4f7cf401aa701"
+}

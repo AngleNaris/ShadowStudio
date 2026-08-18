@@ -1,0 +1,35 @@
+{
+  "scenarioId": "unsupported-media",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "不支持的媒体被明确拒绝并进入失败清单，不静默跳过。",
+  "inputCommands": [
+    "ImportFolder",
+    "RefreshAssetIndex"
+  ],
+  "initialState": {
+    "uiState": "LOADING",
+    "assetState": "DISCOVERED"
+  },
+  "eventSequence": [
+    "ASSET_DISCOVERED",
+    "ASSET_REJECTED"
+  ],
+  "finalViewModels": [
+    "AssetLibraryView",
+    "AssetInspectorView",
+    "AuditLogView"
+  ],
+  "errors": [
+    "ASSET.FORMAT.UNSUPPORTED"
+  ],
+  "permissionDecisions": [
+    "ALLOW"
+  ],
+  "auditEntries": [
+    "ASSET_REJECTED"
+  ],
+  "undoOutcome": {
+    "status": "NOT_APPLICABLE",
+    "reasonCode": "NO_IMPORTED_ENTITY"
+  }
+}

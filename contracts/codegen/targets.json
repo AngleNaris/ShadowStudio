@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "generatorVersion": "0.2.0",
+  "completeSchemaModel": true,
+  "targets": [
+    {
+      "targetId": "typescript",
+      "output": "contracts/generated/typescript/contract-bindings.ts",
+      "bindingScope": "ENUMS_ERRORS_SCHEMA_TYPES_FULL_SCHEMA_AST_VALIDATION_AND_CANONICALIZATION"
+    },
+    {
+      "targetId": "rust",
+      "output": "contracts/generated/rust/contract_bindings.rs",
+      "bindingScope": "SERDE_WRAPPERS_ENUMS_ERRORS_FULL_SCHEMA_AST_VALIDATION_AND_CANONICALIZATION"
+    },
+    {
+      "targetId": "python",
+      "output": "contracts/generated/python/contract_bindings.py",
+      "bindingScope": "ENUMS_ERRORS_TYPED_DICTS_FULL_SCHEMA_AST_VALIDATION_AND_CANONICALIZATION"
+    },
+    {
+      "targetId": "uxp",
+      "output": "contracts/generated/uxp/contract-bindings.js",
+      "bindingScope": "ENUMS_ERRORS_FULL_SCHEMA_AST_VALIDATION_AND_CANONICALIZATION"
+    }
+  ]
+}

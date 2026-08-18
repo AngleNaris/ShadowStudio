@@ -1,0 +1,41 @@
+{
+  "scenarioId": "cancel-and-recover",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "用户取消任务后保留已完成结果，并从 Journal 与 Adapter 回读恢复。",
+  "inputCommands": [
+    "CancelTask",
+    "ResumeRecovery"
+  ],
+  "initialState": {
+    "uiState": "READY",
+    "taskState": "RUNNING"
+  },
+  "eventSequence": [
+    "TASK_CANCEL_REQUESTED",
+    "TASK_PARTIAL",
+    "TASK_RECOVERY_REQUIRED",
+    "TASK_RECOVERY_STARTED"
+  ],
+  "finalViewModels": [
+    "ExecutionTaskListView",
+    "ExecutionTaskView",
+    "AuditLogView",
+    "CapabilitySummaryView"
+  ],
+  "errors": [
+    "TASK.RECOVERY.REQUIRED"
+  ],
+  "permissionDecisions": [
+    "ALLOW",
+    "ASK"
+  ],
+  "auditEntries": [
+    "TASK_CANCEL_REQUESTED",
+    "TASK_RECOVERY_REQUIRED",
+    "TASK_RECOVERY_STARTED"
+  ],
+  "undoOutcome": {
+    "status": "RECOVERY_IN_PROGRESS",
+    "reasonCode": "VERIFY_EXTERNAL_EFFECTS"
+  }
+}

@@ -1,17 +1,17 @@
 # M0A-03 Tier-1 契约目录设计
 
 > 文档版本：0.1
-> 日期：2026-08-10
+> 日期：2026-08-13
 > 工作包：M0A-03
 > 状态：`READY_FOR_REVIEW`
 > 前置证据：[EV-GATE-A-001](../verification/EV-GATE-A-001.md)
-> 决策依据：[ADR-002](../decisions/ADR-002.md)、[ADR-003](../decisions/ADR-003.md)
+> 决策依据：[ADR-002](../decisions/ADR-002.md)、[ADR-003](../decisions/ADR-003.md)、[ADR-015](../decisions/ADR-015.md)
 
 ## 1. 目标与边界
 
 本设计定义 Tier-1 契约真源未来在 `contracts/` 中的目录、对象、版本、生产者、消费者和验证方式。
 
-本工作包只交付目录与对象设计，不创建 Schema、codegen、Fixture、Policy Kernel 或运行时代码。具体 Adobe `supportedTasks`、AE 坐标、时间轴、dry-run、补偿和降级工件属于 Tier-2，等待 M0B。
+本工作包只交付目录与对象设计，不创建 Schema、codegen、Fixture、Policy Kernel 或运行时代码。具体 Adobe `supportedTasks`、AE 坐标/矩阵、Premiere Render/Audio、时间映射、dry-run、补偿和降级工件属于 Tier-2，等待 M0B。
 
 ## 2. 目标目录
 
@@ -38,6 +38,18 @@ contracts/
 │  ├─ plan/
 │  │  ├─ plan.schema.json
 │  │  └─ plan-step.schema.json
+│  ├─ intent/
+│  │  └─ intent-contract.schema.json
+│  ├─ context/
+│  │  ├─ temporal-locus.schema.json
+│  │  ├─ world-snapshot-ref.schema.json
+│  │  ├─ context-package.schema.json
+│  │  └─ context-projection.schema.json
+│  ├─ review/
+│  │  ├─ review-session.schema.json
+│  │  ├─ annotation.schema.json
+│  │  ├─ annotation-rebase.schema.json
+│  │  └─ patch.schema.json
 │  ├─ task/
 │  │  └─ task.schema.json
 │  ├─ permission/
@@ -56,6 +68,8 @@ contracts/
 │  ├─ cloud-data-level.json
 │  ├─ degradation-flag.json
 │  ├─ capability-maturity.json
+│  ├─ annotation-anchor-state.json
+│  ├─ patch-state.json
 │  └─ adobe-state.json
 ├─ errors/
 │  └─ catalog.json
@@ -114,6 +128,8 @@ contracts/
 | Event Envelope | `eventId`、`eventType`、`schemaVersion`、`causationId`、`correlationId`、`projectId`、`planId`、`stepId`、`actor`、`timestamp`、`payload`、`result` | Core Host | Projector、UI 订阅、Audit |
 | Error | `code`、`messageKey`、`category`、`retryable`、`userAction`、`detailsRef`、`correlationId` | Core Host / Adapter 归一化 | UI、Task、Audit |
 | EvidenceRef | `evidenceId`、`kind`、`assetId`、`range`、`revisionId` | Query / Analysis | UI、Plan、Audit |
+| Context Package | `packageId`、`snapshotId`、`projectFingerprint`、`rootDeliverableId`、`hostObjectId`、`temporalLocus`、`projections`、`unknowns`、`integrity` | ContextCompiler | Agent Host、Plan、Review、Audit |
+| Annotation | `annotationId`、`reviewSessionId`、`kind`、`status`、`message`、`anchor`、`evidenceRefs` | UI / Agent Host | Review/Patch Coordinator、Audit |
 
 ### 4.2 ViewModel
 
@@ -137,6 +153,8 @@ generatedAt
 | `PlanListView` | AI 计划 | Query Service | `plan.list` |
 | `PlanDetailView` | 计划详情/检查器 | Query Service | Plan tabs |
 | `ReviewQueueView` | 审核与权限 | Query Service | `review.queue` |
+| `ReviewWorkspaceView` | 证据播放器、位置/邻域、批注、Patch Diff | Query Service | `review.patch` |
+| `ContextInspectorView` | Intent、TemporalLocus、World Digest、Unknown、投影完整性 | Query Service | Agent / Plan / Review inspector |
 | `PermissionRequestView` | 权限抽屉 | Policy Gate / Query | Permission UI |
 | `ExecutionTaskListView` | 执行 | Query Service | `execution.tasks` |
 | `ExecutionTaskView` | 任务详情/抽屉 | Query Service | Task UI |
@@ -160,7 +178,9 @@ UI 不能通过组合多个领域对象自行制造这些 ViewModel。
 | Search | `RunSearch`、`SaveSearch`、`AddSearchResultsToPlan` |
 | Transcript / Quality | `RequestTranscript`、`ReviewNgCandidate` |
 | Identity | `ReviewIdentityCandidate`、`MergeIdentityClusters`、`SplitIdentityCluster`、`LockIdentityAssignment` |
+| Intent / Context | `CreateIntentContract`、`ReviseIntentContract`、`SelectRootDeliverable`、`CompileContextPackage`、`RefreshContextPackage` |
 | Plan | `CreateEditPlan`、`CreateMotionPlan`、`PatchPlan`、`SubmitPlan`、`ApprovePlan`、`RejectPlan` |
+| Review | `CreateReviewSession`、`CreateAnnotation`、`UpdateAnnotation`、`RequestAnnotationRebase`、`ConfirmAnnotationRebase`、`DiagnoseAnnotation`、`ApprovePatch`、`ReopenAnnotation` |
 | Permission | `RequestGrant`、`ApproveGrant`、`DenyGrant`、`RevokeGrant` |
 | Task | `ExecutePlan`、`CancelTask`、`RetryTask`、`ResumeRecovery` |
 | Audit / Undo | `RequestUndo`、`ResolveConflict`、`ExportAudit` |
@@ -181,6 +201,8 @@ UI 不能通过组合多个领域对象自行制造这些 ViewModel。
 | Task | `TASK_QUEUED`、`TASK_STARTED`、`TASK_PARTIAL`、`TASK_RECOVERY_REQUIRED`、`TASK_SUCCEEDED` |
 | Audit / Undo | `UNDO_REQUESTED`、`COMPENSATION_APPENDED`、`CONFLICT_RESOLVED` |
 | Capability | `CAPABILITY_SNAPSHOT_UPDATED`、`DEGRADATION_CHANGED` |
+| Intent / Context | `INTENT_CONTRACT_CREATED`、`ROOT_DELIVERABLE_SELECTED`、`CONTEXT_PACKAGE_COMPILED`、`CONTEXT_PACKAGE_INVALIDATED` |
+| Review / Patch | `ANNOTATION_CREATED`、`ANNOTATION_REBASED`、`PATCH_PROPOSED`、`PATCH_APPLIED`、`PATCH_VERIFIED`、`ANNOTATION_REOPENED` |
 
 事件类型最终在 M0A-07 根据 Fixture 收敛；当前清单用于确保 ViewModel 和 UI 状态有生产路径。
 
@@ -195,6 +217,8 @@ UI 不能通过组合多个领域对象自行制造这些 ViewModel。
 | Execution Mode | `READ_ONLY_PLAN`、`ASK_BEFORE_EXECUTE`、`FULL_ACCESS` |
 | Cloud Data Level | `DISABLED`、`TEXT_METADATA`、`SELECTED_FRAMES`、`SELECTED_MEDIA_CLIPS` |
 | Capability Maturity | `MOCKED`、`CONTRACT_DEFINED`、`TECHNICALLY_VERIFIED`、`DISABLED` |
+| Annotation Anchor State | `VALID`、`REBASED`、`STALE`、`AMBIGUOUS`、`ORPHANED`、`PROJECT_DRIFT` |
+| Patch State | `OPEN`、`DIAGNOSED`、`PATCH_PROPOSED`、`APPROVED`、`APPLIED`、`VERIFIED`、`REJECTED`、`RECOVERY_REQUIRED`、`PROJECT_DRIFT` |
 | Adobe State | `UNAVAILABLE`、`DETECTED`、`CONNECTING`、`READY_READONLY`、`READY_WRITE`、`VERSION_UNSUPPORTED`、`DISCONNECTED`、`PROJECT_DRIFT`、`RECOVERY_REQUIRED` |
 
 `degradation-flag.json` 使用开放式受控目录，首批至少包含：
@@ -211,6 +235,10 @@ SENTENCE_LEVEL_TIMING
 FIXED_INTERVAL_SAMPLING
 IDENTITY_REVIEW_ONLY
 GPU_CPU_FALLBACK
+ROOT_DELIVERABLE_UNKNOWN
+CONTEXT_NEIGHBORHOOD_LIMITED
+CONTEXT_MEDIA_OMITTED
+ANNOTATION_REBASE_REQUIRED
 ```
 
 ## 6. Error Catalog
@@ -225,6 +253,8 @@ GPU_CPU_FALLBACK
 | Search | `SEARCH.INDEX.REVISION_EXPIRED` | 使用新 revision 重跑 |
 | Model | `MODEL.ASR.NOT_INSTALLED` | 安装模型或降级 |
 | Adobe | `ADOBE.PREMIERE.PROJECT_DRIFT`、`ADOBE.AE.VERSION_UNSUPPORTED` | 停止写入并重新预检 |
+| Context | `CONTEXT.PACKAGE.PROJECT_DRIFT`、`CONTEXT.PROJECTION.HASH_MISMATCH`、`CONTEXT.ROOT.UNKNOWN` | 重新观测、选择根或重编译 |
+| Review | `REVIEW.ANNOTATION.AMBIGUOUS`、`REVIEW.ANNOTATION.ORPHANED`、`REVIEW.PATCH.VERIFICATION_FAILED` | 确认 Rebase、重新批注或恢复 |
 | Task | `TASK.EXECUTION.PARTIAL`、`TASK.RECOVERY.REQUIRED` | 查看步骤和恢复 |
 | Store | `STORE.JOURNAL.REPLAY_MISMATCH` | 停止写入并诊断 |
 
@@ -289,6 +319,11 @@ schemaVersion
 canonicalizationVersion
 intent
 sourceSnapshot
+intentContractRef
+contextPackageRef
+rootDeliverableId
+temporalLocusDigest
+openAnnotationRefs
 assumptions
 steps
 outputs
@@ -328,6 +363,9 @@ errors
 permissionDecisions
 auditEntries
 undoOutcome
+contextPackages
+annotations
+patchOutcome
 ```
 
 场景目录按 `<scenario>/<entity>.json` 组织，`catalog.json` 记录页面、实体和非 Happy Path 覆盖率。
@@ -355,14 +393,17 @@ ExtendScript 不直接承载完整生成模型，只接收经过 P2/P5 边界验
 - Error Catalog 无重复码、无无效 `userAction`。
 - UI 依赖白名单只允许 Tier-1 生成物。
 - UI 不读取 Tier-2 或 Mock 专用字段。
+- Context projection 的 Snapshot/fingerprint/host time/evidence/hash/canonical digest 绑定通过。
+- 缺 `rootDeliverableId` 的 Fixture 不生成根交付物进度。
+- Annotation Rebase 不原地覆盖旧 Anchor；`APPLIED` 不能无写后 Evidence 直接进入 `VERIFIED`。
 
 ## 13. 后续实施顺序
 
 1. 建立 manifest、common Schema 与命名规则。
 2. 建立枚举、Error Catalog 和 Policy 动作目录。
 3. 建立 Command、Event、Error 与 Permission Schema。
-4. 建立 ViewModel、Task、Plan 和 CapabilityDescriptor。
-5. 建立 Fixture Scenario 与覆盖目录。
+4. 建立 ViewModel、Task、Plan、Intent、Context、Review 和 CapabilityDescriptor。
+5. 建立 Fixture Scenario、Context integrity、Annotation Rebase 与覆盖目录。
 6. 建立 TypeScript / Rust codegen 与 canonicalization 向量。
 7. 接入契约沙盒和架构守卫。
 8. 完成 Gate D 冻结清单与基线 SHA-256。

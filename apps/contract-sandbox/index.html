@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShadowStudio 契约沙盒 · M0A-08</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="sandbox-shell">
+    <header class="topbar">
+      <div class="product-block">
+        <strong>ShadowStudio</strong>
+        <span>契约沙盒</span>
+        <span class="phase-badge">M0A-08</span>
+      </div>
+      <div class="contract-boundary" aria-label="契约生命周期">
+        <span class="boundary-item"><b>PRE_FREEZE</b> Tier-1 候选</span>
+        <span class="boundary-item"><b>0</b> 外部请求</span>
+        <span class="boundary-item"><b>0</b> Adobe 写入</span>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="panel scenario-panel" aria-label="Fixture 场景">
+        <header class="panel-head">
+          <div>
+            <span class="eyebrow">Fixture Catalog</span>
+            <h1>场景</h1>
+          </div>
+          <span id="scenario-count" class="count-label">15</span>
+        </header>
+        <label class="search-field">
+          <span>筛选场景</span>
+          <input id="scenario-search" type="search" autocomplete="off" placeholder="名称、状态或用途">
+        </label>
+        <nav id="scenario-list" class="scenario-list motion-region" aria-label="场景列表"></nav>
+        <footer class="panel-foot">
+          <span id="coverage-summary">67 / 67 状态单元</span>
+          <span>100% 设计覆盖</span>
+        </footer>
+      </aside>
+
+      <main class="panel main-panel">
+        <section id="scenario-summary" class="scenario-summary motion-region" aria-live="polite">
+          <div class="summary-copy">
+            <span id="scenario-id" class="eyebrow">happy-path</span>
+            <h2 id="scenario-title">搜索到执行的完整 Mock 闭环</h2>
+            <p id="scenario-description"></p>
+          </div>
+          <div class="summary-actions">
+            <label class="mode-select">
+              <span>运行方式</span>
+              <select id="run-mode">
+                <option value="NORMAL">完整重放</option>
+                <option value="INJECT_ERROR">注入已定义错误</option>
+              </select>
+            </label>
+            <button id="reset-run" class="command secondary" type="button">重置</button>
+            <button id="run-scenario" class="command primary" type="button">运行场景</button>
+          </div>
+        </section>
+
+        <section class="state-band" aria-label="场景状态">
+          <div class="state-cell">
+            <span>主状态</span>
+            <strong id="primary-state">READY</strong>
+          </div>
+          <div class="state-cell">
+            <span>重放状态</span>
+            <strong id="replay-state">IDLE</strong>
+          </div>
+          <div class="state-cell">
+            <span>Schema</span>
+            <strong>0.1.0-candidate.1</strong>
+          </div>
+          <div class="state-cell">
+            <span>Capability</span>
+            <strong>MOCKED</strong>
+          </div>
+        </section>
+
+        <section class="event-workspace">
+          <header class="section-head">
+            <div>
+              <span class="eyebrow">Mock Adapter</span>
+              <h3>事件重放</h3>
+            </div>
+            <div class="event-progress">
+              <span id="event-progress-label">0 / 0</span>
+              <div class="progress-track" aria-hidden="true">
+                <div id="event-progress-value" class="progress-value"></div>
+              </div>
+            </div>
+          </header>
+          <div id="error-banner" class="error-banner" hidden>
+            <span id="error-banner-label">已注入 Error Catalog 中的错误</span>
+            <strong id="error-code"></strong>
+          </div>
+          <div id="event-list" class="event-list" aria-live="polite"></div>
+          <div id="event-empty" class="event-empty">
+            <strong>尚未重放</strong>
+            <span>运行场景后，固定事件会按契约顺序出现。</span>
+          </div>
+        </section>
+
+        <section class="projection-panel">
+          <div class="tab-strip" role="tablist" aria-label="场景投影">
+            <button class="tab active" type="button" role="tab" aria-selected="true" data-projection-tab="commands">Commands</button>
+            <button class="tab" type="button" role="tab" aria-selected="false" data-projection-tab="viewmodels">ViewModels</button>
+            <button class="tab" type="button" role="tab" aria-selected="false" data-projection-tab="audit">Audit</button>
+            <button class="tab" type="button" role="tab" aria-selected="false" data-projection-tab="undo">Undo</button>
+          </div>
+          <div id="projection-content" class="projection-content motion-region"></div>
+        </section>
+      </main>
+
+      <aside class="panel inspector-panel" aria-label="契约检查器">
+        <div class="tab-strip inspector-tabs" role="tablist" aria-label="检查器">
+          <button class="tab active" type="button" role="tab" aria-selected="true" data-inspector-tab="policy">Policy</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-inspector-tab="errors">Errors</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-inspector-tab="capabilities">Capabilities</button>
+        </div>
+        <div id="inspector-content" class="inspector-content motion-region">
+          <section id="policy-inspector" class="inspector-section">
+            <header class="inspector-head">
+              <span class="eyebrow">真实纯函数</span>
+              <h3>Policy Kernel</h3>
+              <p>决策来自契约矩阵，UI 只展示结果。</p>
+            </header>
+            <label class="field">
+              <span>动作</span>
+              <select id="policy-action"></select>
+            </label>
+            <fieldset class="field">
+              <legend>执行权限</legend>
+              <div id="execution-mode" class="segmented" role="radiogroup">
+                <button type="button" role="radio" aria-checked="true" data-mode="READ_ONLY_PLAN">只读计划</button>
+                <button type="button" role="radio" aria-checked="false" data-mode="ASK_BEFORE_EXECUTE">执行前询问</button>
+                <button type="button" role="radio" aria-checked="false" data-mode="FULL_ACCESS">完全访问</button>
+              </div>
+            </fieldset>
+            <label class="field">
+              <span>云数据权限</span>
+              <select id="cloud-level">
+                <option value="DISABLED">禁用</option>
+                <option value="TEXT_METADATA">文本与元数据</option>
+                <option value="SELECTED_FRAMES">选定关键帧</option>
+                <option value="SELECTED_MEDIA_CLIPS">选定媒体片段</option>
+              </select>
+            </label>
+            <label class="toggle-field">
+              <input id="project-drift" type="checkbox">
+              <span>模拟项目漂移</span>
+            </label>
+            <div id="policy-result" class="policy-result motion-region" aria-live="polite"></div>
+          </section>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="statusbar">
+      <span><b id="fixture-status">Fixture Schema</b> 0 / 0</span>
+      <span><b>Policy Matrix</b> 108 组合</span>
+      <span><b>Capability Registry</b> Mock-only</span>
+      <span class="status-spacer"></span>
+      <span>Gate C 未通过</span>
+      <span>Gate D 未冻结</span>
+    </footer>
+  </div>
+
+  <script src="generated/contract-data.js"></script>
+  <script src="runtime/policy-kernel.js"></script>
+  <script src="runtime/mock-adapter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

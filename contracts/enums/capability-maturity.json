@@ -1,0 +1,11 @@
+{
+  "enumId": "CapabilityMaturity",
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "values": [
+    "MOCKED",
+    "CONTRACT_DEFINED",
+    "TECHNICALLY_VERIFIED",
+    "DISABLED"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "scenarioId": "loading",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "查询尚未完成时保留页面范围、稳定骨架和禁用操作。",
+  "inputCommands": [
+    "OpenProject"
+  ],
+  "initialState": {
+    "uiState": "LOADING",
+    "sourceRevisionId": null
+  },
+  "eventSequence": [
+    "PROJECT_OPEN_REQUESTED"
+  ],
+  "finalViewModels": [
+    "ProjectSummaryView",
+    "CapabilitySummaryView"
+  ],
+  "errors": [],
+  "permissionDecisions": [],
+  "auditEntries": [],
+  "undoOutcome": {
+    "status": "NOT_APPLICABLE",
+    "reasonCode": "NO_SIDE_EFFECT"
+  }
+}

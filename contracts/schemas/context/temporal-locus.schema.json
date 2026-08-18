@@ -1,0 +1,289 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/context/temporal-locus.schema.json",
+  "title": "ShadowStudio Temporal Locus Candidate",
+  "type": "object",
+  "required": [
+    "rootDeliverableId",
+    "rootDeliverableMissingReason",
+    "hostObjectId",
+    "hostTime",
+    "normalizedProgress",
+    "hierarchy",
+    "semanticPosition",
+    "eventDeltasUs",
+    "neighborhoodRefs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "rootDeliverableId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rootDeliverableMissingReason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        null,
+        "ROOT_DELIVERABLE_NOT_SELECTED",
+        "ROOT_DELIVERABLE_AMBIGUOUS",
+        "ROOT_MAPPING_UNAVAILABLE"
+      ]
+    },
+    "hostObjectId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hostTime": {
+      "type": "object",
+      "required": [
+        "internalUs",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "internalUs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "pts",
+            "timebase"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "pts": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "timebase": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*/[1-9][0-9]*$"
+            }
+          }
+        }
+      }
+    },
+    "normalizedProgress": {
+      "type": "object",
+      "required": [
+        "rootDeliverable",
+        "hostObject",
+        "scene",
+        "shot"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rootDeliverable": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "hostObject": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "scene": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "shot": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "hierarchy": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "DELIVERABLE",
+              "SEQUENCE",
+              "SCENE",
+              "SHOT",
+              "CLIP",
+              "COMP",
+              "PRECOMP",
+              "LAYER"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "semanticPosition": {
+      "type": "object",
+      "required": [
+        "storyBeat",
+        "editorialFunction",
+        "motionPhase"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "storyBeat": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "editorialFunction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "motionPhase": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "eventDeltasUs": {
+      "type": "object",
+      "required": [
+        "previousCut",
+        "nextCut",
+        "nextDialogueWord",
+        "nearestMusicBeat"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "previousCut": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "nextCut": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "nextDialogueWord": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "nearestMusicBeat": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "neighborhoodRefs": {
+      "type": "object",
+      "required": [
+        "micro",
+        "local",
+        "scene",
+        "global"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "micro": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "local": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scene": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "global": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "rootDeliverableId": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rootDeliverableMissingReason": {
+            "type": "string"
+          },
+          "normalizedProgress": {
+            "properties": {
+              "rootDeliverable": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "rootDeliverableMissingReason": {
+            "type": "null"
+          },
+          "normalizedProgress": {
+            "properties": {
+              "rootDeliverable": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

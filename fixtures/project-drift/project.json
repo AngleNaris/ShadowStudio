@@ -1,0 +1,42 @@
+{
+  "scenarioId": "project-drift",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "执行前或执行中发现 Adobe 工程指纹变化，立即停止后续写入。",
+  "inputCommands": [
+    "ExecutePlan",
+    "ResolveConflict"
+  ],
+  "initialState": {
+    "uiState": "READY",
+    "taskState": "QUEUED",
+    "adobeState": "READY_WRITE"
+  },
+  "eventSequence": [
+    "TASK_QUEUED",
+    "TASK_STARTED",
+    "PROJECT_DRIFT_DETECTED",
+    "TASK_RECOVERY_REQUIRED"
+  ],
+  "finalViewModels": [
+    "PlanDetailView",
+    "ReviewQueueView",
+    "ExecutionTaskView",
+    "AuditLogView",
+    "CapabilitySummaryView"
+  ],
+  "errors": [
+    "ADOBE.PREMIERE.PROJECT_DRIFT"
+  ],
+  "permissionDecisions": [
+    "ALLOW",
+    "ASK"
+  ],
+  "auditEntries": [
+    "PROJECT_DRIFT_DETECTED",
+    "TASK_RECOVERY_REQUIRED"
+  ],
+  "undoOutcome": {
+    "status": "REQUIRES_REVIEW",
+    "reasonCode": "EXTERNAL_PROJECT_CHANGED"
+  }
+}

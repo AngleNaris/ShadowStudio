@@ -1,0 +1,35 @@
+{
+  "scenarioId": "permission-denied",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "Policy 返回 ASK 后由用户拒绝，任何外部副作用都不得开始。",
+  "inputCommands": [
+    "RequestGrant",
+    "DenyGrant"
+  ],
+  "initialState": {
+    "uiState": "PERMISSION_REQUIRED",
+    "grantStatus": "PENDING"
+  },
+  "eventSequence": [
+    "PERMISSION_DECIDED"
+  ],
+  "finalViewModels": [
+    "ReviewQueueView",
+    "PermissionRequestView",
+    "AuditLogView"
+  ],
+  "errors": [
+    "POLICY.EXECUTION.APPROVAL_REQUIRED"
+  ],
+  "permissionDecisions": [
+    "ASK",
+    "DENY"
+  ],
+  "auditEntries": [
+    "PERMISSION_DECIDED"
+  ],
+  "undoOutcome": {
+    "status": "NOT_APPLICABLE",
+    "reasonCode": "NO_SIDE_EFFECT"
+  }
+}

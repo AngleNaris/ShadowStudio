@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "workspaceId": "01KZZ05BYRCV1RP2N1JERDNVHY",
+  "policy": "on",
+  "recentDays": 30,
+  "defaultVisibility": "local",
+  "shareConfirmedDecisions": false,
+  "retention": {
+    "localRawArtifactDays": 7,
+    "localCacheDays": 7,
+    "completedSessionDays": 30
+  },
+  "lastOperationId": "01KZZ05BYRSDFVTZYS721RYH8K",
+  "updatedAt": "2026-08-14T02:03:36.791Z"
+}

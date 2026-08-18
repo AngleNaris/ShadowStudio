@@ -1,0 +1,40 @@
+{
+  "scenarioId": "adobe-unavailable",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "Adobe 未连接或版本不可用，禁止直接执行并保留计划与标准工件路径。",
+  "inputCommands": [
+    "ExecutePlan"
+  ],
+  "initialState": {
+    "uiState": "READY",
+    "adobeState": "UNAVAILABLE",
+    "capabilityMaturity": "CONTRACT_DEFINED"
+  },
+  "eventSequence": [
+    "CAPABILITY_SNAPSHOT_UPDATED",
+    "DEGRADATION_CHANGED"
+  ],
+  "finalViewModels": [
+    "ProjectSummaryView",
+    "PlanDetailView",
+    "ReviewQueueView",
+    "ExecutionTaskView",
+    "SettingsDiagnosticsView",
+    "CapabilitySummaryView",
+    "AuditLogView"
+  ],
+  "errors": [
+    "ADOBE.PREMIERE.UNMAPPED"
+  ],
+  "permissionDecisions": [
+    "PLAN_ONLY"
+  ],
+  "auditEntries": [
+    "CAPABILITY_SNAPSHOT_UPDATED",
+    "DEGRADATION_CHANGED"
+  ],
+  "undoOutcome": {
+    "status": "NOT_APPLICABLE",
+    "reasonCode": "EXECUTION_NOT_STARTED"
+  }
+}

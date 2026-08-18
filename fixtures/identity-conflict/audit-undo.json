@@ -1,0 +1,34 @@
+{
+  "scenarioId": "identity-conflict",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "声纹与人脸候选冲突，停止自动合并并要求人工选择或拆分。",
+  "inputCommands": [
+    "MergeIdentityClusters"
+  ],
+  "initialState": {
+    "uiState": "READY",
+    "proposalState": "PENDING"
+  },
+  "eventSequence": [
+    "IDENTITY_CONFLICT_DETECTED",
+    "PROPOSAL_CREATED"
+  ],
+  "finalViewModels": [
+    "IdentityWorkspaceView",
+    "ReviewQueueView",
+    "AuditLogView"
+  ],
+  "errors": [
+    "IDENTITY.MATCH.CONFLICT"
+  ],
+  "permissionDecisions": [
+    "ASK"
+  ],
+  "auditEntries": [
+    "IDENTITY_CONFLICT_DETECTED"
+  ],
+  "undoOutcome": {
+    "status": "NOT_APPLICABLE",
+    "reasonCode": "MERGE_NOT_APPLIED"
+  }
+}

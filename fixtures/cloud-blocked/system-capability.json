@@ -1,0 +1,39 @@
+{
+  "scenarioId": "cloud-blocked",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "云数据级别禁止外发，查询与分析切换到本地能力或标准工件。",
+  "inputCommands": [
+    "RunSearch",
+    "UpdateCloudDataLevel"
+  ],
+  "initialState": {
+    "uiState": "READY",
+    "cloudDataLevel": "DISABLED"
+  },
+  "eventSequence": [
+    "PERMISSION_DECIDED",
+    "DEGRADATION_CHANGED",
+    "SEARCH_COMPLETED"
+  ],
+  "finalViewModels": [
+    "SearchResultsView",
+    "SettingsDiagnosticsView",
+    "CapabilitySummaryView",
+    "AuditLogView"
+  ],
+  "errors": [
+    "POLICY.CLOUD.BLOCKED"
+  ],
+  "permissionDecisions": [
+    "DENY",
+    "PLAN_ONLY"
+  ],
+  "auditEntries": [
+    "DEGRADATION_CHANGED",
+    "SEARCH_COMPLETED"
+  ],
+  "undoOutcome": {
+    "status": "NOT_APPLICABLE",
+    "reasonCode": "READ_ONLY_QUERY"
+  }
+}

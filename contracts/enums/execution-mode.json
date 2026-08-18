@@ -1,0 +1,10 @@
+{
+  "enumId": "ExecutionMode",
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "values": [
+    "READ_ONLY_PLAN",
+    "ASK_BEFORE_EXECUTE",
+    "FULL_ACCESS"
+  ]
+}

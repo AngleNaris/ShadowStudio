@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/policy/policy-matrix.schema.json",
+  "title": "ShadowStudio Policy Matrix Candidate",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "lifecycle",
+    "frozen",
+    "precedence",
+    "executionModes",
+    "cloudLevels",
+    "contextRules"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1.0-candidate.1"
+    },
+    "lifecycle": {
+      "const": "PRE_FREEZE"
+    },
+    "frozen": {
+      "const": false
+    },
+    "precedence": {
+      "type": "array",
+      "const": [
+        "DENY",
+        "ASK",
+        "PLAN_ONLY",
+        "ALLOW"
+      ]
+    },
+    "executionModes": {
+      "type": "object"
+    },
+    "cloudLevels": {
+      "type": "object"
+    },
+    "contextRules": {
+      "type": "array"
+    }
+  }
+}

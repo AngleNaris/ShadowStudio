@@ -1,0 +1,25 @@
+{
+  "contractSet": "shadowstudio-tier-1",
+  "schemaVersion": "0.1.0-candidate.1",
+  "protocolVersion": "1",
+  "canonicalizationVersion": "1",
+  "jsonSchemaDraft": "2020-12",
+  "enumWireCase": "SCREAMING_SNAKE_CASE",
+  "lifecycle": "PRE_FREEZE",
+  "frozen": false,
+  "generatedTargets": [
+    "browser",
+    "typescript",
+    "rust",
+    "python",
+    "uxp"
+  ],
+  "sourceWorkPackages": [
+    "M0A-03",
+    "M0A-07",
+    "M0A-08",
+    "M0A-09"
+  ],
+  "externalCapabilitiesAllowed": false,
+  "gateDPassed": false
+}

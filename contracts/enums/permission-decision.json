@@ -1,0 +1,11 @@
+{
+  "enumId": "PermissionDecision",
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "values": [
+    "ALLOW",
+    "PLAN_ONLY",
+    "ASK",
+    "DENY"
+  ]
+}

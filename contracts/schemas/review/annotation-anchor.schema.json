@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/review/annotation-anchor.schema.json",
+  "title": "ShadowStudio Annotation Anchor Candidate",
+  "type": "object",
+  "required": [
+    "anchorState",
+    "snapshotId",
+    "projectFingerprint",
+    "rootDeliverableId",
+    "rootDeliverableMissingReason",
+    "hostObjectId",
+    "hostNativeRange",
+    "internalRangeUs",
+    "sourceTime",
+    "objectRefs",
+    "geometry",
+    "evidenceDimensions",
+    "evidenceHashes",
+    "objectCandidates",
+    "relationRefs",
+    "confidence"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "anchorState": {
+      "type": "string",
+      "enum": [
+        "VALID",
+        "REBASED",
+        "STALE",
+        "AMBIGUOUS",
+        "ORPHANED",
+        "PROJECT_DRIFT"
+      ]
+    },
+    "snapshotId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "projectFingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "rootDeliverableId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rootDeliverableMissingReason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        null,
+        "ROOT_DELIVERABLE_NOT_SELECTED",
+        "ROOT_DELIVERABLE_AMBIGUOUS",
+        "ROOT_MAPPING_UNAVAILABLE"
+      ]
+    },
+    "hostObjectId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hostNativeRange": {
+      "type": "object",
+      "required": [
+        "unit",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "unit": {
+          "type": "string",
+          "enum": [
+            "HOST_NATIVE",
+            "SECONDS"
+          ]
+        },
+        "start": {
+          "type": "string",
+          "minLength": 1
+        },
+        "end": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "internalRangeUs": {
+      "type": "object",
+      "required": [
+        "startUs",
+        "endUs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "startUs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endUs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "sourceTime": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "pts",
+        "timebase"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pts": {
+          "type": "string",
+          "pattern": "^-?[0-9]+$"
+        },
+        "timebase": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*/[1-9][0-9]*$"
+        }
+      }
+    },
+    "objectRefs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROJECT",
+              "DELIVERABLE",
+              "SEQUENCE",
+              "TRACK",
+              "TRACK_ITEM",
+              "COMP",
+              "LAYER",
+              "PROPERTY",
+              "EVIDENCE"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "geometry": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "points"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "POINT",
+                "RECT",
+                "PATH"
+              ]
+            },
+            "points": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "evidenceDimensions": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "width",
+            "height"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      ]
+    },
+    "evidenceHashes": {
+      "type": "object",
+      "required": [
+        "before",
+        "at",
+        "after"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          }
+        },
+        "at": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          }
+        },
+        "after": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "objectCandidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "objectRef",
+          "confidence",
+          "provenance"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "objectRef": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "provenance": {
+            "type": "string",
+            "enum": [
+              "HOST_ID",
+              "VERSIONED_PATH",
+              "TIME_MAPPING",
+              "STRUCTURE_NEIGHBORHOOD",
+              "EVIDENCE_MATCH",
+              "MODEL_CANDIDATE"
+            ]
+          }
+        }
+      }
+    },
+    "relationRefs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "rootDeliverableId": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "rootDeliverableMissingReason": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "rootDeliverableMissingReason": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "geometry": {
+            "type": "object"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "evidenceDimensions": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ]
+}

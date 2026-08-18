@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/baseline/gate-d-freeze-checklist.schema.json",
+  "title": "ShadowStudio Gate D Freeze Checklist",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "contractSchemaVersion",
+    "lifecycle",
+    "frozen",
+    "gateDPassed",
+    "readinessStatus",
+    "candidateBaseline",
+    "gateCReview",
+    "checks",
+    "formalGateDReview",
+    "approval"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "gate-d-freeze-checklist/0.1"
+    },
+    "contractSchemaVersion": {
+      "const": "0.1.0-candidate.1"
+    },
+    "lifecycle": {
+      "type": "string",
+      "enum": [
+        "PRE_FREEZE",
+        "FROZEN"
+      ]
+    },
+    "frozen": {
+      "type": "boolean"
+    },
+    "gateDPassed": {
+      "type": "boolean"
+    },
+    "readinessStatus": {
+      "type": "string",
+      "enum": [
+        "NOT_READY",
+        "READY"
+      ]
+    },
+    "candidateBaseline": {
+      "type": "object",
+      "required": [
+        "path",
+        "baselineDigest",
+        "sourceDigest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "const": "contracts/baselines/m0a09-candidate-baseline.json"
+        },
+        "baselineDigest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "sourceDigest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        }
+      }
+    },
+    "gateCReview": {
+      "type": "object",
+      "required": [
+        "status",
+        "evidencePaths",
+        "approver",
+        "reviewedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "PENDING",
+            "ACCEPTED"
+          ]
+        },
+        "evidencePaths": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "approver": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "blocker",
+          "evidencePaths",
+          "detail"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "D1",
+              "D2",
+              "D3",
+              "D4",
+              "D5",
+              "D6",
+              "D7",
+              "D8",
+              "D9",
+              "D10"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PASSED",
+              "ABSENCE_VERIFIED",
+              "PARTIAL",
+              "PENDING",
+              "FAILED"
+            ]
+          },
+          "blocker": {
+            "type": "boolean"
+          },
+          "evidencePaths": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "formalGateDReview": {
+      "type": "object",
+      "required": [
+        "status",
+        "evidencePaths",
+        "approver",
+        "reviewedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "PENDING",
+            "ACCEPTED"
+          ]
+        },
+        "evidencePaths": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "approver": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "required": [
+        "approver",
+        "reviewedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "approver": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "gateDPassed": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "lifecycle": {
+            "const": "FROZEN"
+          },
+          "frozen": {
+            "const": true
+          },
+          "readinessStatus": {
+            "const": "READY"
+          },
+          "formalGateDReview": {
+            "properties": {
+              "status": {
+                "const": "ACCEPTED"
+              },
+              "approver": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reviewedAt": {
+                "type": "string"
+              }
+            }
+          },
+          "approval": {
+            "properties": {
+              "approver": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reviewedAt": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "frozen": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "lifecycle": {
+            "const": "FROZEN"
+          },
+          "gateDPassed": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "readinessStatus": {
+            "const": "READY"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "gateDPassed": {
+            "const": true
+          },
+          "checks": {
+            "items": {
+              "properties": {
+                "status": {
+                  "const": "PASSED"
+                },
+                "blocker": {
+                  "const": false
+                }
+              }
+            }
+          },
+          "gateCReview": {
+            "properties": {
+              "status": {
+                "const": "ACCEPTED"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

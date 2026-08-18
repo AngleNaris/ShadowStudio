@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "gate-d-freeze-checklist/0.1",
+  "contractSchemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "frozen": false,
+  "gateDPassed": false,
+  "readinessStatus": "NOT_READY",
+  "candidateBaseline": {
+    "path": "contracts/baselines/m0a09-candidate-baseline.json",
+    "baselineDigest": "sha256:6d78c7174d3ac030e284f0b232a885b55f3c0923b2a7a09b36b4f7cf401aa701",
+    "sourceDigest": "sha256:d06a03d66f0ae207fd0ee33dcb00542747b007298807212294d96ca79b77402c"
+  },
+  "gateCReview": {
+    "status": "PENDING",
+    "evidencePaths": [
+      "docs/verification/EV-M0A-06-001.md",
+      "docs/verification/EV-CLIENT-UI-001.md"
+    ],
+    "approver": null,
+    "reviewedAt": null
+  },
+  "checks": [
+    {
+      "id": "D1",
+      "status": "ABSENCE_VERIFIED",
+      "blocker": true,
+      "evidencePaths": [
+        "scripts/architecture/dependency-graph-guard.mjs",
+        "docs/verification/EV-M0A-09-002.md"
+      ],
+      "detail": "Generic Domain dependency rules are executable, but no production Domain/Application graph has been discovered and checked."
+    },
+    {
+      "id": "D2",
+      "status": "PASSED",
+      "blocker": false,
+      "evidencePaths": [
+        "scripts/architecture/client-dependency-guard.mjs",
+        "scripts/architecture/client-dependency-policy.json",
+        "docs/verification/EV-M0A-09-002.md"
+      ],
+      "detail": "The React client source and package dependencies pass the formal allowlist."
+    },
+    {
+      "id": "D3",
+      "status": "ABSENCE_VERIFIED",
+      "blocker": true,
+      "evidencePaths": [
+        "scripts/architecture/dependency-graph-guard.mjs",
+        "docs/verification/EV-M0A-09-002.md"
+      ],
+      "detail": "JournalStore ownership rules are executable, but the production JournalStore implementation does not exist."
+    },
+    {
+      "id": "D4",
+      "status": "ABSENCE_VERIFIED",
+      "blocker": true,
+      "evidencePaths": [
+        "scripts/architecture/dependency-graph-guard.mjs",
+        "docs/verification/EV-M0A-09-002.md"
+      ],
+      "detail": "Bridge dependency rules are executable, but no production Adobe Bridge graph has been discovered and checked."
+    },
+    {
+      "id": "D5",
+      "status": "ABSENCE_VERIFIED",
+      "blocker": true,
+      "evidencePaths": [
+        "scripts/architecture/dependency-graph-guard.mjs",
+        "docs/verification/EV-M0A-09-002.md"
+      ],
+      "detail": "Adapter to ViewModel reverse-dependency rules are executable, but no production Adapter graph has been discovered and checked."
+    },
+    {
+      "id": "D6",
+      "status": "ABSENCE_VERIFIED",
+      "blocker": true,
+      "evidencePaths": [
+        "scripts/architecture/dependency-graph-guard.mjs",
+        "docs/verification/EV-M0A-09-002.md"
+      ],
+      "detail": "Cross-Adapter internal-type rules are executable, but multiple production Adapter graphs do not exist."
+    },
+    {
+      "id": "D7",
+      "status": "PASSED",
+      "blocker": false,
+      "evidencePaths": [
+        "contracts/schemas/fixture/fixture-scenario.schema.json",
+        "docs/verification/EV-M0A-09-002.md"
+      ],
+      "detail": "Generated Fixtures validate against the formal Fixture Schema."
+    },
+    {
+      "id": "D8",
+      "status": "PASSED",
+      "blocker": false,
+      "evidencePaths": [
+        "scripts/lib/redacted-serialization.mjs",
+        "contracts/security/redaction-policy.json",
+        "docs/verification/EV-M0A-09-002.md"
+      ],
+      "detail": "Prompt, Journal, diagnostics, and log serialization use the shared whitelist and redaction runtime."
+    },
+    {
+      "id": "D9",
+      "status": "PASSED",
+      "blocker": false,
+      "evidencePaths": [
+        "contracts/canonicalization/specification.md",
+        "docs/verification/EV-M0A-09-002.md"
+      ],
+      "detail": "Contract time facts use integer microseconds with optional PTS and timebase."
+    },
+    {
+      "id": "D10",
+      "status": "PASSED",
+      "blocker": false,
+      "evidencePaths": [
+        "scripts/verify-contract-runtimes.mjs",
+        "contracts/generated/bindings-manifest.json",
+        "docs/verification/EV-M0A-09-002.md"
+      ],
+      "detail": "TypeScript, Rust, Python, and UXP bindings agree on canonicalization and conditional Schema vectors."
+    }
+  ],
+  "formalGateDReview": {
+    "status": "PENDING",
+    "evidencePaths": [
+      "docs/verification/EV-M0A-09-002.md"
+    ],
+    "approver": null,
+    "reviewedAt": null
+  },
+  "approval": {
+    "approver": null,
+    "reviewedAt": null
+  }
+}

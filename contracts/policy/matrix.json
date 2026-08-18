@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "frozen": false,
+  "precedence": [
+    "DENY",
+    "ASK",
+    "PLAN_ONLY",
+    "ALLOW"
+  ],
+  "executionModes": {
+    "READ_ONLY_PLAN": {
+      "asset.read_analyze": "ALLOW",
+      "app.write_private_cache": "ALLOW",
+      "domain.confirm_local_metadata": "PLAN_ONLY",
+      "adobe.create_agent_object": "PLAN_ONLY",
+      "adobe.modify_agent_object": "PLAN_ONLY",
+      "adobe.modify_user_object": "PLAN_ONLY",
+      "filesystem.destructive_mutation": "DENY",
+      "system.execute_generated_code": "DENY",
+      "cloud.upload_project_data": "PLAN_ONLY"
+    },
+    "ASK_BEFORE_EXECUTE": {
+      "asset.read_analyze": "ALLOW",
+      "app.write_private_cache": "ALLOW",
+      "domain.confirm_local_metadata": "ASK",
+      "adobe.create_agent_object": "ASK",
+      "adobe.modify_agent_object": "ASK",
+      "adobe.modify_user_object": "ASK",
+      "filesystem.destructive_mutation": "ASK",
+      "system.execute_generated_code": "ASK",
+      "cloud.upload_project_data": "ASK"
+    },
+    "FULL_ACCESS": {
+      "asset.read_analyze": "ALLOW",
+      "app.write_private_cache": "ALLOW",
+      "domain.confirm_local_metadata": "ALLOW",
+      "adobe.create_agent_object": "ALLOW",
+      "adobe.modify_agent_object": "ALLOW",
+      "adobe.modify_user_object": "ASK",
+      "filesystem.destructive_mutation": "ASK",
+      "system.execute_generated_code": "ASK",
+      "cloud.upload_project_data": "ASK"
+    }
+  },
+  "cloudLevels": {
+    "DISABLED": {
+      "cloud.upload_project_data": "DENY"
+    },
+    "TEXT_METADATA": {
+      "cloud.upload_project_data": "ASK"
+    },
+    "SELECTED_FRAMES": {
+      "cloud.upload_project_data": "ASK"
+    },
+    "SELECTED_MEDIA_CLIPS": {
+      "cloud.upload_project_data": "ASK"
+    }
+  },
+  "contextRules": [
+    {
+      "ruleId": "project-drift-blocks-external-effects",
+      "when": {
+        "projectDrift": true,
+        "externalSideEffect": true
+      },
+      "decision": "DENY",
+      "reasonCode": "ADOBE.PREMIERE.PROJECT_DRIFT"
+    }
+  ]
+}

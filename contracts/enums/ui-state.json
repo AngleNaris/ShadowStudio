@@ -1,0 +1,16 @@
+{
+  "enumId": "UiState",
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "values": [
+    "READY",
+    "LOADING",
+    "EMPTY",
+    "FAILED",
+    "OFFLINE",
+    "PERMISSION_REQUIRED",
+    "DEGRADED",
+    "PARTIAL",
+    "RECOVERING"
+  ]
+}

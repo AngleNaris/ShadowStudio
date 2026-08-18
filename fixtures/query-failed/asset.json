@@ -1,0 +1,31 @@
+{
+  "scenarioId": "query-failed",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "ViewModel 查询失败，显示错误码、correlation ID、重试与返回动作。",
+  "inputCommands": [
+    "RunSearch"
+  ],
+  "initialState": {
+    "uiState": "LOADING",
+    "queryService": "AVAILABLE"
+  },
+  "eventSequence": [
+    "SEARCH_REQUESTED",
+    "SEARCH_FAILED"
+  ],
+  "finalViewModels": [
+    "SearchResultsView",
+    "CapabilitySummaryView"
+  ],
+  "errors": [
+    "SEARCH.INDEX.UNMAPPED"
+  ],
+  "permissionDecisions": [],
+  "auditEntries": [
+    "SEARCH_FAILED"
+  ],
+  "undoOutcome": {
+    "status": "NOT_APPLICABLE",
+    "reasonCode": "NO_SIDE_EFFECT"
+  }
+}

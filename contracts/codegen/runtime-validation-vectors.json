@@ -1,0 +1,165 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "validationCases": [
+    {
+      "vectorId": "context-rooted-valid",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/context/context-package.schema.json",
+      "sourceName": "rootedContextPackage",
+      "expectedValid": true,
+      "mutations": []
+    },
+    {
+      "vectorId": "context-rootless-valid",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/context/context-package.schema.json",
+      "sourceName": "rootlessContextPackage",
+      "expectedValid": true,
+      "mutations": []
+    },
+    {
+      "vectorId": "context-rootless-missing-reason",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/context/context-package.schema.json",
+      "sourceName": "rootlessContextPackage",
+      "expectedValid": false,
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "rootDeliverableMissingReason"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "vectorId": "context-rooted-carries-missing-reason",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/context/context-package.schema.json",
+      "sourceName": "rootedContextPackage",
+      "expectedValid": false,
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "rootDeliverableMissingReason"
+          ],
+          "value": "ROOT_MAPPING_UNAVAILABLE"
+        }
+      ]
+    },
+    {
+      "vectorId": "temporal-rootless-reports-root-progress",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/context/temporal-locus.schema.json",
+      "sourceName": "rootlessContextPackage",
+      "valuePath": [
+        "temporalLocus"
+      ],
+      "expectedValid": false,
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "normalizedProgress",
+            "rootDeliverable"
+          ],
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "vectorId": "annotation-spatial-valid",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/review/annotation.schema.json",
+      "sourceName": "annotation",
+      "expectedValid": true,
+      "mutations": []
+    },
+    {
+      "vectorId": "annotation-spatial-relation-required",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/review/annotation.schema.json",
+      "sourceName": "annotation",
+      "expectedValid": false,
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "relation"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "vectorId": "annotation-anchor-geometry-needs-dimensions",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/review/annotation-anchor.schema.json",
+      "sourceName": "annotation",
+      "valuePath": [
+        "anchor"
+      ],
+      "expectedValid": false,
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "evidenceDimensions"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "vectorId": "patch-verified-valid",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/review/patch.schema.json",
+      "sourceName": "verifiedPatch",
+      "expectedValid": true,
+      "mutations": []
+    },
+    {
+      "vectorId": "patch-verified-needs-verification",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/review/patch.schema.json",
+      "sourceName": "verifiedPatch",
+      "expectedValid": false,
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "verification"
+          ],
+          "value": null
+        }
+      ]
+    },
+    {
+      "vectorId": "patch-verified-rejects-unresolved-unknowns",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/review/patch.schema.json",
+      "sourceName": "verifiedPatch",
+      "expectedValid": false,
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "verification",
+            "unresolvedUnknowns"
+          ],
+          "value": [
+            "OBJECT_MAPPING_UNCERTAIN"
+          ]
+        }
+      ]
+    },
+    {
+      "vectorId": "review-range-oneof-rejects-string",
+      "schemaId": "https://shadowstudio.local/contracts/schemas/review/review-session.schema.json",
+      "sourceName": "reviewSession",
+      "expectedValid": false,
+      "mutations": [
+        {
+          "op": "set",
+          "path": [
+            "reviewScope",
+            "rangeUs"
+          ],
+          "value": "00:00:09:12"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "scenarioId": "low-confidence",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "转写、NG 或身份候选低于门槛，保持 Unknown 或等待人工复核。",
+  "inputCommands": [
+    "RequestTranscript",
+    "ReviewNgCandidate",
+    "ReviewIdentityCandidate"
+  ],
+  "initialState": {
+    "uiState": "READY",
+    "confidenceBand": "LOW"
+  },
+  "eventSequence": [
+    "PROPOSAL_CREATED",
+    "DEGRADATION_CHANGED"
+  ],
+  "finalViewModels": [
+    "IdentityWorkspaceView",
+    "QualityCandidateListView",
+    "ReviewQueueView",
+    "CapabilitySummaryView"
+  ],
+  "errors": [],
+  "permissionDecisions": [
+    "PLAN_ONLY"
+  ],
+  "auditEntries": [
+    "PROPOSAL_CREATED"
+  ],
+  "undoOutcome": {
+    "status": "NOT_APPLICABLE",
+    "reasonCode": "PROPOSAL_NOT_CONFIRMED"
+  }
+}

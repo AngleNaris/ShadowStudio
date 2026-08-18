@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "actions": [
+    {
+      "actionId": "asset.read_analyze",
+      "label": "读取和分析素材",
+      "riskClass": "LOW",
+      "externalSideEffect": false,
+      "cloudRelevant": false,
+      "requiresPlanHash": false,
+      "defaultReversibility": "NOT_APPLICABLE"
+    },
+    {
+      "actionId": "app.write_private_cache",
+      "label": "写入应用私有缓存",
+      "riskClass": "LOW",
+      "externalSideEffect": false,
+      "cloudRelevant": false,
+      "requiresPlanHash": false,
+      "defaultReversibility": "REBUILD"
+    },
+    {
+      "actionId": "domain.confirm_local_metadata",
+      "label": "确认本地标签、人物关系和集合",
+      "riskClass": "MEDIUM",
+      "externalSideEffect": false,
+      "cloudRelevant": false,
+      "requiresPlanHash": true,
+      "defaultReversibility": "COMPENSATE"
+    },
+    {
+      "actionId": "adobe.create_agent_object",
+      "label": "创建新的 Premiere 序列或 AE Comp",
+      "riskClass": "MEDIUM",
+      "externalSideEffect": true,
+      "cloudRelevant": false,
+      "requiresPlanHash": true,
+      "defaultReversibility": "COMPENSATE"
+    },
+    {
+      "actionId": "adobe.modify_agent_object",
+      "label": "修改 Agent 已创建对象",
+      "riskClass": "MEDIUM",
+      "externalSideEffect": true,
+      "cloudRelevant": false,
+      "requiresPlanHash": true,
+      "defaultReversibility": "COMPENSATE"
+    },
+    {
+      "actionId": "adobe.modify_user_object",
+      "label": "修改用户既有 Adobe 对象",
+      "riskClass": "HIGH",
+      "externalSideEffect": true,
+      "cloudRelevant": false,
+      "requiresPlanHash": true,
+      "defaultReversibility": "SNAPSHOT_OR_COMPENSATE"
+    },
+    {
+      "actionId": "filesystem.destructive_mutation",
+      "label": "删除、覆盖、物理移动或重命名",
+      "riskClass": "CRITICAL",
+      "externalSideEffect": true,
+      "cloudRelevant": false,
+      "requiresPlanHash": true,
+      "defaultReversibility": "REQUIRES_REVIEW"
+    },
+    {
+      "actionId": "system.execute_generated_code",
+      "label": "执行 LLM 生成脚本或外部命令",
+      "riskClass": "CRITICAL",
+      "externalSideEffect": true,
+      "cloudRelevant": false,
+      "requiresPlanHash": true,
+      "defaultReversibility": "REQUIRES_REVIEW"
+    },
+    {
+      "actionId": "cloud.upload_project_data",
+      "label": "上传项目数据到云端",
+      "riskClass": "HIGH",
+      "externalSideEffect": true,
+      "cloudRelevant": true,
+      "requiresPlanHash": true,
+      "defaultReversibility": "NOT_REVERSIBLE"
+    }
+  ]
+}

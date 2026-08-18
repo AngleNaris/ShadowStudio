@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/fixture/fixture-scenario.schema.json",
+  "title": "ShadowStudio Fixture Scenario Candidate",
+  "type": "object",
+  "required": [
+    "scenarioId",
+    "schemaVersion",
+    "description",
+    "inputCommands",
+    "initialState",
+    "eventSequence",
+    "finalViewModels",
+    "errors",
+    "permissionDecisions",
+    "auditEntries",
+    "undoOutcome"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "scenarioId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "schemaVersion": {
+      "const": "0.1.0-candidate.1"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 8
+    },
+    "inputCommands": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "AddSearchResultsToPlan",
+          "ApprovePatch",
+          "ApproveGrant",
+          "ApprovePlan",
+          "CancelTask",
+          "CompileContextPackage",
+          "ConfirmAnnotationRebase",
+          "CreateAnnotation",
+          "CreateIntentContract",
+          "CreateReviewSession",
+          "DenyGrant",
+          "DiagnoseAnnotation",
+          "ExecutePlan",
+          "ImportFolder",
+          "MergeIdentityClusters",
+          "OpenProject",
+          "RefreshContextPackage",
+          "RefreshAssetIndex",
+          "ReopenAnnotation",
+          "RequestGrant",
+          "RequestAnnotationRebase",
+          "RequestTranscript",
+          "RequestUndo",
+          "ResolveConflict",
+          "ReviseIntentContract",
+          "ResumeRecovery",
+          "RetryTask",
+          "ReviewIdentityCandidate",
+          "ReviewNgCandidate",
+          "RunSearch",
+          "SelectRootDeliverable",
+          "SubmitPlan",
+          "UpdateAnnotation",
+          "UpdateCloudDataLevel"
+        ]
+      }
+    },
+    "initialState": {
+      "type": "object"
+    },
+    "eventSequence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "ASSET_DISCOVERED",
+          "ASSET_MARKED_OFFLINE",
+          "ASSET_REJECTED",
+          "ANNOTATION_CREATED",
+          "ANNOTATION_REBASED",
+          "ANNOTATION_REOPENED",
+          "CAPABILITY_SNAPSHOT_UPDATED",
+          "CONTEXT_PACKAGE_COMPILED",
+          "CONTEXT_PACKAGE_INVALIDATED",
+          "DEGRADATION_CHANGED",
+          "GRANT_CREATED",
+          "IDENTITY_CONFLICT_DETECTED",
+          "INTENT_CONTRACT_CREATED",
+          "PATCH_APPLIED",
+          "PATCH_PROPOSED",
+          "PATCH_VERIFIED",
+          "PERMISSION_DECIDED",
+          "PLAN_APPROVED",
+          "PLAN_CREATED",
+          "PLAN_VALIDATED",
+          "PROJECT_DRIFT_DETECTED",
+          "PROJECT_OPEN_REQUESTED",
+          "PROPOSAL_CREATED",
+          "ROOT_DELIVERABLE_SELECTED",
+          "SEARCH_COMPLETED",
+          "SEARCH_FAILED",
+          "SEARCH_REQUESTED",
+          "TASK_CANCEL_REQUESTED",
+          "TASK_PARTIAL",
+          "TASK_QUEUED",
+          "TASK_RECOVERY_REQUIRED",
+          "TASK_RECOVERY_STARTED",
+          "TASK_STARTED",
+          "TASK_SUCCEEDED",
+          "UNDO_REJECTED",
+          "UNDO_REQUESTED"
+        ]
+      }
+    },
+    "finalViewModels": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "AssetInspectorView",
+          "AssetLibraryView",
+          "AuditLogView",
+          "CapabilitySummaryView",
+          "ContextInspectorView",
+          "ExecutionTaskListView",
+          "ExecutionTaskView",
+          "IdentityWorkspaceView",
+          "PermissionRequestView",
+          "PlanDetailView",
+          "ProjectSummaryView",
+          "QualityCandidateListView",
+          "ReviewQueueView",
+          "ReviewWorkspaceView",
+          "SearchResultsView",
+          "SettingsDiagnosticsView"
+        ]
+      }
+    },
+    "errors": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "ADOBE.PREMIERE.PROJECT_DRIFT",
+          "ADOBE.PREMIERE.UNMAPPED",
+          "ASSET.FILE.OFFLINE",
+          "ASSET.FORMAT.UNSUPPORTED",
+          "AUDIT.UNDO.EXPIRED",
+          "CONTEXT.PACKAGE.PROJECT_DRIFT",
+          "CONTEXT.PROJECTION.HASH_MISMATCH",
+          "CONTEXT.ROOT.UNKNOWN",
+          "IDENTITY.MATCH.CONFLICT",
+          "POLICY.CLOUD.BLOCKED",
+          "POLICY.EXECUTION.APPROVAL_REQUIRED",
+          "REVIEW.ANNOTATION.AMBIGUOUS",
+          "REVIEW.ANNOTATION.ORPHANED",
+          "REVIEW.PATCH.VERIFICATION_FAILED",
+          "SEARCH.INDEX.UNMAPPED",
+          "TASK.EXECUTION.PARTIAL",
+          "TASK.RECOVERY.REQUIRED"
+        ]
+      }
+    },
+    "permissionDecisions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "ALLOW",
+          "PLAN_ONLY",
+          "ASK",
+          "DENY"
+        ]
+      }
+    },
+    "auditEntries": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "ASSET_DISCOVERED",
+          "ASSET_MARKED_OFFLINE",
+          "ASSET_REJECTED",
+          "ANNOTATION_CREATED",
+          "ANNOTATION_REBASED",
+          "ANNOTATION_REOPENED",
+          "CAPABILITY_SNAPSHOT_UPDATED",
+          "CONTEXT_PACKAGE_COMPILED",
+          "CONTEXT_PACKAGE_INVALIDATED",
+          "DEGRADATION_CHANGED",
+          "GRANT_CREATED",
+          "IDENTITY_CONFLICT_DETECTED",
+          "INTENT_CONTRACT_CREATED",
+          "PATCH_APPLIED",
+          "PATCH_PROPOSED",
+          "PATCH_VERIFIED",
+          "PERMISSION_DECIDED",
+          "PLAN_APPROVED",
+          "PLAN_CREATED",
+          "PLAN_VALIDATED",
+          "PROJECT_DRIFT_DETECTED",
+          "PROJECT_OPEN_REQUESTED",
+          "PROPOSAL_CREATED",
+          "ROOT_DELIVERABLE_SELECTED",
+          "SEARCH_COMPLETED",
+          "SEARCH_FAILED",
+          "SEARCH_REQUESTED",
+          "TASK_CANCEL_REQUESTED",
+          "TASK_PARTIAL",
+          "TASK_QUEUED",
+          "TASK_RECOVERY_REQUIRED",
+          "TASK_RECOVERY_STARTED",
+          "TASK_STARTED",
+          "TASK_SUCCEEDED",
+          "UNDO_REJECTED",
+          "UNDO_REQUESTED"
+        ]
+      }
+    },
+    "undoOutcome": {
+      "type": "object",
+      "required": [
+        "status",
+        "reasonCode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "COMPENSATION_AVAILABLE",
+            "COMPENSATION_REQUIRED",
+            "EXPIRED",
+            "NOT_APPLICABLE",
+            "RECOVERY_IN_PROGRESS",
+            "REQUIRES_REVIEW"
+          ]
+        },
+        "reasonCode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

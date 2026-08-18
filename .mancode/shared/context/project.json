@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "revision": 2,
+  "trust": "detected",
+  "profile": {
+    "version": "1.0",
+    "projectKind": "unknown",
+    "languages": [
+      "JavaScript/TypeScript"
+    ],
+    "frameworks": [],
+    "sourceRoots": [
+      "apps"
+    ],
+    "manifests": [
+      "package.json"
+    ],
+    "availableValidation": [
+      "npm run test"
+    ],
+    "uiAssets": "none",
+    "browserAutomation": "unavailable",
+    "confidence": "low"
+  },
+  "uiLibrary": null,
+  "detectedAt": "2026-08-14T02:05:24.924Z",
+  "lastOperationId": null
+}

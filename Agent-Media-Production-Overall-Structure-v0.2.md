@@ -1,8 +1,8 @@
 # 本地 Adobe 媒体制作 Agent 整体结构文档
 
-> 文档版本：0.2
-> 日期：2026-08-10
-> 当前阶段：M0A-04 低保真 UI
+> 文档版本：0.2.2
+> 日期：2026-08-13
+> 当前阶段：M0A-08 Tier-1 候选契约沙盒收口
 > 前一版本：[Agent-Media-Production-Overall-Structure-v0.1.md](./docs/archive/Agent-Media-Production-Overall-Structure-v0.1.md)
 > 修订依据：[Agent-Media-Production-Architecture-Review-v0.1.md](./Agent-Media-Production-Architecture-Review-v0.1.md)
 > 关联需求：[Agent-Media-Production-Requirements-v0.2.md](./Agent-Media-Production-Requirements-v0.2.md)
@@ -27,6 +27,10 @@
 | 11 | 第 10 节 Fixture 改为「场景 × 实体」二维结构 | H6 |
 | 12 | 新增 `docs/decisions/` 决策记录机制 | M6 |
 | 13 | 将 M4 AE 确定性布局原语、坐标边界和降级策略纳入 Tier-2 Capability 规划 | 用户确认 |
+| 14 | 新增 Adobe Observation Pipeline、证据来源分层和同快照一致性协议；S1/S2 拆分为 Observation 与 Mutation 子门禁 | 2026-08-13 调查 |
+| 15 | Observation Tier-1 元模型与宿主 Tier-2 字段分离；ViewModel 增加 `snapshotId` 与 `evidenceRefs` | 2026-08-13 调查 |
+| 16 | 引入 Canonical 编辑时空世界模型、`TemporalLocus`、`rootDeliverableId`、`ContextCompiler` 与多模态 `ContextPackage` | [ADR-015](./docs/decisions/ADR-015.md) |
+| 17 | 将关系型批注、Anchor Rebase、Review Session 与 Patch 写后验证纳入产品闭环 | [CR-2026-001](./docs/changes/CR-2026-001-Editorial-World-Model-and-Review-Loop.md) |
 
 ## 1. 文档目标
 
@@ -129,11 +133,15 @@ Mock 原则：
 
 沿用 v0.1 第 3 节，无变更。
 
-**本应用负责**：本地素材导入索引组织、多媒体浏览、自然语言搜索、分析结果展示、人机协同审核、EditPlan 与 MotionPlan 生成、权限确认与副作用预览、调用 Adobe 适配器、任务进度日志审计冲突与有限撤销。
+**本应用负责**：本地素材导入索引组织、多媒体浏览、自然语言搜索、分析结果展示、Intent Contract、编辑时空世界模型、任务相关上下文编译、人机协同审核、关系型批注、EditPlan 与 MotionPlan 生成、Patch 再规划、权限确认与副作用预览、调用 Adobe 适配器、任务进度日志审计冲突与有限撤销。
 
 **Adobe 负责**：Premiere 多轨时间线、实际剪辑转场调色混音、AE 合成图层关键帧表达式、最终项目状态、人工精剪与动效细化。
 
 **本应用不提供**：自研 NLE、自研多轨时间线、自研关键帧编辑器、自研调色混音台、用 UI 假装完成 Adobe 不支持的写操作。
+
+Adobe 作为外部权威事实来源并不意味着 Core Host 可以只信任一张截图或一段 DOM JSON。任何自动写入都必须先通过 Observation Pipeline 获取同一工程状态的结构和正式渲染证据；写后再观测验证。ShadowStudio 保存的是带来源的外部状态快照、推理和审计，不接管 Premiere 时间线或 AE Comp 的编辑事实所有权。
+
+批注工作区同样不改变此边界。它只在 Adobe 正式证据上创建时间、空间、对象和关系锚点，并把反馈编译为待批准 Patch；真正的剪辑、关键帧、效果和混音仍在 Premiere/AE 中发生。
 
 ## 4. 物理架构与进程映射
 
@@ -220,11 +228,77 @@ flowchart LR
     CORE --> LLM["LLM API"]
     CORE --> PRB["P4 Premiere UXP Bridge"]
     CORE --> AEB["P5 AE Script Runner"]
+    CORE --> EVIDENCE["Observation + Evidence Store"]
     PRB --> PREMIERE["Premiere Pro 2025"]
     AEB --> AFTEREFFECTS["After Effects 2025"]
+    PRB --> EVIDENCE
+    AEB --> EVIDENCE
 ```
 
 UI 只表达用户意图和展示投影状态。UI 不直接调用模型、Adobe、文件系统、数据库或云 API。
+
+### 4.6 Adobe Observation Pipeline
+
+Premiere 和 AE 保持各自宿主协议，但共享同一条观测编排：
+
+```mermaid
+flowchart LR
+    CTX["Capture Context S0"] --> STRUCT["Direct Structure"]
+    STRUCT --> GEOM["Geometry Evaluation (AE)"]
+    STRUCT --> MEDIA["Decoded Media (按需)"]
+    GEOM --> RENDER["Adobe Render Evidence"]
+    MEDIA --> RENDER
+    RENDER --> CTX2["Capture Context S1"]
+    CTX2 --> CHECK{"Fingerprint / Digest 一致?"}
+    CHECK -->|是| SNAP["Immutable Observation Snapshot"]
+    CHECK -->|否| DRIFT["PROJECT_DRIFT / Evidence Invalidated"]
+    SNAP --> INFER["Inference (可选)"]
+    SNAP --> PLAN["EditPlan / MotionPlan"]
+```
+
+规则：
+
+- `DIRECT_STRUCTURE`、`GEOMETRY_EVALUATION`、`DECODED_MEDIA`、`RENDER_EVIDENCE`、`INFERENCE` 和 `UNKNOWN` 是不同 provenance，不得互相冒充。
+- 所有证据绑定 `snapshotId + projectFingerprint + hostObjectId + hostTime`；AE Layer 证据按需再绑定 `layerId`。
+- Premiere 的正式当前画面候选路径是 `Exporter.exportSequenceFrame()`；源媒体截图不能替代最终序列帧。
+- AE 的正式当前画面候选路径是 Render Queue 单帧或受控副本上的 `aerender`；`sourceRectAtTime()`/Transform 只属于结构或近似几何。
+- AE 单层诊断必须保留 Dependency Closure，禁止把简单 Solo 的结果当作最终视觉真相。
+- S1A/S2A 只读观测通过前，对应 S1B/S2B Mutation Capability 保持 `PLAN_ONLY` 或 `DISABLED`。
+- Observation Snapshot 是外部状态证据，不是用于恢复工程的 Adobe 快照；二者在契约、存储和 UI 文案中必须区分。
+
+### 4.7 编辑时空世界模型与 Context Pipeline
+
+Observation Snapshot 解决“某一工程状态里有什么、在什么位置、最终画面/声音是什么”；它本身还不足以让 Agent 像人类后期一样理解全片。Core Host 必须把 Premiere/AE Observation、媒体证据和影视语义编译为统一的 Canonical 时空图：
+
+```mermaid
+flowchart LR
+    INTENT["Intent Contract"] --> COMPILER["ContextCompiler"]
+    OBS["Premiere / AE Observation"] --> WORLD["Spatiotemporal World Snapshot"]
+    MEDIA["Transcript / Audio / Media Evidence"] --> WORLD
+    SEM["Scene / Shot / Story Beat Inference"] --> WORLD
+    WORLD --> COMPILER
+    LOCUS["TemporalLocus"] --> COMPILER
+    ANNO["Open Annotations"] --> COMPILER
+    COMPILER --> SUB["Task-Relevant Subgraph"]
+    SUB --> PKG["ContextPackage"]
+    PKG --> TXT["Text"]
+    PKG --> JSON["JSON / Table"]
+    PKG --> VIS["Frame / Overlay / Video"]
+    PKG --> AUD["Audio / ASR"]
+    PKG --> PLAN["EditPlan / MotionPlan / Patch"]
+```
+
+架构不变量：
+
+- Canonical Snapshot 是机器事实来源；文字、表格、正式帧、Overlay、视频和音频只是同一 Snapshot 的投影。
+- `TemporalLocus` 是一级值对象，至少包含绝对时间、相对进度、层级位置、语义位置、事件 delta 和多尺度前后邻域。
+- `rootDeliverableId` 明确“全片”指哪个 Master Sequence/交付物。缺失时只能报告当前 Sequence/Comp 内位置，不得声称知道全片进度。
+- 变速、倒放、Time Remap、Stretch、Nested Sequence、Dynamic Link 和 Precomp 使用版本化分段时间映射，不假设线性。
+- LLM 默认只接收 L0 常驻摘要和 L1 任务子图；轨道、Layer、Property、帧、视频和音频通过 L2 工具按需展开，L3 完整工件只用于审计。
+- 每个投影重复携带 `packageId`、`snapshotId`、fingerprint、宿主对象/时间、证据 ID、生成器版本、Hash 和 canonical digest。
+- 禁止跨 Snapshot 静默拼接。任一投影漂移时整个 Context Package 返回 `PROJECT_DRIFT`。
+
+完整定义见 [编辑时空世界模型 v0.1](./docs/architecture/Editorial-Spatiotemporal-World-Model-v0.1.md)。
 
 ## 5. 分层架构
 
@@ -246,12 +320,16 @@ v0.1 把命令侧与查询侧混在一起，导致 ViewModel 生产者未定义�
 - Skill Registry：工具渐进披露，管理 L0 至 L3 四层可见性。
 - Task Runner：长任务状态机驱动。
 - Undo Coordinator：复合撤销与补偿编排。
+- Observation Coordinator：编排 Adobe 捕获前后 fingerprint、结构读取、正式渲染/源媒体证据、Unknown、证据封装与 `PROJECT_DRIFT` 判定。
+- World Model Builder：把宿主结构、时间映射、影视语义和 Evidence 组织为不可变 Canonical 时空图。
+- ContextCompiler：根据 Intent、任务、`TemporalLocus`、开放批注、Capability 和预算生成任务相关 `ContextPackage`。
+- Review/Patch Coordinator：验证批注 Anchor、诊断对象/关系、生成 Patch Proposal，并在写后 Observation 通过后推进到 `VERIFIED`。
 - Provider 调度。
 
 **查询侧**：
 
 - Projector：订阅 Journal 事件，构建 SQLite 物化投影。投影更新与 journal 追加**必须在同一事务内提交**。
-- Query Service：只从投影读取，产出 ViewModel。不访问领域聚合，不产生副作用。
+- Query Service：只从投影读取，产出 ViewModel。不访问领域聚合，不产生副作用；Observation 的不可变索引和证据引用进入投影后由此读取。
 
 **横切**：
 
@@ -261,7 +339,7 @@ v0.1 把命令侧与查询侧混在一起，导致 ViewModel 生产者未定义�
 
 ### 5.3 Domain Layer（P2）
 
-**职责**：Project、Asset、SearchResult、Transcript、Identity、Plan、Step、Execution、Permission、Journal、Undo、Conflict、Artifact 的业务实体、不可变值对象、状态机、规则和事件。
+**职责**：Project、Asset、SearchResult、Transcript、Identity、IntentContract、Plan、Step、Execution、Permission、Journal、Undo、Conflict、Artifact、ObservationSnapshot、SpatiotemporalWorldSnapshot、TemporalLocus、ContextPackage、EvidenceArtifact、InferenceResult、Annotation、ReviewSession 和 Patch 的业务实体、不可变值对象、状态机、规则和事件。
 
 **新增**：**Policy Kernel**。纯函数 `decide(action, executionMode, cloudLevel, context) -> Decision`，无 IO。决策矩阵作为数据从 `contracts/policy/matrix.json` 注入，不硬编码在代码里。
 
@@ -271,11 +349,12 @@ Domain Layer 不依赖 React、Tauri、Electron、Node、Python 或 Adobe SDK。
 
 ### 5.4 Ports Layer（P2）
 
-v0.1 把领域仓储、外部能力和平台设施平铺在一层，且缺少读侧端口。本版按性质分为五类。
+v0.1 把领域仓储、外部能力和平台设施平铺在一层，且缺少读侧端口。本版按性质分为六类。
 
 | 类别 | 语义 | 可被 Application 用例依赖 | 端口 |
 | --- | --- | --- | --- |
 | Query Port | 读投影，无副作用 | 是（仅查询侧） | `ProjectionQueryPort` |
+| Observation Port | 读取外部权威状态并生成可审计证据；对用户工程必须只读 | 是（经 Observation Coordinator） | `PremiereObservationPort`、`AfterEffectsObservationPort`、`MediaEvidencePort` |
 | Effect Port | 产生外部副作用 | 是（仅命令侧） | `ModelProvider`、`LLMProvider`、`ExecutionProvider`、`PremiereProvider`、`AfterEffectsProvider`、`RenderProvider`、`FileSystemProvider` |
 | Capability Port | 报告能力与降级 | 是 | `CapabilityPort` |
 | Store Port | 持久化权威事实 | 是（受限） | `JournalStore`、`SnapshotStore`、`GrantStore`、`CompensationRegistry` |
@@ -287,9 +366,11 @@ v0.1 中的 `ProjectProvider`、`AssetProvider`、`SearchProvider`、`Transcript
 
 ### 5.5 Adapters Layer
 
-Adapter 把外部协议转为领域契约：Local File、SQLite、LLM API、Python Model Worker、Premiere UXP、AE ExtendScript、`afterfx`、`aerender`、Mock。
+Adapter 把外部协议转为领域契约：Local File、SQLite、LLM API、Python Model Worker、Premiere UXP、AE ExtendScript、`afterfx`、`aerender`、FFprobe/FFmpeg 媒体取证、Mock。
 
-Adapter 负责超时、重试、版本握手和错误归一化。Adapter 不决定产品权限和业务规则。
+Adapter 负责超时、重试、版本握手和错误归一化。Observation Adapter 还必须保留宿主原生对象 ID 与时间表示、返回证据 provenance、显式 Unknown，并证明捕获前后状态一致；它不得把模型推理写成宿主事实。Adapter 不决定产品权限和业务规则。
+
+Premiere/AE 原生插件只提供宿主状态、原生 ID/时间、AE 空间矩阵、Premiere 序列画面/音频候选、跳转和受控执行。它们不拥有 Canonical World Graph、ContextCompiler、Intent、批注、权限、计划或审计状态。
 
 错误归一化规则：Adapter 只能把外部错误映射到 `contracts/errors/catalog.json` 中已存在的码。映射不到时使用 `<DOMAIN>.<SUBSYSTEM>.UNMAPPED` 并进诊断，不得自造码。
 
@@ -397,6 +478,13 @@ v0.1 的所有权表存在同一状态两个所有者的问题。本版引入三
 | **Undo 栈与 Undo Token** | 权威事实 | Journal |
 | **Undo 编排** | —— | Undo Coordinator |
 | **Adobe 快照索引** | 权威事实 | `SnapshotStore` |
+| **Adobe Observation Snapshot 索引** | 权威事实 | Journal / `ObservationStore` |
+| **证据工件 metadata 与哈希** | 权威事实 | Journal / `EvidenceStore` |
+| **Observation / Evidence ViewModel** | 派生投影 | Projector |
+| **Intent Contract、Annotation、Review Session 与 Patch 状态** | 权威事实 | Journal |
+| **Canonical World Snapshot、Temporal Graph 与 Spatial Graph 索引** | 权威事实 | Journal / `WorldSnapshotStore` |
+| **Context Package metadata、投影 Hash 与编译清单** | 权威事实 | Journal / `ContextStore` |
+| **Context Package ViewModel 与 Review ViewModel** | 派生投影 | Projector |
 | 模型缓存与推理会话 | 瞬态 | Model Worker |
 | Premiere / AE 连接状态 | 瞬态 | 对应 Host Adapter |
 | Adobe 工程最终状态 | 权威事实 | Premiere / AE（外部） |
@@ -425,6 +513,7 @@ v0.2 新增。至少五个运行时需要共享同一套契约：Rust Core Host�
 | 错误码目录 | `errors/catalog.json` |
 | 权限决策矩阵 | `policy/matrix.json` |
 | Plan canonicalization 规范与测试向量 | 规范文本 + 向量集 |
+| Observation Snapshot、Evidence Reference、Inference、Unknown、Intent Contract、TemporalLocus、Context Package、Annotation、Review Session 元模型 | JSON Schema draft 2020-12 |
 
 由 `contracts/` 生成：TypeScript 类型、Rust serde 结构、Python 模型、UXP 侧运行时校验器。
 
@@ -442,10 +531,10 @@ v0.1 把 Adobe Capability 列为 UI-6 冻结项，但 Capability 结论要等 M0
 
 | 级别 | 内容 | 冻结时机 |
 | --- | --- | --- |
-| **Tier-1**（能力无关） | Command、Event、Error、Task State、Permission Decision、ViewModel、Plan Schema 的能力无关部分、CapabilityDescriptor **元模型** | UI-6 |
-| **Tier-2**（能力绑定） | 具体能力条目集合、`supportedTasks` 取值、dry-run 与补偿支持位、Premiere/AE 任务清单、AE 布局坐标空间与 Transform 冲突策略、时间轴约束、降级工件类型 | M0B（S1/S2/S3 后） |
+| **Tier-1**（能力无关） | Command、Event、Error、Task State、Permission Decision、ViewModel、Plan Schema 的能力无关部分、CapabilityDescriptor **元模型**；Observation、Evidence、Inference、Unknown、Intent Contract、TemporalLocus、Context Package、Annotation、Review Session 的宿主中立元模型 | UI-6 |
+| **Tier-2**（能力绑定） | 具体能力条目集合、`supportedTasks` 取值、dry-run 与补偿支持位；Premiere Track/TrackItem/Component/Marker/Sequence Render/Audio 字段；AE Comp/Layer/Property/Matrix/Geometry/Render 字段；时间/空间映射、误差门槛、查询能力和降级工件类型 | M0B（S1A/S1B、S2A/S2B、S3、S9 后） |
 
-CapabilityDescriptor 元模型指「如何描述一项能力」，不是「有哪些能力」。前者在 UI-6 可以冻结，后者必须等 Spike 证据。
+CapabilityDescriptor 元模型指「如何描述一项能力」，不是「有哪些能力」。Observation 与 Context 元模型同理：Tier-1 可以冻结 `snapshotId`、宿主、对象引用、`rootDeliverableId`、`TemporalLocus`、provenance、evidenceRefs、unknowns、consistency 和投影绑定的形状，但具体 Premiere/AE 字段和实际可读能力必须等 Spike 证据。
 
 M4 规划的 `ae.layout.*` 原语包括对齐、等距分布、固定行列网格、Cell 适配、统一尺寸、固定间距和 Comp 居中。它们的具体任务 ID、参数枚举、2D/父级/3D 坐标支持、关键帧/表达式冲突策略、回读字段与误差门槛均属于 Tier-2，必须由 S2 Fixture 证明后进入 Capability Matrix；未通过项只能为 `PLAN_ONLY` 或 `DISABLED`。
 
@@ -520,10 +609,12 @@ result
 ```text
 viewVersion
 sourceRevisionId
+snapshotId（展示 Adobe 外部状态时必填）
+evidenceRefs
 degradationFlags
 ```
 
-`sourceRevisionId` 让 UI 展示的每个结果可回指 revision，是「相同查询、相同索引 revision、相同配置必须返回可复现排序」这项要求在读路径上的落地手段。
+`sourceRevisionId` 让 UI 展示的每个结果可回指本地 revision，是「相同查询、相同索引 revision、相同配置必须返回可复现排序」这项要求在读路径上的落地手段。`snapshotId` 与 `evidenceRefs` 让涉及 Adobe 当前状态的画面、结构、几何、Unknown 和模型判断回指同一次观测；不涉及 Adobe 状态时 `snapshotId` 可以为 `null`，但 `evidenceRefs` 仍使用空数组而不是省略。
 
 ### 8.7 UI 动作轨迹
 
@@ -546,7 +637,7 @@ Actor、Subject、Command ID、Correlation ID、Before/After 摘要、权限结�
 
 ## 9. 目标工程结构
 
-当前阶段只定义目录，除 `contracts/`、`fixtures/`、`docs/` 和契约沙盒外不创建实际工程。
+下列目录是目标工程结构。当前已经建立 `contracts/`、`fixtures/`、`docs/` 与 `apps/contract-sandbox/` 候选实现；`crates/`、桌面应用、Worker、Bridge 和真实 Adapter 尚未创建。
 
 ```text
 /
@@ -556,6 +647,8 @@ Actor、Subject、Command ID、Correlation ID、Before/After 摘要、权限结�
 │  │  ├─ event/
 │  │  ├─ viewmodel/
 │  │  ├─ plan/
+│  │  ├─ observation/
+│  │  ├─ evidence/
 │  │  ├─ error/
 │  │  └─ fixture/
 │  ├─ enums/
@@ -570,6 +663,7 @@ Actor、Subject、Command ID、Correlation ID、Before/After 摘要、权限结�
 │  ├─ app-core/               # 命令侧 + 查询侧
 │  ├─ ports/
 │  ├─ capability-registry/
+│  ├─ observation-coordinator/
 │  ├─ skill-registry/
 │  ├─ core-host/              # 可内嵌或作为 sidecar
 │  └─ adapters/
@@ -579,6 +673,7 @@ Actor、Subject、Command ID、Correlation ID、Before/After 摘要、权限结�
 │     ├─ model-worker/
 │     ├─ premiere/
 │     ├─ after-effects/
+│     ├─ media-evidence/
 │     ├─ render/
 │     └─ mock/
 ├─ apps/
@@ -593,6 +688,8 @@ Actor、Subject、Command ID、Correlation ID、Before/After 摘要、权限结�
 ├─ fixtures/
 │  ├─ catalog.json
 │  └─ <scenario>/<entity>.json
+├─ artifacts/
+│  └─ observation/              # 正式运行时证据；M0A 不创建真实工件
 ├─ tests/
 │  ├─ contract/
 │  ├─ policy-exhaustive/      # 权限矩阵穷举
@@ -607,6 +704,7 @@ Actor、Subject、Command ID、Correlation ID、Before/After 摘要、权限结�
    ├─ decisions/              # ADR
    ├─ ui/
    ├─ contracts/
+   ├─ spikes/
    └─ verification/
 ```
 
@@ -642,6 +740,14 @@ fixtures/
 ├─ low-confidence/
 ├─ identity-conflict/
 ├─ project-drift/
+├─ premiere-observation/
+├─ ae-observation/
+├─ context-package/
+├─ temporal-locus/
+├─ review-annotation/
+├─ annotation-rebase/
+├─ patch-conflict/
+├─ evidence-unknown/
 ├─ task-partial/
 ├─ cancel-and-recover/
 ├─ undo-expired/
@@ -650,7 +756,7 @@ fixtures/
 
 ### 10.2 Fixture 内容要求
 
-每个 Fixture 必须包含场景说明、输入命令、初始状态、事件序列、最终 ViewModel、错误码、权限结果、Audit Entry、Undo 或不可撤销原因。
+每个 Fixture 必须包含场景说明、输入命令、初始状态、事件序列、最终 ViewModel、错误码、权限结果、Audit Entry、Undo 或不可撤销原因。涉及 Adobe 的 Fixture 还必须包含 `snapshotId`、fingerprint、`rootDeliverableId` 或缺失原因、`TemporalLocus`、宿主对象/时间引用、evidence refs、Unknown、捕获前后摘要和预期一致性状态。涉及审核的 Fixture 还必须包含 Annotation Anchor、锚点状态、Review Session、Patch 状态与写后验证结果。
 
 这九项由 `contracts/schemas/fixture/` 定义为 Schema 并强制校验，不依赖人工检查。
 
@@ -684,6 +790,9 @@ UI 信息架构、页面地图、左侧资源树、中央工作区视图、右�
 | UI 只消费 Tier-1 契约 | 8.2 |
 | 枚举展示文案走 i18n 映射，不做大小写转换 | 8.3 |
 | 每个列表与详情视图必须展示或可追溯 `sourceRevisionId` | 8.6 |
+| 展示 Adobe 当前状态的 ViewModel 必须可追溯 `snapshotId`、`evidenceRefs`、一致性和 Unknown | 4.6、8.6 |
+| Agent 与 Review ViewModel 必须展示当前 Host/根交付物位置、开放批注和 Context Package 完整性 | 4.7 |
+| 审核中央区域只能是证据播放器、只读位置/邻域导航和 Annotation Overlay，不得演化为时间线或关键帧编辑器 | 产品边界 |
 | 帧率相关时间表示只能出现在展示层格式化函数中 | D9 |
 | 错误展示只依据错误码目录，不解析异常字符串 | 8.3 |
 
@@ -695,6 +804,7 @@ UI 信息架构、页面地图、左侧资源树、中央工作区视图、右�
 - 全部直角，`border-radius: 0`；深灰黑白为基础色；蓝青表选中可执行、琥珀表等待确认、红色表失败与破坏性操作；禁止用颜色作为唯一状态表达。
 - 计划视图使用阶段列表，不使用自由画布，不模拟时间线。
 - 素材预览的事件标尺不是剪辑时间线，不显示轨道、片段修剪、转场或关键帧。
+- Review 工作区使用正式帧/短视频、ID/Geometry Overlay、位置条、只读邻域证据和问题列表；批注可以锚定时间、对象和关系，但不提供直接修剪或关键帧操作。
 - 人物视图必须避免「系统已经实名识别」的暗示，保留 Unknown 与人工复核。
 - NG 一律使用「候选」措辞。
 - 执行权限与云数据权限是两个独立入口。
@@ -771,6 +881,7 @@ UI 信息架构、页面地图、左侧资源树、中央工作区视图、右�
 
 - 关键用户流程可完整走通。
 - Fixture 全部通过契约 Schema 校验（CI）。
+- Adobe Observation Fixture 能回放结构、渲染证据、Unknown 与 `PROJECT_DRIFT`，不把推理冒充宿主事实。
 - **权限流程使用真实 Policy Kernel**（2.4），非模拟结果。
 - 沙盒依赖白名单检查通过。
 - 无阻断级交互问题。
@@ -826,7 +937,10 @@ UI 信息架构、页面地图、左侧资源树、中央工作区视图、右�
 
 ### Gate E Tier-2 契约冻结（M0B 后）
 
-- S1、S2、S3 结论已录入 Capability Matrix。
+- S1A、S1B、S2A、S2B、S3 结论已录入 Capability Matrix。
+- S9 ContextCompiler、TemporalLocus、Annotation Rebase 和多模态完整性结论已录入 Capability Matrix。
+- S1A/S2A Observation 通过证据先于对应 Mutation；未通过的宿主观测不得启用写能力。
+- Premiere/AE 已证明字段、正式渲染路径、Unknown、误差门槛和版本差异已冻结。
 - 未通过项在 UI 中有对应降级路径且已演示。
 - Tier-2 变更未触发 UI 语义变更。
 
@@ -858,10 +972,11 @@ M0A 必须建立的 ADR：
 | ADR-008 | Tauri 2 与 Electron 的最终选择 | `PROPOSED`，推迟到 Gate E |
 | ADR-009 | 保留完整 V1 UI 基线并分阶段实现 | `ACCEPTED` |
 | ADR-010 | 云 LLM Provider 最小统一协议 | `PROPOSED`，推迟到 Gate D |
-| ADR-011 | Premiere UXP 实际可用写 API | 待 S1 |
-| ADR-012 | AE 任意脚本与模板脚本的审批边界 | 待 S2 |
+| ADR-011 | Premiere UXP Observation、最终帧与实际可用写 API | 待 S1A/S1B |
+| ADR-012 | AE Composition Observation、正式渲染、任意脚本与模板脚本审批边界 | 待 S2A/S2B |
 | ADR-013 | 内部标注数据集、评测脚本、阈值与责任人 | 待定 |
 | ADR-014 | 项目密钥采用 DPAPI/CNG、TPM 包装或其他 | 待 S7 |
+| ADR-015 | Canonical 编辑时空世界模型与多模态 Context Package | `ACCEPTED` |
 
 ADR-008 因 ADR-001 的壳解耦决策，不再阻塞架构，可安全推迟到 M0B。
 
@@ -876,11 +991,12 @@ Tier-1 与 Tier-2 契约冻结后进入功能实现。
 5. 搜索与素材浏览。
 6. ASR、时间轴与 NG。
 7. 人物、声纹与 Active Speaker。
-8. Premiere Adapter。
-9. After Effects Adapter。
-10. LLM Provider 与 Agent Planning。
-11. Undo、Compensation 与 Project Drift。
-12. 安装、升级、诊断与发布。
+8. Premiere Observation Adapter，通过后再接 Premiere Mutation Adapter。
+9. After Effects Observation Adapter，通过后再接 AE Mutation/Render Adapter。
+10. World Model Builder、ContextCompiler、Intent 与 Review/Patch Coordinator。
+11. LLM Provider 与 Agent Planning。
+12. Undo、Compensation 与 Project Drift。
+13. 安装、升级、诊断与发布。
 
 每接入一个模块：
 
@@ -909,6 +1025,15 @@ Mock Contract Test
 | 撤销承诺过强 | UI 显示补偿、快照、过期和不可撤销 | 补 Undo 所有权与端口 |
 | 人物误识别 | 匿名、Unknown、置信度和人工锁定 | 不变 |
 | 后续真实接入重写 UI | Tier-1/Tier-2 分级 + 同 Port | 由「同 Port」升级为「同 Port + 能力集合外置」 |
+| Agent 只知道结构参数却误判最终画面 | Observation Pipeline 分离结构、几何、源媒体、正式渲染与推理 | 本版新增 |
+| 结构 JSON 与截图来自不同工程状态 | S0/S1 fingerprint、对象 digest、证据哈希与 `PROJECT_DRIFT` | 本版新增 |
+| Agent 只看到当前局部，不理解全片位置和前后关系 | `rootDeliverableId`、`TemporalLocus`、多尺度邻域与任务相关子图 | 本版新增 |
+| 完整工程一次塞入 Prompt 导致上下文失控 | ContextCompiler L0-L3、预算和按需查询 | 本版新增 |
+| JSON、帧、视频或音频跨 Snapshot 拼接 | 每个投影重复绑定 Snapshot/Fingerprint/Hash/Canonical Digest | 本版新增 |
+| 批注在工程变化后错绑对象 | Anchor 状态、显式 Rebase、`STALE/AMBIGUOUS/ORPHANED`，禁止静默重绑 | 本版新增 |
+| Adapter 成功被误当成修改完成 | Patch 只有写后 Observation 和正式渲染通过才进入 `VERIFIED` | 本版新增 |
+| 未公开宿主字段被猜测 | Tier-2 Capability Probe + `UNKNOWN` | 本版新增 |
+| AE Solo 诊断破坏 Matte/Adjustment/Camera 等依赖 | Dependency Closure + 受控诊断副本 | 本版新增 |
 | 时间精度累积误差 | D9 禁止帧率表示越层 | 本版新增 |
 | 桌面壳选型变更导致返工 | Core Host 与壳解耦，支持内嵌与 sidecar 两种装配 | 本版新增 |
 
@@ -924,8 +1049,9 @@ Mock Contract Test
 6. 线框图清单。
 7. `fixtures/catalog.json` 覆盖矩阵与 Fixture 集。
 8. 契约沙盒工程。
-9. `docs/decisions/` 中 ADR-001 至 ADR-014。
+9. `docs/decisions/` 中 ADR-001 至 ADR-015（ADR-011 至 ADR-014 仍按对应 Spike 待建立）。
 10. Tier-1 契约冻结清单。
+11. 编辑时空世界模型、批注/Patch 闭环与开源项目审计设计文档。
 
 **不交付**：
 
@@ -938,13 +1064,16 @@ Mock Contract Test
 
 ## 18. 当前进度与下一阶段
 
-Gate A 已通过，M0A-02 信息架构、M0A-03 Tier-1 契约目录设计和 M0A-04 静态低保真 UI 已进入评审。当前产物包括：
+Gate A 已通过，M0A-04 已获评审接受；M0A-06 高保真关键页、M0A-07 Fixture 设计与 M0A-08 契约沙盒已经形成可评审产物。当前产物包括：
 
-1. ADR-001 至 ADR-010、V1 范围基线与 CR 模板。
+1. ADR-001 至 ADR-010、ADR-015、V1 范围基线、CR 模板与 CR-2026-001。
 2. 页面地图、注册式导航、工作区、检查器和状态槽位规范。
-3. Tier-1 契约对象、目录、版本、生产者与消费者设计。
-4. 覆盖完整 V1 页面和非 Happy Path 的可交互低保真 UI。
+3. Tier-1 契约对象、目录、版本、生产者与消费者设计，以及 `PRE_FREEZE` 候选 `contracts/` 真源。
+4. 覆盖完整 V1 页面和非 Happy Path 的可交互高保真 UI。
+5. 15 个固定场景、97 份 Schema 校验 Fixture、Policy Kernel、Mock Adapter 与浏览器契约沙盒。
+6. S1A Premiere 与 S2A AE Observation 的 `DESIGN_ONLY / NOT_STARTED` Spike 设计。
+7. Canonical 世界模型、Context Package、关系型批注与 Patch 闭环的 `DESIGN_BASELINE / NOT_IMPLEMENTED` 规范。
 
-评审通过后进入 M0A-05 视觉系统，再推进高保真关键页、Fixture Catalog、契约沙盒和 Tier-1 冻结。`contracts/` 真源、codegen 与运行时代码尚未在本阶段创建。
+下一步评审 M0A-06/M0A-07/M0A-08，并由 M0A-09 把 Intent、TemporalLocus、Context Package、Annotation、Review Session 与 Patch 元模型纳入候选真源，同时补齐 D1-D10 守卫、canonicalization 向量和 Gate D 冻结证据。当前候选契约仍为 `PRE_FREEZE`；真实 Observation Adapter、World Model Builder、ContextCompiler、Adobe 插件、桌面宿主、数据库和证据工件尚未创建。
 
-以上属于 M0A。Tier-1 契约冻结前不开始 M0B 技术 Spike 或任何真实功能开发；M0B 通过并冻结 Tier-2 后才进入第 15 节的真实功能接入。
+以上属于 M0A。Tier-1 契约冻结前不开始 M0B 实机 Spike 或任何真实功能开发；M0B 按 S1A → S1B、S2A → S2B、S3 与 S9 执行，通过并冻结 Tier-2 后才进入第 15 节的真实功能接入。

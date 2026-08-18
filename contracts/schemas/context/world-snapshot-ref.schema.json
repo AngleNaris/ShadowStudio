@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/context/world-snapshot-ref.schema.json",
+  "title": "ShadowStudio World Snapshot Reference Candidate",
+  "type": "object",
+  "required": [
+    "snapshotId",
+    "projectFingerprint",
+    "hostObjectId",
+    "captureEpoch"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "snapshotId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "projectFingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "hostObjectId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "captureEpoch": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

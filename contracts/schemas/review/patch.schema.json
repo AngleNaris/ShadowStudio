@@ -1,0 +1,342 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/review/patch.schema.json",
+  "title": "ShadowStudio Patch Candidate",
+  "type": "object",
+  "required": [
+    "patchId",
+    "schemaVersion",
+    "reviewSessionId",
+    "annotationRefs",
+    "status",
+    "baseSnapshotId",
+    "baseProjectFingerprint",
+    "contextPackageRef",
+    "planHash",
+    "targetRefs",
+    "proposalDiff",
+    "approval",
+    "application",
+    "verification",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "patchId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schemaVersion": {
+      "const": "patch/0.1"
+    },
+    "reviewSessionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "annotationRefs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "OPEN",
+        "DIAGNOSED",
+        "PATCH_PROPOSED",
+        "APPROVED",
+        "APPLIED",
+        "VERIFIED",
+        "REOPENED",
+        "REJECTED",
+        "STALE",
+        "AMBIGUOUS",
+        "RECOVERY_REQUIRED",
+        "PROJECT_DRIFT"
+      ]
+    },
+    "baseSnapshotId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "baseProjectFingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "contextPackageRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "planHash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "targetRefs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "proposalDiff": {
+      "type": "object",
+      "required": [
+        "summary",
+        "sideEffects",
+        "unknowns"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sideEffects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "unknowns": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "approval": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "actor",
+            "planHash",
+            "approvedAt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "actor": {
+              "$ref": "https://shadowstudio.local/contracts/schemas/common/actor.schema.json"
+            },
+            "planHash": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "approvedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      ]
+    },
+    "application": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "adapterReportedSuccess",
+            "appliedAt",
+            "resultSnapshotId",
+            "resultProjectFingerprint"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "adapterReportedSuccess": {
+              "type": "boolean"
+            },
+            "appliedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "resultSnapshotId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "resultProjectFingerprint": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            }
+          }
+        }
+      ]
+    },
+    "verification": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "observationRef",
+            "snapshotId",
+            "projectFingerprint",
+            "evidenceRefs",
+            "diffSatisfied",
+            "expectedOutcomeSatisfied",
+            "protectedConstraintsSatisfied",
+            "unresolvedUnknowns",
+            "temporaryResourcesReleased",
+            "verifiedAt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "observationRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "snapshotId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "projectFingerprint": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$"
+            },
+            "evidenceRefs": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "diffSatisfied": {
+              "type": "boolean"
+            },
+            "expectedOutcomeSatisfied": {
+              "type": "boolean"
+            },
+            "protectedConstraintsSatisfied": {
+              "type": "boolean"
+            },
+            "unresolvedUnknowns": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "temporaryResourcesReleased": {
+              "type": "boolean"
+            },
+            "verifiedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      ]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "APPROVED",
+              "APPLIED",
+              "VERIFIED"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "approval": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "APPLIED",
+              "VERIFIED"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "application": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "VERIFIED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "application": {
+            "properties": {
+              "adapterReportedSuccess": {
+                "const": true
+              }
+            }
+          },
+          "verification": {
+            "type": "object",
+            "properties": {
+              "diffSatisfied": {
+                "const": true
+              },
+              "expectedOutcomeSatisfied": {
+                "const": true
+              },
+              "protectedConstraintsSatisfied": {
+                "const": true
+              },
+              "unresolvedUnknowns": {
+                "maxItems": 0
+              },
+              "temporaryResourcesReleased": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

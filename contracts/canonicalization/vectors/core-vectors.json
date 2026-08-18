@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "canonicalizationVersion": "1",
+  "algorithm": "SHADOWSTUDIO_CANONICAL_JSON_V1",
+  "vectors": [
+    {
+      "vectorId": "object-key-order",
+      "input": {
+        "zebra": 2,
+        "alpha": 1,
+        "middle": {
+          "z": false,
+          "a": true
+        }
+      },
+      "canonical": "{\"alpha\":1,\"middle\":{\"a\":true,\"z\":false},\"zebra\":2}",
+      "sha256": "sha256:eb604450bc86dc7456f2fe7a3ec15282c29d41e5c6a737e0b6c402e91e8c3d46"
+    },
+    {
+      "vectorId": "unicode-nfc",
+      "input": {
+        "label": "Café",
+        "chinese": "城市与人"
+      },
+      "canonical": "{\"chinese\":\"城市与人\",\"label\":\"Café\"}",
+      "sha256": "sha256:f54d7bbb98b2098bfec71bd9f609cce9e2f141231a97e06230b22f6e8f92a5e2"
+    },
+    {
+      "vectorId": "numbers-and-null",
+      "input": {
+        "negativeZero": 0,
+        "exponent": 1e-7,
+        "integer": 42,
+        "empty": null
+      },
+      "canonical": "{\"empty\":null,\"exponent\":1e-7,\"integer\":42,\"negativeZero\":0}",
+      "sha256": "sha256:98dd07aac0e895a8b5e96982ad628a995e3e5404996a40c18baa9ec5a1cb8e3d"
+    },
+    {
+      "vectorId": "array-order",
+      "input": {
+        "items": [
+          {
+            "id": "b",
+            "value": 2
+          },
+          {
+            "id": "a",
+            "value": 1
+          }
+        ]
+      },
+      "canonical": "{\"items\":[{\"id\":\"b\",\"value\":2},{\"id\":\"a\",\"value\":1}]}",
+      "sha256": "sha256:83cb4e99d3c052bd4f2e4c3a909f1435b8b8a9014be158b8ab2478a99d133891"
+    }
+  ]
+}

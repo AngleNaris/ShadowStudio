@@ -1,0 +1,13 @@
+{
+  "enumId": "UndoStatus",
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "values": [
+    "COMPENSATION_AVAILABLE",
+    "COMPENSATION_REQUIRED",
+    "EXPIRED",
+    "NOT_APPLICABLE",
+    "RECOVERY_IN_PROGRESS",
+    "REQUIRES_REVIEW"
+  ]
+}

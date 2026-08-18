@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "frozen": false,
+  "tier2CapabilityIdsFrozen": false,
+  "adobeSupportClaimsAllowed": false,
+  "descriptors": [
+    {
+      "capabilityId": "mock.fixture.replay",
+      "labelKey": "capability.mock.fixture_replay",
+      "maturity": "MOCKED",
+      "availability": "AVAILABLE",
+      "disabledReasonCode": null,
+      "degradationFlags": [
+        "STANDARD_ARTIFACT_ONLY"
+      ],
+      "requiredPermissionAction": "asset.read_analyze",
+      "supportsPreview": true,
+      "executionMode": "READ_ONLY_PLAN",
+      "fallbackArtifactTypes": [
+        "FIXTURE_EVENT_LOG"
+      ],
+      "source": {
+        "providerId": "mock-adapter",
+        "protocolVersion": "1"
+      },
+      "adobeCapability": false
+    },
+    {
+      "capabilityId": "mock.policy.evaluate",
+      "labelKey": "capability.mock.policy_evaluate",
+      "maturity": "CONTRACT_DEFINED",
+      "availability": "AVAILABLE",
+      "disabledReasonCode": null,
+      "degradationFlags": [],
+      "requiredPermissionAction": "asset.read_analyze",
+      "supportsPreview": true,
+      "executionMode": "READ_ONLY_PLAN",
+      "fallbackArtifactTypes": [
+        "POLICY_DECISION_LOG"
+      ],
+      "source": {
+        "providerId": "policy-kernel",
+        "protocolVersion": "1"
+      },
+      "adobeCapability": false
+    },
+    {
+      "capabilityId": "mock.error.inject",
+      "labelKey": "capability.mock.error_inject",
+      "maturity": "MOCKED",
+      "availability": "AVAILABLE",
+      "disabledReasonCode": null,
+      "degradationFlags": [
+        "STANDARD_ARTIFACT_ONLY"
+      ],
+      "requiredPermissionAction": "asset.read_analyze",
+      "supportsPreview": true,
+      "executionMode": "READ_ONLY_PLAN",
+      "fallbackArtifactTypes": [
+        "ERROR_EVIDENCE"
+      ],
+      "source": {
+        "providerId": "mock-adapter",
+        "protocolVersion": "1"
+      },
+      "adobeCapability": false
+    }
+  ]
+}

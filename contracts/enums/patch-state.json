@@ -1,0 +1,19 @@
+{
+  "enumId": "PatchState",
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "values": [
+    "OPEN",
+    "DIAGNOSED",
+    "PATCH_PROPOSED",
+    "APPROVED",
+    "APPLIED",
+    "VERIFIED",
+    "REOPENED",
+    "REJECTED",
+    "STALE",
+    "AMBIGUOUS",
+    "RECOVERY_REQUIRED",
+    "PROJECT_DRIFT"
+  ]
+}

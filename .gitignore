@@ -25,6 +25,15 @@ logs/
 diagnostics/
 *.log
 *.local
+.playwright-cli/
+.playwright-mcp/
+.zcode/plans/
+output/playwright/*
+!output/playwright/shadowstudio-client-1920x1080.png
+shadowstudio-react-1329.png
+shadowstudio-react-1329-v2.png
+shadowstudio-react-1329-snapshot.md
+shadowstudio-react-interaction-baseline.md
 
 # IDE and operating system files
 .idea/

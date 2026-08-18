@@ -1,8 +1,8 @@
 # 本地 Adobe 媒体制作 Agent 需求与技术规格
 
-> 文档版本：0.2  
-> 日期：2026-08-10  
-> 状态：M0A UI 基线稿，Gate A 已通过，Tier-1 契约尚未冻结
+> 文档版本：0.2.2
+> 日期：2026-08-13
+> 状态：M0A UI 与 Adobe 观测 Spike 设计基线，Gate A 已通过，Tier-1 契约尚未冻结
 > 需求负责人：繁星  
 > 文档维护：安蕊阿晨星 / Codex  
 > 基线状态：Gate D 后记录 Tier-1 基线 SHA-256；Gate E 后追加 Tier-2 Capability Matrix SHA-256（Gate 定义见执行计划）  
@@ -17,6 +17,8 @@
 | --- | --- | --- |
 | 0.1 | 2026-08-10 | 汇总产品需求、Phase 5 自检、技术栈、验收和实施路线 |
 | 0.2 | 2026-08-10 | 同步架构评审结论：Rust Core Host、Tier-1/Tier-2 契约、Capability Registry、状态所有权和 M0A/M0B 边界；补充 M4 AE 确定性布局原语、Premiere Project Panel 心智的虚拟素材箱与验收边界 |
+| 0.2.1 | 2026-08-13 | 同步 Premiere 时间线与 AE 合成回读调查：引入 S1A/S1B、S2A/S2B 观测先行门禁，定义 Observation Snapshot、证据分层、同快照一致性、`PROJECT_DRIFT`、时间/PTS 映射与正式渲染证据；当前仍为设计，未实现真实 Adapter |
+| 0.2.2 | 2026-08-13 | 接受 CR-2026-001：加入 Intent Contract、Canonical 编辑时空世界模型、`TemporalLocus`、`rootDeliverableId`、ContextCompiler、多模态 Context Package、关系型批注与 Patch 写后验证；补充 Premiere/AE 原生感知候选和开源项目失败归因 |
 
 ## 1. 文档目的
 
@@ -60,6 +62,14 @@
 | 核心编排 | Rust Core Host 是权威编排与 Domain 规范实现；桌面壳不承载业务状态 |
 | 桌面壳 | Tauri 2 与 Electron 仅是窗口和 IPC 转发方案，最终选择推迟到 M0B |
 | 契约 | `contracts/` 是语言中立单一真源；Tier-1 在 M0A 冻结，Tier-2 在 M0B 冻结 |
+| Adobe 观测门禁 | S1A Premiere Observation 与 S2A AE Observation 必须先于 S1B/S2B 写入能力通过；无法可靠回读时只输出计划或标准工件 |
+| Adobe 证据 | 结构、几何、源媒体解码、Adobe 正式渲染、模型推理和未知项分层记录；全部绑定 `snapshotId + projectFingerprint + Adobe 对象 ID + time` |
+| 编辑世界模型 | Canonical `SpatiotemporalWorldSnapshot` 是机器事实来源；Agent 通过 ContextCompiler 获得任务相关多模态 `ContextPackage` |
+| 当前编辑位置 | `TemporalLocus` 是一级字段；包含宿主绝对时间、根交付物/容器进度、层级、Story Beat/Motion Phase、事件 delta 和多尺度邻域 |
+| 根交付物 | 只有确定 `rootDeliverableId` 后才能声称当前点位于“全片”的某个比例；缺失时只报告当前 Sequence/Comp 内位置 |
+| 用户意图 | Agent 在计划前引导用户补齐项目用途、受众、表达意图、风格、禁忌、修改范围和验收条件，并版本化为 `IntentContract` |
+| 批注闭环 | 用户可批注帧、范围、Cut、J/L Cut、运动、对象关系和 Story Beat；Patch 必须经过新 Observation 才能进入 `VERIFIED` |
+| 原生感知 | Premiere 目标为 UXP 结构 + C++ Sequence Render/Audio 候选；AE 目标为 AEGP C++ 感知 + ExtendScript 回退；全部等待 S1/S2 实机证明 |
 | 开发流程 | 整体结构与契约草案 → UI 设计 → Mock 原型 → Tier-1 冻结 → M0B Spike → Tier-2 冻结 → 真实功能接入 |
 
 ## 4. Phase 5 方案自检与修正
@@ -120,6 +130,9 @@ Adobe 外部副作用不承诺绝对可逆。系统必须区分：
 - 让 AI 与用户在同一个素材工作区中协同浏览、标记、分组和纠正。
 - 将文稿、语音、NG 和人物信息转化为可审核的 Premiere 粗剪计划。
 - 将动效需求转化为可审核的 AE MotionPlan、脚本和工程整理动作。
+- 让 Agent 在生成计划前理解项目用途、受众、表达意图、风格、禁忌和验收条件。
+- 让 Agent 知道当前编辑点在根交付物、Scene/Shot、Sequence/Comp、台词、音乐和运动阶段中的位置。
+- 让用户在写后正式证据上对时间、画面对象、对象关系和叙事关系进行批注，并驱动可验证 Patch。
 - 让用户清楚看到 AI 正在做什么、为什么这样做，以及具体改动。
 - 让所有可变更状态具备来源、版本、冲突和有限撤销能力。
 - 尽可能复用成熟开源项目，避免自研媒体编解码、ASR、检测、跟踪和 Adobe 基础桥接。
@@ -130,12 +143,16 @@ Adobe 外部副作用不承诺绝对可逆。系统必须区分：
 
 1. 导入本地素材目录。
 2. 本地建立媒体索引。
-3. 通过自然语言找到候选素材和证据。
-4. 查看、播放、纠正和组织结果。
-5. 生成文稿、NG 候选、人物信息和粗剪计划。
-6. 根据权限预览或批准执行。
-7. 在 Premiere 或 AE 中得到可继续人工编辑的工程结果。
-8. 查看完整操作过程，并在支持范围内撤销。
+3. 选择根交付物，并通过少量高价值问题形成版本化 Intent Contract。
+4. 通过自然语言找到候选素材和证据。
+5. 查看、播放、纠正和组织结果。
+6. 在需要编辑 Adobe 工程时，捕获带结构、时间、空间、正式渲染和 Unknown 的当前状态快照。
+7. 获得包含 `TemporalLocus`、前后邻域、任务子图和多模态证据的 Context Package。
+8. 生成文稿、NG 候选、人物信息和粗剪或动效计划。
+9. 根据权限预览或批准执行。
+10. 在 Premiere 或 AE 中得到可继续人工编辑的工程结果，并以新的 Observation Snapshot 验证结果。
+11. 在 Review Session 中创建批注，由 Agent 诊断并提交 Patch Proposal。
+12. 查看 Patch 的 Before/After 证据、完整操作过程，并在支持范围内撤销。
 
 ## 6. 用户角色
 
@@ -197,9 +214,22 @@ Adobe 外部副作用不承诺绝对可逆。系统必须区分：
 
 - 根据文稿生成字幕、标题、信息图或简单动效计划。
 - 根据品牌或模板生成 AE 合成。
+- 读取当前 Comp、全部 Layer、关键属性、父级/Matte/3D 关系和指定时间的近似 Comp 几何。
+- 获取 AE 自身正式渲染的当前合成帧，并将画面中的诊断标识回指到 Layer ID。
 - 批量整理 Comp、Footage、Precomp 和输出目录。
 - 生成受限 ExtendScript。
 - 调用 `aerender` 进行可审计渲染。
+
+### 7.5 审核、批注与 Patch
+
+用户可以：
+
+- 在 Premiere/AE 正式帧、短视频或 Contact Sheet 上创建点、框、路径和时间范围批注。
+- 指出 Cut、J/L Cut、前后 Shot、台词、音乐重拍或 Story Beat 的关系问题。
+- 对 AE 两个 Layer 的距离、对齐、遮挡、运动轨迹或动效阶段提出要求。
+- 查看批注绑定的 Snapshot、宿主时间、对象候选、证据和锚点状态。
+- 在工程变化后确认或拒绝 Annotation Rebase，不接受静默重绑。
+- 审核 Agent 生成的 Patch Diff，并以新 Observation 和正式渲染验证是否解决。
 
 ## 8. 功能范围
 
@@ -218,6 +248,9 @@ V1 目标包含以下能力。标记为“条件性必须”的能力只有在�
 - 用户与 AI 协同命名、合并、拆分和审核。
 - Premiere 粗剪计划，以及 S1 通过后的条件性执行。
 - AE MotionPlan、脚本工件，以及 S2 通过后的条件性受限执行和基础工程整理。
+- Premiere 当前时间线与最终序列帧的条件性只读观测，以及 AE 当前合成结构、几何与最终帧的条件性只读观测。
+- Intent Contract、`rootDeliverableId`、`TemporalLocus`、Canonical World Snapshot 和按任务编译的多模态 Context Package。
+- Review Session、关系型 Annotation、Anchor Rebase、Patch Proposal 和写后 `VERIFIED` 闭环。
 - 三档执行权限和独立云数据权限。
 - AI 过程可视化、审计、冲突和有限撤销。
 - Windows 安装、诊断和离线降级。
@@ -232,6 +265,9 @@ V1 目标包含以下能力。标记为“条件性必须”的能力只有在�
 - 无审核地执行任意 LLM 生成脚本。
 - 默认上传整段视频、完整音频、人脸或声纹向量。
 - 替代专业 DAM、文档编辑器或素材生成平台。
+- 在 ShadowStudio 中复制 Premiere 多轨修剪、AE 关键帧曲线、效果控制或混音工作区。
+- 未经用户确认自动选择根交付物并据此宣称知道“全片”位置。
+- 把几何命中、视觉模型候选或旧 Snapshot Annotation 静默当作当前对象事实。
 
 ### 8.3 V2 候选
 
@@ -336,6 +372,16 @@ V1 必须覆盖以下流程：
 - 新能力不得要求重写应用壳，也不得在页面内建立第二套任务、权限或能力判断系统。
 - UI 不自行组合判断能力；动作可用性、禁用理由和降级路径统一来自 Capability Registry。
 - V1 桌面基线为 1440x900，最低验证 1366x768；本版不要求移动端布局。
+
+### 9.6 审核与批注工作区
+
+- 中央区域必须是 Adobe 正式帧/短视频证据播放器，可切换 ID/Geometry Overlay。
+- 位置条必须同时显示宿主绝对时间、当前容器进度、根交付物进度或缺失原因、Scene/Shot/Comp 层级和事件 delta。
+- 批注工具至少支持点、框、路径、时间范围、Cut、运动轨迹、对象关系和 Story Beat。
+- 邻域证据带只用于前后 Contact Sheet、台词、音乐和事件导航，不得提供轨道修剪、转场、关键帧或混音控制。
+- 问题列表必须展示 `OPEN`、`DIAGNOSED`、`PATCH_PROPOSED`、`APPROVED`、`APPLIED`、`VERIFIED` 以及异常状态。
+- 用户可以跳转到 Premiere/AE 对应时间和对象；无法可靠跳转时显示 `STALE`、`AMBIGUOUS` 或 `ORPHANED`，不得静默落到近似对象。
+- Patch Diff 必须同时展示结构变化、Before/After 正式证据、预计副作用、Unknown 和验证结果。
 
 ## 10. 权限模型
 
@@ -514,6 +560,9 @@ LLM 不得直接遍历全部原始素材。
 - 标点必须在归一化层保存为独立 token。
 - 转写和对齐结果必须使用不可变 revision。
 - CFR、VFR、drop-frame、音频采样时钟和 Premiere ticks 的映射规则必须由 S3 验证并版本化。
+- Premiere tick 在 Adapter 与证据层必须以十进制字符串保存，禁止经过 JavaScript `number` 丢失精度。
+- 每个 Adobe Observation 必须同时保存宿主原生时间、内部整数微秒、可用的源 PTS/timebase 与 `mappingVersion`。
+- S3 未证明时间映射前，Agent 可以展示结构和证据，但不得把未验证的源 PTS 映射用于自动切点写入。
 
 ### 13.3 输出格式
 
@@ -769,7 +818,9 @@ UNKNOWN
 - `roughcut.dialogue`
 - `video.understand`
 - `identity.resolve`
+- `premiere.observe`
 - `premiere.execute`
+- `aftereffects.observe`
 - `aftereffects.motion`
 - `project.audit`
 
@@ -795,6 +846,69 @@ LLM 不得读取原始 embedding，也不得直接调用人脸检测、聚类或
 - 每个写工具必须支持计划级 preview；能够估算副作用的工具还必须支持 dry-run。
 - 每个写工具必须声明权限、外部副作用、幂等键和撤销能力。
 - 无法真实 dry-run 的渲染、API 调用和外部脚本必须预览输入、输出、成本和不可撤销项，并保持 `ASK`。
+- Adobe 写工具执行前必须取得状态为 `CONSISTENT` 的 Observation Snapshot；执行后必须重新观测并比较预期效果。
+- LLM 默认只接收紧凑的场景图、当前时间贡献项、正式帧引用和高风险 Unknown；图层、轨道、属性与媒体证据按对象 ID 分页展开。
+
+### 17.6 编辑世界上下文
+
+#### FR-AGENT-CONTEXT-001 Intent 引导
+
+Agent 在首次生成 EditPlan、MotionPlan 或 Patch 前必须确认：
+
+- 项目用途、目标受众、发布平台和交付规格。
+- 需要表达的核心意图、情绪和观众应记住的信息。
+- 风格、参考、节奏、品牌约束和禁止项。
+- 本次允许修改的范围、锁定对象和验收条件。
+
+Agent 应优先提出少量高价值问题；不影响当前任务的字段可以为 Unknown，禁止用长问卷无条件阻断。
+
+#### FR-AGENT-CONTEXT-002 Context Package
+
+Agent 的每次编辑计划必须引用一个 `ContextPackage`。公共信封至少包含：
+
+```text
+packageId
+snapshotId
+projectFingerprint
+rootDeliverableId
+hostObjectId
+intentContractRef
+temporalLocus
+worldDigest
+canonicalRefs
+projections
+openAnnotationRefs
+unknowns
+degradationFlags
+queryCapabilities
+integrity
+```
+
+文字、JSON、表格、正式帧、Overlay、视频和音频必须是同一 Canonical Snapshot 的投影。每个投影独立重复 `snapshotId`、fingerprint、宿主对象/时间、证据 ID、生成器版本、SHA-256 和 canonical digest。禁止跨 Snapshot 静默拼接。
+
+#### FR-AGENT-CONTEXT-003 TemporalLocus
+
+`TemporalLocus` 必须包含：
+
+1. Premiere tick、内部整数微秒、源 PTS/timebase、AE Comp/Layer time 等绝对位置。
+2. 当前点在 Host Object、Scene/Shot 和根交付物中的 normalized progress。
+3. Deliverable → Sequence → Scene → Shot → Clip → Comp → Precomp → Layer 层级。
+4. Story Beat、editorial function 和 motion phase。
+5. 距离 Cut、台词、音乐重拍、Marker 和动画事件的 delta。
+6. 微观、局部、Scene 和全片邻域引用。
+
+没有 `rootDeliverableId` 时，对应全片字段必须为 Unknown 或 `null + reasonCode`。
+
+#### FR-AGENT-CONTEXT-004 按需展开
+
+默认上下文分层：
+
+- L0：目标、硬约束、位置摘要、关键对象、Unknown、工具索引。
+- L1：任务子图、摘要表、当前正式帧、邻域 Contact Sheet 和必要 ASR。
+- L2：按对象、关系、时间、媒体或 Diff 查询。
+- L3：完整 JSON、PNG/EXR、视频、WAV、Overlay 和 Hash Manifest。
+
+ContextCompiler 必须记录选择、丢弃、预算和版本，使固定 Fixture 可复现。
 
 ## 18. EditPlan 与 MotionPlan
 
@@ -812,7 +926,18 @@ LLM 不得直接输出任意系统命令、任意文件路径或可直接执行�
   "schemaVersion": "1",
   "canonicalizationVersion": "1",
   "intent": "roughcut_dialogue",
-  "sourceSnapshot": {"projectFingerprint": "sha256:..."},
+  "sourceSnapshot": {
+    "snapshotId": "obs-uuid",
+    "projectFingerprint": "sha256:...",
+    "hostObjectId": "sequence-or-comp-id",
+    "timeRef": {},
+    "evidenceRefs": []
+  },
+  "intentContractRef": "intent-uuid",
+  "contextPackageRef": "ctx-uuid",
+  "rootDeliverableId": "deliverable-master-001",
+  "temporalLocusDigest": "sha256:...",
+  "openAnnotationRefs": [],
   "assumptions": [],
   "steps": [],
   "outputs": [],
@@ -841,6 +966,10 @@ LLM 不得直接输出任意系统命令、任意文件路径或可直接执行�
 ```
 
 计划必须按照带版本号的 canonicalization 规则计算 JSON SHA-256。执行前必须验证 `canonicalizationVersion` 和计划哈希，防止批准后被修改。
+
+`sourceSnapshot` 必须来自已完成一致性检查的 Observation Snapshot。计划批准后若活动工程、目标 Sequence/Comp、目标时间、对象摘要或 `projectFingerprint` 发生变化，计划立即过期并返回 `PROJECT_DRIFT`，不得继续使用旧截图或旧 JSON 作为写入依据。
+
+`contextPackageRef` 必须绑定相同 `snapshotId` 和 fingerprint。Intent、根交付物、TemporalLocus、开放批注或 Context Package 投影任一发生影响计划语义的变化时，必须重新编译计划并生成新 `planHash`。
 
 ### 18.4 AE 确定性布局 Step
 
@@ -879,17 +1008,61 @@ V1 规划以下受限原语，具体 `supportedTasks`、参数枚举、坐标空
   "preconditions": ["NO_UNRESOLVED_TRANSFORM_CONFLICT"],
   "expectedEffects": ["CREATE_AGENT_COMP_COPY", "UPDATE_LAYER_POSITION", "UPDATE_LAYER_SCALE"],
   "idempotencyKey": "ae-layout-grid-...",
-  "evidenceRequired": ["LAYOUT_PREVIEW", "TRANSFORM_READBACK", "SOURCE_COMP_UNCHANGED"]
+  "evidenceRequired": ["COMPOSITION_SNAPSHOT", "FULL_COMPOSITE", "LAYOUT_PREVIEW", "TRANSFORM_READBACK", "SOURCE_COMP_UNCHANGED"]
 }
 ```
 
 `FIT` 必须完整显示素材，允许 Cell 留空；`COVER` 必须填满 Cell，允许裁切。不同宽高比素材应该先进入统一 Cell Precomp，再执行 `FIT` 或 `COVER`，以避免直接缩放源图层造成不可预测的可见区域差异。
+
+### 18.5 Annotation 与 PatchPlan
+
+#### FR-REVIEW-001 Annotation Anchor
+
+每条批注必须绑定：
+
+```text
+snapshotId
+projectFingerprint
+rootDeliverableId
+hostObjectId
+hostNativeTime or Range
+internalUs or Range
+source PTS/timebase where applicable
+TrackItem/Layer/Property refs where applicable
+before/at/after evidence hashes
+normalized geometry
+object/relation candidates
+confidence
+```
+
+锚点状态使用 `VALID | REBASED | STALE | AMBIGUOUS | ORPHANED | PROJECT_DRIFT`。自动 Rebase 必须保存旧/新锚点、匹配信号、被拒候选、置信度和 Actor，并在低置信度时请求用户确认。
+
+#### FR-REVIEW-002 Patch 状态
+
+Patch 使用：
+
+```text
+OPEN
+→ DIAGNOSED
+→ PATCH_PROPOSED
+→ APPROVED
+→ APPLIED
+→ VERIFIED
+```
+
+`APPLIED` 只表示 Adapter 报告已执行。只有写后 Observation、结构/时间或几何 Diff 和正式渲染证据满足批注验收条件时才能进入 `VERIFIED`。失败进入 `STALE`、`AMBIGUOUS`、`REJECTED`、`RECOVERY_REQUIRED` 或 `PROJECT_DRIFT`。
+
+#### FR-REVIEW-003 关系型批注
+
+V1 至少支持单帧/范围、点/框/路径、Cut 边界、前后 Shot、J/L Cut、对象运动、两个 Layer 的空间关系、Story Beat 和音频事件。用户原始文本必须保留；Agent 生成的结构化关系只是候选，批准后才进入 PatchPlan。
 
 ## 19. Premiere Pro 集成
 
 ### 19.1 桥接方式
 
 - Premiere 2025 的目标主桥为 UXP 插件。S1 必须先证明所需写 API、错误回传和对象 ID 可用，才能启用直接执行。
+- S1A 还必须探测 C++ Sequence Render Suite 在合法插件上下文中按 `PrTime` 取得 `PPixHand` 的约束，以及 Sequence Audio Suite 连续取得 float 音频样本的能力。
+- Transmitters 只作为连续播放感知候选，不等于可查询 Program Monitor framebuffer，也不能替代按需 Snapshot API。
 - 官方 `AdobeDocs/uxp-premiere-pro-samples` 作为插件脚手架和 API 参考。
 - `premiere-pro-mcp` 作为命令映射、安装和诊断代码 donor，不作为产品 Agent 框架。
 - `PProPanel` 仅作旧 ExtendScript 参考。
@@ -915,7 +1088,42 @@ V1 规划以下受限原语，具体 `supportedTasks`、参数枚举、坐标空
 
 `BridgeCapabilities` 是 Capability Registry 的 Tier-2 运行时数据源，不是 UI 直接消费的接口。每个 UI 可执行动作必须绑定 `capabilityId`；可用性、禁用原因、降级工件和权限约束由 Registry 统一计算。Tier-1 只冻结 CapabilityDescriptor 元模型，具体 `supportedTasks`、dry-run、补偿和降级条目在 S1/S2/S3 后冻结。
 
-### 19.3 非破坏性执行
+### 19.3 时间线观测与画面回读
+
+S1 保持顶层编号，但执行时必须拆为：
+
+- **S1A Premiere Observation**：只读捕获当前活动 Project、Sequence、播放头、轨道、TrackItem、源范围、速度、倒放、禁用、调整层、Component、Marker、字幕候选、媒体映射和最终序列帧。
+- **S1B Premiere Mutation**：只有 S1A 通过后才验证创建 Bin/Sequence、放置片段、Marker、字幕、补偿、幂等和断桥。
+
+S1A 的正式 Observation Snapshot 至少包含：
+
+- `snapshotId`、宿主/API/Bridge 版本、Project GUID/path hash、`projectFingerprint`、活动 Sequence ID。
+- Premiere tick、Sequence timebase、内部整数微秒、源 PTS/timebase 映射版本。
+- 视频、音频和字幕 Track 摘要，以及 TrackItem 的序列入出点、源入出点、速度、倒放、禁用和 ProjectItem 引用。
+- Component 参数当前值、指定 tick 求值、关键帧时间和 Marker 的已支持字段。
+- `Exporter.exportSequenceFrame()` 在指定 tick 导出的最终序列帧、文件 SHA-256、尺寸、格式和证据 ID。
+- 按需由 FFprobe/FFmpeg 产生的源媒体 stream、PTS、解码帧、波形或音频证据；该证据不得冒充 Premiere 最终合成或最终混音。
+- 公开 API 未证明的状态以 `UNKNOWN + reasonCode` 返回，不得从名称、UI 文案、时间重合或模型判断补猜。
+- 当前点的 `TemporalLocus`、前后 Shot/Cut、台词、音乐事件和根交付物位置由 Core Host 世界模型编译，不由 UXP 插件长期保存。
+
+当前公开候选能力尚不能可靠承诺 Track lock 当前值、Track Targeting、Clip A/V Link、字幕完整内部样式、Essential Graphics 内部图层、多机位活动角度、Program Monitor framebuffer 或每个 Clip 的最终合成像素。S1A 必须在 25.6.x 目标版本实机探测，并单独记录 26.3 等新版本差异。
+
+UXP `exportSequenceFrame()` 是离散文件帧路径；C++ Sequence Render/Audio 是低延迟画面/声音候选。两条路径均必须与同一 `snapshotId + sequenceId + hostTime` 闭合，未通过实机验证前不得宣称“实时读取 Program Monitor”或“完整听到最终混音”。
+
+捕获流程必须采用可验证的一致性协议：
+
+```text
+结构摘要 S0
+→ 指定 tick 最终帧导出
+→ 按需解码源媒体
+→ 结构摘要 S1
+→ 比较 fingerprint 与对象摘要
+→ CONSISTENT 或 PROJECT_DRIFT
+```
+
+Premiere `Project.lockedAccess()` 是否能覆盖异步 getter 与帧导出必须由 S1A 实测。未证明前不得宣称快照是原子读取；无法可靠发现漂移时，S1A 为 No-Go。
+
+### 19.4 非破坏性执行
 
 - 粗剪默认创建 `Agent Rough Cut v001`。
 - 名称冲突时递增版本号。
@@ -941,8 +1149,12 @@ RECOVERY_REQUIRED
 
 未安装、版本不支持、多实例歧义或桥接断开时，应用必须保留本地分析能力，并降级为计划、EDL、XML、JSON 或 JSX 工件导出。
 
-### 19.4 V1 Premiere 任务
+### 19.5 V1 Premiere 任务
 
+- 捕获活动项目、活动序列、播放头、轨道、TrackItem、Component、Marker 与 Unknown 摘要。
+- 在指定 tick 导出 Premiere 自身的最终序列帧，并与结构和源媒体证据绑定同一快照。
+- 返回当前点相对根交付物、Scene/Shot、前后 Cut、台词和音乐事件的位置；缺根时明确降级。
+- 在 S1A 证明后按需取得序列渲染帧和最终音频样本，用于运动、连续性、J/L Cut 和节奏上下文。
 - 读取项目和当前序列摘要。
 - 导入或定位素材。
 - 创建 Bin。
@@ -961,8 +1173,37 @@ RECOVERY_REQUIRED
 - `afterfx.exe -r` 是目标脚本入口，其单实例、错误回传和进程归属由 S2 验证。
 - `aerender` 是目标渲染入口，其退出码、日志和取消行为由 S2 验证。
 - CEP 12 只作为薄桥，不承载核心业务状态。
+- S2A 原生感知目标为 AEGP C++：Layer/Comp ID 与时间、Parent/Matte、指定时间 Layer-to-World 4×4、内存渲染帧和渲染区域；ExtendScript 作为高层结构读取和兼容回退。
+- AEGP 主线程/idle hook、Render Receipt 生命周期和 Async Manager 限制必须由实机 Spike 证明；不得把受限异步能力写成任意后台渲染服务。
 
-### 20.2 非破坏性执行
+### 20.2 合成观测与画面回读
+
+S2 保持顶层编号，但执行时必须拆为：
+
+- **S2A AE Observation**：只读捕获 Project、Comp、Layer/Property 结构、指定时间 2D/3D 矩阵与几何、内存或正式渲染帧和诊断证据。
+- **S2B AE Mutation/Layout**：只有 S2A 通过后才验证项目副本、Agent Comp、受限 MotionPlan、白名单 JSX、确定性布局、冲突、幂等和渲染执行。
+
+S2A 的 `CompositionSnapshot` 必须组合三层证据：
+
+1. **Structure Snapshot**：Comp ID、尺寸、像素长宽比、帧率、时间、renderer、Layer ID/index/type/source、in/out/start/stretch、开关、parent、Track Matte、3D、Mask、Effect、关键帧、表达式、Text/Shape、Camera/Light、Nested Comp 与 Footage 引用。
+2. **Geometry Snapshot**：在指定时间基于 `sourceRectAtTime()` 与空间转换计算 `quadComp`、`aabbComp`、parent chain、active camera、方法和警告。除经 Fixture 证明的简单场景外，`boundsConfidence` 默认是 `APPROXIMATE` 或 `UNKNOWN`，不得把 Position/Scale 或 source bounds 当作最终屏幕位置。
+3. **Rendered Evidence**：使用 AE Render Queue 单帧输出，或在受控项目副本上由 `aerender` 输出 PNG/EXR。`FULL_COMPOSITE` 是“当前画面长什么样”的正式证据；`ID_OVERLAY`、`GEOMETRY_OVERLAY` 和 `DEPENDENCY_RENDER` 只用于诊断。
+
+若 AEGP Spike 通过，Geometry Snapshot 对支持场景还必须保存指定时间的 `layerToWorld4x4`、矩阵坐标约定、parent chain、active camera 和精度；Rendered Evidence 可增加不落盘的内存像素证据。矩阵仍不能替代效果、Matte、Blend、Motion Blur 和第三方插件后的最终像素。
+
+`CompItem.saveFrameToPng()` 未出现在公开 Scripting Guide 的正式能力面，并存在社区兼容性问题报告，不得成为生产环境唯一渲染证据路径。
+
+诊断目标 Layer 时禁止把直接 Solo 当作视觉真相。系统必须保留可证明的依赖闭包，包括 parent、Track Matte、Adjustment Layer、Camera、Light、Precomp、表达式引用以及混合所需背景。无法证明闭包完整时只能标记 `SOURCE_PREVIEW` 或 `INFERENCE`。
+
+AE 没有与 Premiere `lockedAccess()` 等价的公开原子读取锁。S2A 必须使用捕获前后双 fingerprint，并审计 Comp、Layer、Property、Render Queue、dirty 状态和临时工件。若只能渲染最后保存版本，必须标记 `SAVED_STATE_ONLY`，不得声称观察了当前未保存状态。
+
+所有 AE 结构、几何和渲染证据必须绑定：
+
+```text
+snapshotId + projectFingerprint + compId + layerId（如适用）+ time
+```
+
+### 20.3 非破坏性执行
 
 - 编辑前默认创建项目副本或新 Comp。
 - 建议命名 `Agent Copy yyyyMMdd-HHmm` 和 `Agent Comp v001`。
@@ -971,15 +1212,19 @@ RECOVERY_REQUIRED
 - 已有 Position/Scale 关键帧、表达式、父子关系或 3D 图层必须先检测并进入布局预览，禁止静默覆盖或按普通 2D 图层处理。
 - `aerender` 只读取受控项目副本或已确认工程。
 
-### 20.3 脚本安全
+### 20.4 脚本安全
 
 - LLM 生成的 JSX 默认只作为代码工件。
 - 任意生成脚本即使在完全访问模式下也不得静默执行。
 - 执行器必须使用受限模板、AST 检查、命令白名单和路径白名单。
 - 删除、覆盖和外部命令必须单独确认。
 
-### 20.4 V1 AE 任务
+### 20.5 V1 AE 任务
 
+- 捕获当前 Comp 的全 Layer 场景图、Property 摘要、父级/Matte/3D/Mask/Effect 关系与 Unknown。
+- 返回指定时间带置信度的 Layer `quadComp`/AABB、Layer ID 诊断叠加图和 AE 自身正式渲染的 `FULL_COMPOSITE`。
+- 在能力已证明时返回任意 2D/3D Layer 的精确 `layerToWorld4x4` 和不落盘内存渲染像素；未证明场景明确为 `UNKNOWN`。
+- 返回当前 Comp 时间在根交付物、Scene/Shot、Motion Phase 和前后事件中的位置。
 - 创建或复制 Comp。
 - 导入和整理 Footage。
 - 按模板创建标题、字幕或简单信息图。
@@ -990,8 +1235,9 @@ RECOVERY_REQUIRED
 - 生成渲染任务并调用 `aerender`。
 - 返回日志、产物和失败位置。
 
-### 20.5 布局执行与回读
+### 20.6 布局执行与回读
 
+- 布局计划必须引用状态为 `CONSISTENT` 的 S2A `CompositionSnapshot`，并回指当前 Comp 正式帧与目标 Layer 的几何/结构证据。
 - 执行前必须展示 Comp 尺寸、目标图层、排序、行列数、边距、水平/垂直间距、`FIT`/`COVER`、预计 Position/Scale 以及将创建的 Cell Precomp。
 - 布局计算使用 Comp 坐标和明确的像素单位；旋转、非中心锚点、不同像素长宽比、父级变换和 3D 坐标必须进入 S2 Fixture，不得依靠视觉近似。
 - 已有 Position/Scale 关键帧或表达式时，默认返回结构化冲突并保持 `ASK`；除非受限原语明确声明保留或重映射策略，否则不得覆盖。
@@ -1131,12 +1377,28 @@ Core Host 支持内嵌与 Sidecar 两种装配，但边界契约保持一致。E
 ### 23.3 研究参考
 
 - StoryToolkitAI。
+- `Dakkshin/after-effects-mcp`。
+- `Volumetenrectify/ae-motion-compiler`。
 - Pymiere。
 - TalkNet。
 - TS-TalkNet。
 - DeepFace。
 
 这些项目可以用于理解工作流和评测，不默认成为核心运行时依赖。
+
+### 23.4 开源项目审计结论
+
+详细审计见 [开源自动剪辑与动效项目审计 v0.1](./docs/research/Open-Source-Auto-Editing-and-Motion-Audit-v0.1.md)。
+
+V1 不得把以下局部能力误写成完整自动剪辑/动效：
+
+- 音量/运动阈值剪辑。
+- 转录、字幕或 Story/EDL/XML 输出。
+- MCP/CEP/ExtendScript 命令已发出。
+- Render Job 完成、输出文件存在或 Hash 正确。
+- Position、Keyframe、Clip Speed 等局部参数可读写。
+
+第三方能力只有在接入 Intent Contract、Canonical World Snapshot、同快照回读、正式画面/声音验收、批注再规划和写后验证后，才构成 ShadowStudio 产品闭环。`premiere-pro-mcp` 的幂等、写后 re-query 和 delivery hash 可作为设计参考，但其 README 声明的能力和测试不能替代本项目目标 Adobe 版本的实机证据。
 
 ## 24. 许可证与模型注册表
 
@@ -1224,6 +1486,18 @@ SQLite 本身不视为加密边界。Embedding Blob 必须使用项目级数据�
 - `snapshots`
 - `conflicts`
 - `external_effects`
+- `observation_snapshots`
+- `world_snapshots`
+- `temporal_loci`
+- `context_packages`
+- `context_projections`
+- `evidence_artifacts`
+- `inference_results`
+- `intent_contracts`
+- `review_sessions`
+- `annotations`
+- `annotation_rebases`
+- `patches`
 
 ### 25.3 Actor
 
@@ -1281,6 +1555,13 @@ SpeakingEvent {
 - Revision、operation 和 evidence 不得原地改写。
 - Materialized projection 与 operation journal 必须在同一 SQLite 事务中提交。
 - `plans`、`executions`、`steps` 和 `external_effects` 必须具有显式状态、错误码和重试计数。
+- Observation Snapshot、Evidence Artifact 与模型 Inference 必须分别保存；Inference 只能引用证据，不能覆盖 Adobe 结构事实。
+- Adobe Observation 必须保存 `snapshotId`、`projectFingerprint`、宿主对象 ID、宿主原生时间、内部时间映射、证据引用、Unknown 和一致性状态。
+- World Snapshot 只能引用已通过一致性检查的 Observation/Evidence；Scene、Shot、Story Beat 等语义节点必须保留人工、规则或模型 provenance。
+- `rootDeliverableId` 可为空，但为空时 `TemporalLocus` 不得生成根交付物进度。
+- Context Package 的每个投影必须独立保存 Snapshot、fingerprint、宿主对象/时间、Evidence、生成器版本、SHA-256 和 canonical digest。
+- Annotation 不得原地迁移锚点；Rebase 以不可变事件保存旧锚点、新锚点、匹配依据、置信度和 Actor。
+- Patch 在写后 Observation 通过前最多为 `APPLIED`，不得由 Adapter 成功直接写成 `VERIFIED`。
 - 隐私删除使用 tombstone 和密钥销毁，不允许 journal replay 复活实体。
 
 ## 26. Revision、合并与冲突
@@ -1428,6 +1709,19 @@ ingest
 
 日志必须结构化，并支持用户导出诊断包。敏感字段必须脱敏。
 
+Adobe 工程观测使用独立于运行日志的证据分层：
+
+| 证据类 | 含义 |
+| --- | --- |
+| `DIRECT_STRUCTURE` | Adobe 公开 DOM/API 直接返回的项目、序列、轨道、Clip、Comp、Layer 和 Property 事实 |
+| `GEOMETRY_EVALUATION` | 在指定时间求值并投影得到的 AE Comp 几何，必须携带方法、置信度和警告 |
+| `DECODED_MEDIA` | FFprobe/FFmpeg 对源媒体的独立解码、PTS、帧、波形或音频证据 |
+| `RENDER_EVIDENCE` | Premiere 或 AE 自身导出的最终序列帧、合成帧或受控诊断渲染 |
+| `INFERENCE` | OCR、ASR、视觉模型、规则或 LLM 对已有证据的解释 |
+| `UNKNOWN` | 公开 API 未证明、当前未捕获或无法稳定归因的状态 |
+
+每个证据工件必须记录 `evidenceId`、类型、生成者/工具版本、输入对象、时间、`snapshotId`、`projectFingerprint`、路径、SHA-256、尺寸/媒体 metadata 与生成参数。模型结论必须记录 `modelId`、revision、输入证据引用、参数、置信度和 reason codes。
+
 ## 31. 非功能需求
 
 ### NFR-001 本地优先
@@ -1474,6 +1768,18 @@ V1 正式性能测试使用：
 
 16 GB RAM 和无独显设备必须能够运行基础索引、播放和人工组织，但不承诺与 GPU 档相同的吞吐。
 
+### NFR-010 Adobe 观测一致性
+
+结构、几何、源媒体和渲染证据必须来自同一可验证工程状态。捕获前后 fingerprint 不一致时整包证据失效并返回 `PROJECT_DRIFT`。只读观测不得改变用户 Project/Sequence/Comp、选择、播放头/当前时间、Render Queue、dirty 状态或导出设置；若宿主限制导致无法避免，必须精确恢复并以 Fixture 证明。
+
+### NFR-011 Context 完整性与可复现
+
+相同 Intent Contract、Canonical Snapshot、任务、选择范围、开放批注、Capability、预算和 ContextCompiler 版本必须产生相同 `canonicalDigest` 与确定性投影清单。任何跨 Snapshot 的结构、帧、视频或音频拼接必须被校验器拒绝。Context Package 必须记录因预算被省略的内容和继续查询方式。
+
+### NFR-012 批注锚点安全
+
+工程变化后不得静默沿用旧 Annotation Anchor。稳定 ID、时间映射、结构邻域和证据匹配不能唯一确定新锚点时，必须进入 `AMBIGUOUS` 或 `ORPHANED`。任何 Rebase、Patch、Resolve 或 Reopen 都必须可由 Journal 重放。
+
 ## 32. V1 暂定验收指标
 
 以下数值是冻结候选，不是当前已经验证的产品事实。M0A 必须定义数据集、样本量、计算脚本、统计口径、硬件、责任人和失败处理，M0B 再根据 Spike 证据冻结阈值；未完成冻结的指标只能作为观察指标，不能用于宣称 V1 达标。
@@ -1491,7 +1797,16 @@ V1 正式性能测试使用：
 | Active Speaker | Precision 不低于 0.90，未过自动阈值的结果全部进入审核 |
 | NG 技术类 | Precision 不低于 0.85，所有结果可复核 |
 | Premiere fixture | 固定流程成功率不低于 95% |
+| Premiere 观测 | 声明支持的结构字段完整率 100%；稳定 Fixture digest 重复一致率 100%；指定 tick 最终序列帧与同一快照绑定 |
 | AE 布局 fixture | 2 列 × 4 行固定间距布局全部通过；位置与间距绝对误差暂定不高于 0.5 Comp 像素 |
+| AE 观测 | 全 Layer 结构完整；简单 2D geometry overlay 顶点绝对误差暂定不高于 0.5 Comp 像素；`FULL_COMPOSITE` metadata 完整率 100% |
+| Adobe 漂移 | 人工注入工程变化时 Observation 或写执行继续使用旧证据的次数为 0 |
+| Adobe 只读副作用 | S1A/S2A 未授权工程写、未恢复状态和未清理临时工件数量均为 0 |
+| TemporalLocus | 有根 Fixture 的 Host/根/Scene/Shot 位置与事件 delta 完整率 100%；无根 Fixture 错误宣称全片位置次数为 0 |
+| ContextCompiler | 固定输入重复编译 canonical digest 一致率 100%；跨 Snapshot 投影被接受次数为 0 |
+| Context 邻域 | 固定剪辑/动效问题的必需前后 Shot、轨道/Layer、台词/音乐/动效事件召回率由 S9 数据集冻结 |
+| Annotation | 固定 Anchor Rebase Fixture 静默错绑次数为 0；所有低置信度多候选进入 `AMBIGUOUS` |
+| Patch 验证 | 未获得写后 Observation/正式证据却进入 `VERIFIED` 的次数为 0 |
 | 幂等 | 重试重复对象数量为 0 |
 | 权限 | 未授权动作数量为 0 |
 | 云阻断 | 禁云策略下项目数据离机字节数为 0 |
@@ -1511,20 +1826,40 @@ V1 正式性能测试使用：
 
 ### S1 Premiere UXP
 
-验证读取项目、导入素材、创建 Bin、创建序列、放置片段、marker、字幕、错误回传、幂等和项目漂移。
+**S1A Premiere Observation** 先验证活动 Project/Sequence、播放头、全部轨道与 TrackItem、Component/Marker 已支持字段、源媒体 PTS 证据、`Exporter.exportSequenceFrame()` 最终帧、Unknown、版本差异和双快照漂移检测。
 
-通过条件：
+S1A 通过条件：
 
-- 固定 fixture 连续执行至少 100 次，成功率不低于 95%。
+- 结构、源媒体和最终帧绑定同一 `snapshotId + projectFingerprint + sequenceId + tick`。
+- 声明支持的结构字段完整率和稳定 Fixture digest 重复一致率为 100%。
+- 人工编辑导致证据失效并返回 `PROJECT_DRIFT`。
+- 只读捕获不改变项目、序列、选择、播放头或导出设置，不遗留临时文件。
+- 无法从公开 API 证明的字段明确为 `UNKNOWN`。
+
+**S1B Premiere Mutation** 仅在 S1A 通过后验证导入素材、创建 Bin/Sequence、放置片段、Marker、字幕、错误回传、幂等、补偿和断桥。
+
+S1B 通过条件：
+
+- 固定 Fixture 连续执行至少 100 次，成功率不低于 95%。
 - 同一 `idempotencyKey` 重试不产生重复对象。
-- 执行前人为修改项目时必须返回 `PROJECT_DRIFT`。
+- 执行前或执行中工程漂移必须停止后续写入。
 - 断开桥接后不继续写入，并能输出降级工件。
 
 ### S2 After Effects
 
-验证 ExtendScript、`afterfx.exe -r`、`aerender`、项目副本、Comp 创建、错误回传、子进程回收，以及确定性图层布局的坐标、冲突和回读边界。
+**S2A AE Observation** 先验证 ExtendScript 结构读取、Property 指定时间求值、Layer ID、`sourceRectAtTime` 与空间转换几何、父级/3D/Camera 诊断、Render Queue/`aerender` 正式帧、依赖闭包、未保存工程和双 fingerprint。
 
-通过条件：
+S2A 通过条件：
+
+- 全 Layer 结构 JSON、Geometry Overlay、ID Overlay 和 `FULL_COMPOSITE` 绑定同一 `snapshotId + projectFingerprint + compId + time`。
+- 简单 2D、父级和 3D Fixture 分别记录误差与 `EXACT`/`APPROXIMATE`/`UNKNOWN`，未支持场景不补猜。
+- 诊断不通过 Solo 破坏 Matte、Adjustment、Parent、Camera、Blend 或 Precomp 关系。
+- 原 Comp、Layer、选择、时间、Render Queue、dirty 状态与用户文件保持不变。
+- 不以 `saveFrameToPng()` 作为唯一正式证据路径。
+
+**S2B AE Mutation/Layout** 仅在 S2A 通过后验证 `afterfx.exe -r`、项目副本、Comp 创建、白名单 JSX、错误回传、子进程回收，以及确定性图层布局的坐标、冲突、幂等和渲染边界。
+
+S2B 通过条件：
 
 - 只修改 Agent 创建的副本或 Comp。
 - 固定 Fixture 能将 8 张不同比例照片按 2 列 × 4 行、指定边距与固定间距排入 Agent Comp，并分别通过 `FIT` 与 `COVER` 场景；Position、Scale 和间距误差不超过冻结门槛。
@@ -1537,7 +1872,7 @@ V1 正式性能测试使用：
 
 ### S3 时间轴
 
-验证 CFR、VFR、混合帧率、多声道、旋转、代理和 Premiere timebase 转换。
+验证 CFR、VFR、drop-frame、混合帧率、多声道、旋转、代理、Premiere tick、内部整数微秒与源 PTS/timebase 的双向映射。
 
 通过条件：固定样本集中所有导出切点都能回指源 PTS，且误差不超过冻结后的时间对齐门槛。
 
@@ -1563,6 +1898,28 @@ V1 正式性能测试使用：
 
 验证在只暴露 8 至 16 个任务工具时，LLM 能稳定生成合法 EditPlan/MotionPlan，并测试错误工具、非法参数和越权请求。
 
+### S9 编辑世界、ContextCompiler 与批注
+
+S9 在 Gate D 后与 S1A/S2A/S3 并行，验证：
+
+- 有/无 `rootDeliverableId` 的 `TemporalLocus`。
+- Master Sequence → Scene → Shot → Clip → AE Comp → Precomp → Layer 层级。
+- Cut、台词、音乐、Marker、Motion Phase 的事件 delta。
+- 变速、倒放、Time Remap、Stretch、Nested Sequence、Dynamic Link 和 Precomp 的分段时间映射。
+- ContextCompiler L0-L3 选择、预算、按需查询和 canonical digest。
+- 文字、JSON、表格、正式帧、Overlay、视频和音频的同 Snapshot 完整性。
+- 单帧、时间范围、Cut、J/L Cut、运动、空间关系和 Story Beat Annotation。
+- Anchor Rebase、`STALE/AMBIGUOUS/ORPHANED`、Patch Conflict 和写后验证。
+
+S9 通过条件：
+
+1. 固定输入的 Context Package 可复现，跨 Snapshot 拼接全部被拒绝。
+2. 缺根时不会声称知道全片位置。
+3. 固定任务能检索到验收所需的多尺度前后关系，阈值由带标注数据集冻结。
+4. Annotation 不会静默错绑；低置信度进入人工确认。
+5. Patch 只有在新 Observation、Diff 和正式证据通过后进入 `VERIFIED`。
+6. Context/Review 全流程不修改 Adobe 工程，不遗留临时工件。
+
 ## 34. 里程碑
 
 ### M0A 结构与 UI 基线
@@ -1578,7 +1935,11 @@ V1 正式性能测试使用：
 ### M0B UI 后技术验证
 
 - 在 UI 契约冻结后完成 S1 至 S3。
+- S1 和 S2 分别先完成 Observation 子门禁，再开始 Mutation 子门禁。
+- 建立 Premiere/AE Observation Snapshot、Evidence Artifact、Inference 和 Unknown 的 Tier-1 元模型。
+- 建立 Intent Contract、TemporalLocus、Context Package、Annotation 和 Review Session 的 Tier-1 元模型。
 - 完成桌面宿主、Sidecar、IPC 和 Windows 进程归属的选型 Spike。
+- 完成 S9 ContextCompiler、时间/空间关系和 Annotation Rebase Spike。
 - 根据真实 Adobe 和时间轴证据更新 Capability Matrix。
 - 冻结 Tier-2：具体 `supportedTasks`、dry-run、补偿、Premiere/AE 任务和降级工件条目。
 - Spike 不通过时保留 UI 中的计划与标准工件降级路径，不启用直接执行。
@@ -1599,20 +1960,28 @@ V1 正式性能测试使用：
 
 ### M3 Premiere 粗剪
 
+- Intent Contract、根交付物选择、当前 `TemporalLocus` 和任务相关 Context Package。
+- 当前时间线 Observation Snapshot、指定 tick 最终序列帧与源媒体证据。
 - EditPlan。
 - 计划预览和权限确认。
 - 新建粗剪序列。
 - marker、字幕和审核信息。
 - 幂等、错误回传和恢复。
+- 执行后重新捕获快照，比较目标对象、时间位置、最终帧和 Unknown。
+- 创建 Review Session，支持 Cut/J-L Cut/Shot Relation/Audio Event 批注与 Patch 验证。
 
 ### M4 After Effects
 
+- Intent Contract、当前 `TemporalLocus`、空间关系图和任务相关 Context Package。
+- 当前 CompositionSnapshot、全 Layer 场景图、带置信度的 Comp 几何、ID/Geometry Overlay 与 `FULL_COMPOSITE`。
 - MotionPlan。
 - 受限脚本。
 - 确定性布局原语：对齐、等距分布、固定行列网格、统一尺寸、固定间距、Comp 居中和 `FIT`/`COVER`。
 - 布局预览、Transform 冲突处理、Agent Comp 副本、执行后回读与幂等验证。
 - Comp 副本和工程整理。
 - `aerender` 任务。
+- 执行后重新观测结构、几何与正式帧，不以 Position/Scale 单独证明视觉结果。
+- 创建 Review Session，支持路径、运动、两个 Layer 的空间关系、Motion Phase 和 Story Beat 批注与 Patch 验证。
 
 ### M5 审计与发布
 
@@ -1633,7 +2002,28 @@ V1 正式性能测试使用：
 - 无法稳定返回错误和外部对象 ID。
 - 写操作无法幂等。
 - 无法检测项目漂移。
+- 无法在写入前取得同一工程状态的结构与正式渲染证据。
+- Observation 只能读取 Position/Scale、源素材或 UI 截图，无法证明当前 Premiere 最终序列帧或 AE 最终合成帧。
+- 计划没有版本化 Intent Contract、Context Package 或当前 `TemporalLocus`。
+- 需要全片判断却没有 `rootDeliverableId`，或 Context 只包含当前局部而没有所需前后邻域。
 - 不可逆操作没有确认点。
+
+### No-Go Adobe 观测
+
+- 结构 JSON、几何、源媒体和渲染证据无法绑定同一 `snapshotId` 与 `projectFingerprint`。
+- 捕获期间工程变化却仍把证据标为有效。
+- 未公开或未证明字段被模型、名称或时间重合补成确定事实。
+- 只读捕获改变用户工程、播放头/当前时间、选择、Render Queue、dirty 状态或导出设置且无法精确恢复。
+- AE 依赖 `saveFrameToPng()` 为唯一正式路径，或用 Solo 破坏依赖关系后声称是单层最终视觉。
+
+### No-Go 编辑世界与批注
+
+- Context Package 混合不同 Snapshot/fingerprint 的结构、图片、视频或音频。
+- 变速、倒放、嵌套、Dynamic Link、Time Remap 或 Stretch 被按单一线性时间映射处理。
+- 缺少根交付物却生成“全片百分比”。
+- Annotation 只保存裸像素坐标，没有宿主时间、证据尺寸/Hash 和对象/关系候选。
+- 工程变化后静默重绑批注。
+- Adapter 报告成功后未重新观测就把 Patch 标成 `VERIFIED`。
 
 ### No-Go 自动粗剪
 
@@ -1661,6 +2051,10 @@ V1 正式性能测试使用：
 | --- | --- |
 | Adobe API 能力不足 | 输出 EDL/XML/JSON/JSX，由用户导入 |
 | UXP 或 AE 版本变化 | BridgeCapabilities、版本矩阵、适配器隔离 |
+| 结构与画面不是同一工程状态 | 双快照 fingerprint、对象 digest、证据哈希；不一致返回 `PROJECT_DRIFT` |
+| 把结构参数误当最终画面 | `DIRECT_STRUCTURE`、`GEOMETRY_EVALUATION` 与 `RENDER_EVIDENCE` 分层，最终视觉必须由 Adobe 正式渲染证明 |
+| Adobe 未公开状态被补猜 | `UNKNOWN + reasonCode`，版本化 Capability Probe 与 Fixture |
+| AE 单层诊断破坏依赖 | 计算 Dependency Closure，在受控副本中生成诊断渲染，禁止依赖简单 Solo |
 | 模型权重许可证复杂 | 模型注册表、用户自装、独立模型包 |
 | GPU 环境复杂 | ONNX Runtime CPU 回退、设备探测、限并发 |
 | 超长媒体占用巨大 | 分片、代理、增量缓存和磁盘配额 |
@@ -1669,6 +2063,12 @@ V1 正式性能测试使用：
 | 用户与 AI 冲突 | baseRevision、三方合并、人工优先 |
 | Adobe 外部修改 | fingerprint、暂停执行、冲突恢复 |
 | 任意脚本风险 | 模板、AST 检查、白名单、显式确认 |
+| Agent 局部盲区 | `TemporalLocus`、多尺度邻域、关系图和 ContextCompiler |
+| Prompt 装入完整工程导致成本与注意力失控 | L0-L3 分层、预算、任务子图和按需查询 |
+| 多模态证据跨版本混合 | 投影级 Snapshot/fingerprint/hash/canonical digest 与 `PROJECT_DRIFT` |
+| 根交付物歧义 | 用户确认或显式项目规则；缺失时禁止全片结论 |
+| 批注漂移或错绑 | 稳定 ID、分段时间映射、显式 Rebase 和 `AMBIGUOUS/ORPHANED` |
+| 只修当前问题却破坏已通过区域 | Patch 前读取开放/已锁定批注，写后做关系与正式证据回归 |
 
 ## 37. ADR 状态与后续定案
 
@@ -1678,10 +2078,11 @@ V1 正式性能测试使用：
 | ADR-008 | Tauri 2 与 Electron 的最终选择 | `PROPOSED` | Gate E |
 | ADR-009 | 保留完整 V1 UI 基线，功能分里程碑实现 | `ACCEPTED` | Gate A 已完成 |
 | ADR-010 | 云 LLM Provider 的最小统一协议 | `PROPOSED` | Gate D |
-| ADR-011 | Premiere UXP 25.6.x 的实际可用写 API | 待建立 | Gate E / S1 |
-| ADR-012 | AE 任意脚本、模板脚本与布局原语的审批和 Transform 冲突边界 | 待建立 | Gate E / S2 |
+| ADR-011 | Premiere UXP 25.6.x 的观测、最终帧、对象 ID 与实际可用写 API | 待建立 | Gate E / S1A、S1B |
+| ADR-012 | AE Composition Observation、正式渲染证据、任意/模板脚本、布局原语与 Transform 冲突边界 | 待建立 | Gate E / S2A、S2B |
 | ADR-013 | 内部标注数据集、评测脚本、样本规模、阈值和验收责任人 | 待建立 | 对应 S4-S6 启动前 |
 | ADR-014 | 项目密钥使用 DPAPI/CNG、TPM 包装或其他实现 | 待建立 | S7 启动前 |
+| ADR-015 | Canonical 编辑时空世界模型与多模态 Context Package | `ACCEPTED` | Gate D / Gate E |
 
 ADR 的提出、影响分析、评审、批准和跨文档同步规则由项目计划定义。未在截止 Gate 前完成的 ADR 会阻断对应 Gate，不得以“后续再定”绕过。
 
@@ -1700,6 +2101,22 @@ ADR 的提出、影响分析、评审、批准和跨文档同步规则由项目�
 - **Active Speaker**：当前画面人物是否正在发出可闻声音。
 - **NG**：不建议直接采用的技术或内容片段候选。
 - **Project Drift**：Adobe 工程在计划生成后被外部修改。
+- **Observation Snapshot**：绑定某个 Adobe 工程 fingerprint、宿主对象和时间的只读结构与证据集合，不等同于恢复快照。
+- **Direct Structure**：Adobe 公开 DOM/API 直接返回的结构事实。
+- **Geometry Evaluation**：在指定时间计算的 Comp 空间几何，必须携带方法与置信度。
+- **Render Evidence**：Premiere 或 AE 自身导出的最终帧或受控诊断渲染。
+- **Inference**：模型或规则对证据的解释，不是 Adobe 工程事实。
+- **Unknown**：当前公开能力或实机探测无法证明的字段，禁止补猜。
+- **Dependency Closure**：为解释某个 AE Layer 视觉所需保留的 parent、Matte、Adjustment、Camera、Light、Precomp、表达式和混合依赖集合。
+- **Intent Contract**：版本化保存项目用途、受众、表达意图、风格、禁忌、修改范围和验收条件的用户目标契约。
+- **Spatiotemporal World Snapshot**：把 Premiere 时间关系、AE 空间关系、媒体事件、影视语义和证据组织为同一工程状态下的 Canonical 图。
+- **TemporalLocus**：当前编辑点的绝对、相对、层级、语义、事件和邻域位置。
+- **rootDeliverableId**：本次“全片”与总体进度所依附的顶层交付物 ID。
+- **ContextCompiler**：根据 Intent、任务、当前位置、关系子图、开放批注和预算生成任务相关上下文的确定性组件。
+- **ContextPackage**：绑定 Snapshot、fingerprint、TemporalLocus、任务子图、多模态投影、Unknown 和查询能力的一次 Agent 输入包。
+- **Annotation Anchor**：把用户批注绑定到 Snapshot、宿主时间、对象/关系候选和正式证据的不可变锚点。
+- **Review Session**：固定 Intent、Context、Before/After 证据和批注状态的一次审核会话。
+- **Patch**：由批注诊断生成、经权限批准、执行并通过新 Observation 验证的增量修改。
 - **Compensation**：通过新操作抵消原操作效果，而不是删除历史。
 - **Embedding Space**：由模型、版本、预处理和维度共同定义的向量空间。
 - **Asset / 素材**：进入项目索引的视频、音频、图片或文档实体。
@@ -1722,6 +2139,11 @@ ADR 的提出、影响分析、评审、批准和跨文档同步规则由项目�
 - `Adobe-CEP/Samples`
 - `Adobe-CEP/CEP-Resources`
 - Adobe `PProPanel`
+- [Premiere UXP API Reference](https://developer.adobe.com/premiere-pro/uxp/ppro-reference/)
+- [Premiere UXP Changelog](https://developer.adobe.com/premiere-pro/uxp/changelog/)
+- [After Effects Scripts](https://helpx.adobe.com/after-effects/desktop/automate-in-after-effects/automate-animation/scripts.html)
+- [After Effects aerender](https://helpx.adobe.com/after-effects/desktop/render-and-export/automate-rendering/automated-rendering-network-rendering.html)
+- [After Effects Scripting Guide community index](https://ae-scripting.docsforadobe.dev/)
 
 ### Premiere 与 Agent 参考
 
@@ -1729,6 +2151,12 @@ ADR 的提出、影响分析、评审、批准和跨文档同步规则由项目�
 - `mikechambers/adb-mcp`
 - `auto-subs`
 - `auto-editor`
+- `octimot/StoryToolkitAI`
+
+### After Effects Agent 参考
+
+- `Dakkshin/after-effects-mcp`
+- `Volumetenrectify/ae-motion-compiler`
 
 ### 音频与转写
 
@@ -1752,6 +2180,7 @@ ADR 的提出、影响分析、评审、批准和跨文档同步规则由项目�
 ### 基础设施
 
 - FFmpeg
+- [FFprobe Documentation](https://ffmpeg.org/ffprobe.html)
 - ONNX Runtime
 - SQLite
 - Tauri
@@ -1770,17 +2199,19 @@ ADR 的提出、影响分析、评审、批准和跨文档同步规则由项目�
 | FR-VIDEO | 15 | S5 | M1、M2 |
 | FR-IDENTITY | 16 | S6 | M2 |
 | FR-AGENT | 17、18 | S8 | M3、M4 |
-| INT-PREMIERE | 19 | S1、S3 | M3 |
-| INT-AE | 20 | S2 | M4 |
+| FR-AGENT-CONTEXT | 17.6、18 | S3、S8、S9 | M0A、M0B、M3、M4 |
+| FR-REVIEW | 9.6、18.5 | S9 | M3、M4、M5 |
+| INT-PREMIERE | 19、30 | S1A、S1B、S3 | M0B、M3 |
+| INT-AE | 20、30 | S2A、S2B | M0B、M4 |
 | DATA-REVISION | 25、26、27 | S7 | M5 |
 | SEC-PERMISSION | 10、28 | S7、S8 | M0A、M0B、M5 |
 | NFR-RUNTIME | 21、29、31 | S1、S2 | M5 |
-| ACC-V1 | 32、35 | S1 至 S8 | M0A 至 M5 |
+| ACC-V1 | 32、35 | S1 至 S9 | M0A 至 M5 |
 
 每个实施任务和测试用例必须引用至少一个需求域 ID。M0A 与 M0B 冻结后，高风险需求继续拆分为更细的唯一 ID。
 
 ## 41. 下一步
 
-Gate A 已通过；M0A-02 信息架构、M0A-03 Tier-1 契约目录设计和 M0A-04 静态低保真 UI 已进入评审。当前仍不创建桌面宿主、真实 Adapter、Adobe 插件、数据库、真实模型服务或外部 API 接入。低保真通过后依次完成视觉系统、高保真关键页、Fixture、契约沙盒和 Tier-1 冻结。
+Gate A 与 M0A-04 已完成；M0A-06 高保真关键页与 M0A-07 Fixture 设计处于评审，M0A-08 已建立 `PRE_FREEZE` 候选契约、97 份 Fixture、真实纯函数 Policy Kernel、Mock Adapter 和依赖受限的浏览器契约沙盒。Premiere 与 AE 观测调查已经形成 [S1A Premiere Timeline Observation](./docs/spikes/S1-Premiere-Timeline-Observation-v0.1.md) 和 [S2A AE Composition Observation](./docs/spikes/S2-AE-Composition-Observation-v0.1.md) 两份 `DESIGN_ONLY / NOT_STARTED` Spike 设计；编辑上下文与反馈闭环已形成 [编辑时空世界模型](./docs/architecture/Editorial-Spatiotemporal-World-Model-v0.1.md)、[批注与 Patch 闭环](./docs/product/Review-Annotation-and-Patch-Workflow-v0.1.md)、[开源项目审计](./docs/research/Open-Source-Auto-Editing-and-Motion-Audit-v0.1.md) 和 [S9 编辑世界上下文与批注](./docs/spikes/S9-Editorial-Context-and-Annotation-v0.1.md) 设计。当前仍不创建桌面宿主、真实 Adapter、Adobe 插件、数据库、真实模型服务或外部 API 接入。
 
-Tier-1 契约冻结后进入 M0B，并开始 S1 至 S3 技术验证；完成后冻结 Tier-2 Capability Matrix。人物身份、自适应采样和 NG 模型在后续功能接入阶段进行数据集 Spike；未经评测不得写成“可靠自动识别”或“全自动剪辑”的发布承诺。
+下一步由 M0A-09 把 Intent、TemporalLocus、Context Package、Annotation、Review Session 和 Patch 元模型补入候选契约，同时完成 D1-D10 守卫、canonicalization 向量与 Gate D 冻结证据；当前候选契约不得提前标记为冻结。Tier-1 契约冻结后进入 M0B，按 S1A → S1B、S2A → S2B、S3 与 S9 路线完成实机技术验证；Observation 子门禁未通过时不得启动对应 Adobe Mutation。完成后冻结 Tier-2 Capability Matrix。人物身份、自适应采样和 NG 模型在后续功能接入阶段进行数据集 Spike；未经评测不得写成“可靠自动识别”或“全自动剪辑”的发布承诺。

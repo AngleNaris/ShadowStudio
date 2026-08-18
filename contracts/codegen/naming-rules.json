@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "schemaTypeCase": "PASCAL_CASE",
+  "enumTypeCase": "PASCAL_CASE",
+  "enumWireCase": "SCREAMING_SNAKE_CASE",
+  "rustFieldCase": "SNAKE_CASE",
+  "generatedHeader": "Generated from contracts/. Do not edit."
+}

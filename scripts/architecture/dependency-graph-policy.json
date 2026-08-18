@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "graphVersion": "1",
+  "allowedEdgeKinds": [
+    "DEPENDS_ON",
+    "IMPORTS",
+    "IMPLEMENTS_PORT",
+    "WRITES",
+    "CONTROLS",
+    "IPC_CONTRACT",
+    "INSTANTIATES",
+    "PRODUCES",
+    "CONSUMES"
+  ],
+  "guards": {
+    "D1": {
+      "sourceTags": [
+        "DOMAIN"
+      ],
+      "forbiddenTargetTags": [
+        "PRESENTATION",
+        "CONCRETE_RUNTIME"
+      ],
+      "edgeKinds": [
+        "DEPENDS_ON",
+        "IMPORTS"
+      ]
+    },
+    "D3": {
+      "modelWorkerTags": [
+        "MODEL_WORKER"
+      ],
+      "journalTargetTags": [
+        "JOURNAL",
+        "JOURNAL_STORE_IMPLEMENTATION"
+      ],
+      "forbiddenEdgeKinds": [
+        "DEPENDS_ON",
+        "IMPORTS",
+        "WRITES"
+      ],
+      "journalStoreImplementationTag": "JOURNAL_STORE_IMPLEMENTATION",
+      "journalOwnerProcessId": "P2"
+    },
+    "D4": {
+      "sourceTags": [
+        "ADOBE_BRIDGE"
+      ],
+      "forbiddenTargetTags": [
+        "LOCAL_DATABASE",
+        "DATABASE_RUNTIME",
+        "JOURNAL_STORE_IMPLEMENTATION"
+      ],
+      "edgeKinds": [
+        "DEPENDS_ON",
+        "IMPORTS",
+        "WRITES"
+      ]
+    },
+    "D5": {
+      "sourceTags": [
+        "ADAPTER"
+      ],
+      "forbiddenTargetTags": [
+        "PRESENTATION",
+        "VIEW_MODEL_CONTRACT"
+      ],
+      "edgeKinds": [
+        "DEPENDS_ON",
+        "IMPORTS",
+        "CONTROLS"
+      ]
+    },
+    "D6": {
+      "adapterTag": "ADAPTER",
+      "adapterInternalTag": "ADAPTER_INTERNAL",
+      "edgeKinds": [
+        "DEPENDS_ON",
+        "IMPORTS"
+      ]
+    }
+  }
+}

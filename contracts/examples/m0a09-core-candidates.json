@@ -1,0 +1,604 @@
+{
+  "intentContract": {
+    "intentContractId": "intent-001",
+    "schemaVersion": "intent-contract/0.1",
+    "projectId": "project-city-and-people",
+    "version": 1,
+    "status": "CONFIRMED",
+    "projectPurpose": "制作一支关于城市生活与人物关系的纪录短片",
+    "audience": [
+      "城市文化内容受众"
+    ],
+    "deliveryPlatform": "线下放映与网络视频",
+    "deliverySpecs": {
+      "aspectRatio": "16:9",
+      "targetDurationUs": 180000000
+    },
+    "message": "城市空间由具体人物的日常经验构成",
+    "desiredAudienceResponse": "理解人物与城市环境之间的相互塑造",
+    "styleRefs": [
+      "克制",
+      "观察式"
+    ],
+    "pacing": "采访段落稳定，空镜承担呼吸与转场",
+    "brandConstraints": [],
+    "forbiddenChanges": [
+      "不得改变受访者原意",
+      "不得删除已锁定事实陈述"
+    ],
+    "editableScope": [
+      "采访粗剪",
+      "空镜候选排列"
+    ],
+    "acceptanceCriteria": [
+      "所有观点可回指原始素材",
+      "Patch 不破坏已锁定批注"
+    ],
+    "unknownFields": [],
+    "createdBy": {
+      "type": "HUMAN",
+      "id": "user-001"
+    },
+    "createdAt": "2026-08-13T02:00:00Z",
+    "updatedAt": "2026-08-13T02:00:00Z"
+  },
+  "rootedContextPackage": {
+    "packageId": "ctx-001",
+    "schemaVersion": "context-package/0.1",
+    "compilerVersion": "context-compiler/0.1",
+    "snapshotId": "snapshot-001",
+    "projectFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rootDeliverableId": "deliverable-master-001",
+    "rootDeliverableMissingReason": null,
+    "hostObjectId": "sequence-001",
+    "intentContractRef": {
+      "intentContractId": "intent-001",
+      "version": 1
+    },
+    "temporalLocus": {
+      "rootDeliverableId": "deliverable-master-001",
+      "rootDeliverableMissingReason": null,
+      "hostObjectId": "sequence-001",
+      "hostTime": {
+        "internalUs": 10000000,
+        "source": {
+          "pts": "250",
+          "timebase": "1/25"
+        }
+      },
+      "normalizedProgress": {
+        "rootDeliverable": 0.3333,
+        "hostObject": 0.3333,
+        "scene": 0.58,
+        "shot": 0.72
+      },
+      "hierarchy": [
+        {
+          "type": "DELIVERABLE",
+          "id": "deliverable-master-001"
+        },
+        {
+          "type": "SEQUENCE",
+          "id": "sequence-001"
+        },
+        {
+          "type": "SCENE",
+          "id": "scene-003"
+        },
+        {
+          "type": "SHOT",
+          "id": "shot-011"
+        }
+      ],
+      "semanticPosition": {
+        "storyBeat": "PROBLEM_REVEAL",
+        "editorialFunction": "REACTION",
+        "motionPhase": null
+      },
+      "eventDeltasUs": {
+        "previousCut": 420000,
+        "nextCut": 1380000,
+        "nextDialogueWord": 120000,
+        "nearestMusicBeat": -40000
+      },
+      "neighborhoodRefs": {
+        "micro": "range-9.5s-10.5s",
+        "local": "range-7s-13s",
+        "scene": "scene-003",
+        "global": "deliverable-master-001"
+      }
+    },
+    "worldDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "canonicalRefs": [
+      "world-snapshot:snapshot-001",
+      "intent:intent-001@1"
+    ],
+    "projections": [
+      {
+        "projectionId": "projection-001",
+        "kind": "FRAME",
+        "packageId": "ctx-001",
+        "snapshotId": "snapshot-001",
+        "projectFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "rootDeliverableId": "deliverable-master-001",
+        "rootDeliverableMissingReason": null,
+        "hostObjectId": "sequence-001",
+        "hostTimeRangeUs": {
+          "startUs": 10000000,
+          "endUs": 10000000
+        },
+        "sourceEvidenceIds": [
+          "evidence-frame-001"
+        ],
+        "generatorVersion": "evidence-projector/0.1",
+        "sha256": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "canonicalDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    ],
+    "omissions": [
+      {
+        "kind": "GLOBAL_AUDIO",
+        "reasonCode": "BUDGET_LIMIT",
+        "queryCapability": "context.get_render_evidence"
+      }
+    ],
+    "openAnnotationRefs": [
+      "annotation-001"
+    ],
+    "unknowns": [],
+    "degradationFlags": [],
+    "queryCapabilities": [
+      "context.expand_object",
+      "context.get_neighborhood",
+      "context.get_render_evidence"
+    ],
+    "integrity": {
+      "canonicalDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "projectionManifestDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "status": "VALID",
+      "comparisonManifestRef": null
+    }
+  },
+  "rootlessContextPackage": {
+    "packageId": "ctx-rootless-001",
+    "schemaVersion": "context-package/0.1",
+    "compilerVersion": "context-compiler/0.1",
+    "snapshotId": "snapshot-rootless-001",
+    "projectFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "rootDeliverableId": null,
+    "rootDeliverableMissingReason": "ROOT_DELIVERABLE_NOT_SELECTED",
+    "hostObjectId": "comp-001",
+    "intentContractRef": {
+      "intentContractId": "intent-001",
+      "version": 1
+    },
+    "temporalLocus": {
+      "rootDeliverableId": null,
+      "rootDeliverableMissingReason": "ROOT_DELIVERABLE_NOT_SELECTED",
+      "hostObjectId": "comp-001",
+      "hostTime": {
+        "internalUs": 10000000,
+        "source": null
+      },
+      "normalizedProgress": {
+        "rootDeliverable": null,
+        "hostObject": 0.3333,
+        "scene": null,
+        "shot": null
+      },
+      "hierarchy": [
+        {
+          "type": "COMP",
+          "id": "comp-001"
+        }
+      ],
+      "semanticPosition": {
+        "storyBeat": null,
+        "editorialFunction": null,
+        "motionPhase": "SETTLE"
+      },
+      "eventDeltasUs": {
+        "previousCut": null,
+        "nextCut": null,
+        "nextDialogueWord": null,
+        "nearestMusicBeat": null
+      },
+      "neighborhoodRefs": {
+        "micro": "range-9.5s-10.5s",
+        "local": "comp-001",
+        "scene": null,
+        "global": null
+      }
+    },
+    "worldDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "canonicalRefs": [
+      "world-snapshot:snapshot-rootless-001",
+      "intent:intent-001@1"
+    ],
+    "projections": [
+      {
+        "projectionId": "projection-rootless-001",
+        "kind": "FRAME",
+        "packageId": "ctx-rootless-001",
+        "snapshotId": "snapshot-rootless-001",
+        "projectFingerprint": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "rootDeliverableId": null,
+        "rootDeliverableMissingReason": "ROOT_DELIVERABLE_NOT_SELECTED",
+        "hostObjectId": "comp-001",
+        "hostTimeRangeUs": {
+          "startUs": 10000000,
+          "endUs": 10000000
+        },
+        "sourceEvidenceIds": [
+          "evidence-frame-rootless-001"
+        ],
+        "generatorVersion": "evidence-projector/0.1",
+        "sha256": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "canonicalDigest": "sha256:4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    ],
+    "omissions": [],
+    "openAnnotationRefs": [],
+    "unknowns": [
+      {
+        "code": "ROOT_DELIVERABLE_NOT_SELECTED",
+        "scope": "ROOT_PROGRESS",
+        "detail": "仅报告当前 Comp 内位置"
+      }
+    ],
+    "degradationFlags": [
+      "ROOT_DELIVERABLE_UNKNOWN"
+    ],
+    "queryCapabilities": [
+      "context.get_temporal_locus"
+    ],
+    "integrity": {
+      "canonicalDigest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+      "projectionManifestDigest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+      "status": "VALID",
+      "comparisonManifestRef": null
+    }
+  },
+  "reviewSession": {
+    "reviewSessionId": "review-001",
+    "schemaVersion": "review-session/0.1",
+    "status": "OPEN",
+    "intentContractRef": {
+      "intentContractId": "intent-001",
+      "version": 1
+    },
+    "contextPackageRef": "ctx-001",
+    "snapshotId": "snapshot-001",
+    "projectFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rootDeliverableId": "deliverable-master-001",
+    "rootDeliverableMissingReason": null,
+    "reviewScope": {
+      "kind": "SHOT",
+      "targetRefs": [
+        "shot-011"
+      ],
+      "rangeUs": {
+        "startUs": 9500000,
+        "endUs": 11500000
+      }
+    },
+    "beforePlanRef": "plan-001",
+    "beforeExecutionRef": "execution-001",
+    "beforeEvidenceRefs": [
+      "evidence-frame-001"
+    ],
+    "openAnnotationRefs": [
+      "annotation-001"
+    ],
+    "resolvedAnnotationRefs": [],
+    "reopenedAnnotationRefs": [],
+    "createdAt": "2026-08-13T02:10:00Z",
+    "updatedAt": "2026-08-13T02:10:00Z"
+  },
+  "annotation": {
+    "annotationId": "annotation-001",
+    "schemaVersion": "annotation/0.1",
+    "reviewSessionId": "review-001",
+    "author": {
+      "type": "HUMAN",
+      "id": "user-001"
+    },
+    "kind": "SPATIAL_RELATION",
+    "severity": "MAJOR",
+    "status": "OPEN",
+    "message": "标题与人物头部至少留出安全距离",
+    "expectedOutcome": "标题保持在安全区内且不遮挡人物",
+    "anchor": {
+      "anchorState": "VALID",
+      "snapshotId": "snapshot-001",
+      "projectFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rootDeliverableId": "deliverable-master-001",
+      "rootDeliverableMissingReason": null,
+      "hostObjectId": "sequence-001",
+      "hostNativeRange": {
+        "unit": "HOST_NATIVE",
+        "start": "10000000",
+        "end": "11000000"
+      },
+      "internalRangeUs": {
+        "startUs": 10000000,
+        "endUs": 11000000
+      },
+      "sourceTime": {
+        "pts": "250",
+        "timebase": "1/25"
+      },
+      "objectRefs": [
+        {
+          "kind": "LAYER",
+          "id": "layer-title"
+        },
+        {
+          "kind": "LAYER",
+          "id": "layer-person"
+        }
+      ],
+      "geometry": {
+        "kind": "RECT",
+        "points": [
+          {
+            "x": 0.42,
+            "y": 0.16
+          },
+          {
+            "x": 0.71,
+            "y": 0.38
+          }
+        ]
+      },
+      "evidenceDimensions": {
+        "width": 1920,
+        "height": 1080
+      },
+      "evidenceHashes": {
+        "before": [],
+        "at": [
+          "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        ],
+        "after": []
+      },
+      "objectCandidates": [
+        {
+          "objectRef": "layer-title",
+          "confidence": 1,
+          "provenance": "HOST_ID"
+        },
+        {
+          "objectRef": "layer-person",
+          "confidence": 1,
+          "provenance": "HOST_ID"
+        }
+      ],
+      "relationRefs": [
+        "relation-title-person"
+      ],
+      "confidence": 1
+    },
+    "relation": {
+      "subjectRef": "layer-title",
+      "predicate": "MIN_DISTANCE",
+      "objectRef": "layer-person",
+      "value": 80,
+      "unit": "COMP_PIXEL"
+    },
+    "evidenceRefs": [
+      "evidence-frame-001"
+    ],
+    "createdAt": "2026-08-13T02:12:00Z",
+    "updatedAt": "2026-08-13T02:12:00Z"
+  },
+  "annotationRebase": {
+    "rebaseId": "rebase-001",
+    "schemaVersion": "annotation-rebase/0.1",
+    "annotationId": "annotation-001",
+    "oldAnchor": {
+      "anchorState": "VALID",
+      "snapshotId": "snapshot-001",
+      "projectFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rootDeliverableId": "deliverable-master-001",
+      "rootDeliverableMissingReason": null,
+      "hostObjectId": "sequence-001",
+      "hostNativeRange": {
+        "unit": "HOST_NATIVE",
+        "start": "10000000",
+        "end": "11000000"
+      },
+      "internalRangeUs": {
+        "startUs": 10000000,
+        "endUs": 11000000
+      },
+      "sourceTime": {
+        "pts": "250",
+        "timebase": "1/25"
+      },
+      "objectRefs": [
+        {
+          "kind": "LAYER",
+          "id": "layer-title"
+        },
+        {
+          "kind": "LAYER",
+          "id": "layer-person"
+        }
+      ],
+      "geometry": {
+        "kind": "RECT",
+        "points": [
+          {
+            "x": 0.42,
+            "y": 0.16
+          },
+          {
+            "x": 0.71,
+            "y": 0.38
+          }
+        ]
+      },
+      "evidenceDimensions": {
+        "width": 1920,
+        "height": 1080
+      },
+      "evidenceHashes": {
+        "before": [],
+        "at": [
+          "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        ],
+        "after": []
+      },
+      "objectCandidates": [
+        {
+          "objectRef": "layer-title",
+          "confidence": 1,
+          "provenance": "HOST_ID"
+        },
+        {
+          "objectRef": "layer-person",
+          "confidence": 1,
+          "provenance": "HOST_ID"
+        }
+      ],
+      "relationRefs": [
+        "relation-title-person"
+      ],
+      "confidence": 1
+    },
+    "newAnchor": {
+      "anchorState": "REBASED",
+      "snapshotId": "snapshot-002",
+      "projectFingerprint": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+      "rootDeliverableId": "deliverable-master-001",
+      "rootDeliverableMissingReason": null,
+      "hostObjectId": "sequence-001",
+      "hostNativeRange": {
+        "unit": "HOST_NATIVE",
+        "start": "10400000",
+        "end": "11400000"
+      },
+      "internalRangeUs": {
+        "startUs": 10400000,
+        "endUs": 11400000
+      },
+      "sourceTime": {
+        "pts": "260",
+        "timebase": "1/25"
+      },
+      "objectRefs": [
+        {
+          "kind": "LAYER",
+          "id": "layer-title"
+        },
+        {
+          "kind": "LAYER",
+          "id": "layer-person"
+        }
+      ],
+      "geometry": {
+        "kind": "RECT",
+        "points": [
+          {
+            "x": 0.42,
+            "y": 0.16
+          },
+          {
+            "x": 0.71,
+            "y": 0.38
+          }
+        ]
+      },
+      "evidenceDimensions": {
+        "width": 1920,
+        "height": 1080
+      },
+      "evidenceHashes": {
+        "before": [],
+        "at": [
+          "sha256:7777777777777777777777777777777777777777777777777777777777777777"
+        ],
+        "after": []
+      },
+      "objectCandidates": [
+        {
+          "objectRef": "layer-title",
+          "confidence": 1,
+          "provenance": "HOST_ID"
+        }
+      ],
+      "relationRefs": [
+        "relation-title-person"
+      ],
+      "confidence": 0.99
+    },
+    "oldSnapshotId": "snapshot-001",
+    "newSnapshotId": "snapshot-002",
+    "matchingSignals": [
+      "HOST_ID",
+      "TIME_MAPPING",
+      "STRUCTURE_NEIGHBORHOOD"
+    ],
+    "rejectedCandidates": [],
+    "confidence": 0.99,
+    "actor": {
+      "type": "HUMAN",
+      "id": "user-001"
+    },
+    "decidedAt": "2026-08-13T02:20:00Z"
+  },
+  "verifiedPatch": {
+    "patchId": "patch-001",
+    "schemaVersion": "patch/0.1",
+    "reviewSessionId": "review-001",
+    "annotationRefs": [
+      "annotation-001"
+    ],
+    "status": "VERIFIED",
+    "baseSnapshotId": "snapshot-001",
+    "baseProjectFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "contextPackageRef": "ctx-001",
+    "planHash": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "targetRefs": [
+      "layer-title"
+    ],
+    "proposalDiff": {
+      "summary": "调整标题位置以恢复与人物的安全距离",
+      "sideEffects": [
+        "标题位置变化"
+      ],
+      "unknowns": []
+    },
+    "approval": {
+      "actor": {
+        "type": "HUMAN",
+        "id": "user-001"
+      },
+      "planHash": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "approvedAt": "2026-08-13T02:25:00Z"
+    },
+    "application": {
+      "adapterReportedSuccess": true,
+      "appliedAt": "2026-08-13T02:26:00Z",
+      "resultSnapshotId": "snapshot-002",
+      "resultProjectFingerprint": "sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    },
+    "verification": {
+      "observationRef": "observation-002",
+      "snapshotId": "snapshot-002",
+      "projectFingerprint": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+      "evidenceRefs": [
+        "evidence-frame-002"
+      ],
+      "diffSatisfied": true,
+      "expectedOutcomeSatisfied": true,
+      "protectedConstraintsSatisfied": true,
+      "unresolvedUnknowns": [],
+      "temporaryResourcesReleased": true,
+      "verifiedAt": "2026-08-13T02:27:00Z"
+    },
+    "createdAt": "2026-08-13T02:22:00Z",
+    "updatedAt": "2026-08-13T02:27:00Z"
+  }
+}

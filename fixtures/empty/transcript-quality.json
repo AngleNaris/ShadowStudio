@@ -1,0 +1,30 @@
+{
+  "scenarioId": "empty",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "查询成功但没有实体，保留过滤条件和可执行的下一步动作。",
+  "inputCommands": [
+    "RunSearch"
+  ],
+  "initialState": {
+    "viewId": "asset.library",
+    "uiState": "LOADING",
+    "query": "不存在的素材条件"
+  },
+  "eventSequence": [
+    "SEARCH_REQUESTED",
+    "SEARCH_COMPLETED"
+  ],
+  "finalViewModels": [
+    "SearchResultsView",
+    "AssetLibraryView"
+  ],
+  "errors": [],
+  "permissionDecisions": [],
+  "auditEntries": [
+    "SEARCH_COMPLETED"
+  ],
+  "undoOutcome": {
+    "status": "NOT_APPLICABLE",
+    "reasonCode": "READ_ONLY_QUERY"
+  }
+}

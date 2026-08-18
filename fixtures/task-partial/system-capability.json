@@ -1,0 +1,39 @@
+{
+  "scenarioId": "task-partial",
+  "schemaVersion": "0.1.0-candidate.1",
+  "description": "复合任务部分成功，列出已完成步骤、未完成步骤和已发生副作用。",
+  "inputCommands": [
+    "ExecutePlan",
+    "RetryTask"
+  ],
+  "initialState": {
+    "uiState": "READY",
+    "taskState": "QUEUED"
+  },
+  "eventSequence": [
+    "TASK_QUEUED",
+    "TASK_STARTED",
+    "TASK_PARTIAL"
+  ],
+  "finalViewModels": [
+    "ExecutionTaskListView",
+    "ExecutionTaskView",
+    "AuditLogView",
+    "CapabilitySummaryView"
+  ],
+  "errors": [
+    "TASK.EXECUTION.PARTIAL"
+  ],
+  "permissionDecisions": [
+    "ALLOW",
+    "ASK"
+  ],
+  "auditEntries": [
+    "TASK_STARTED",
+    "TASK_PARTIAL"
+  ],
+  "undoOutcome": {
+    "status": "COMPENSATION_REQUIRED",
+    "reasonCode": "PARTIAL_EXTERNAL_EFFECTS"
+  }
+}

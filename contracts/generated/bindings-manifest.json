@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "generatorVersion": "0.2.0",
+  "completeSchemaModel": true,
+  "supportedSchemaKeywords": [
+    "$id",
+    "$ref",
+    "$schema",
+    "additionalProperties",
+    "allOf",
+    "const",
+    "else",
+    "enum",
+    "format",
+    "if",
+    "items",
+    "maxItems",
+    "maximum",
+    "minItems",
+    "minLength",
+    "minimum",
+    "oneOf",
+    "pattern",
+    "properties",
+    "required",
+    "then",
+    "title",
+    "type",
+    "uniqueItems"
+  ],
+  "sourceDigest": "sha256:d06a03d66f0ae207fd0ee33dcb00542747b007298807212294d96ca79b77402c",
+  "targets": [
+    {
+      "targetId": "typescript",
+      "output": "contracts/generated/typescript/contract-bindings.ts",
+      "bindingScope": "ENUMS_ERRORS_SCHEMA_TYPES_FULL_SCHEMA_AST_VALIDATION_AND_CANONICALIZATION",
+      "sha256": "sha256:a75581f8e0ddcf82256dc555fe4667e0956a4123eb3c20d1294e5b394d53a779"
+    },
+    {
+      "targetId": "rust",
+      "output": "contracts/generated/rust/contract_bindings.rs",
+      "bindingScope": "SERDE_WRAPPERS_ENUMS_ERRORS_FULL_SCHEMA_AST_VALIDATION_AND_CANONICALIZATION",
+      "sha256": "sha256:6db9d7e5d522eb8b367c25ec4308eed4dc95f0c0fb2d75d4b2120187d4fd3daf"
+    },
+    {
+      "targetId": "python",
+      "output": "contracts/generated/python/contract_bindings.py",
+      "bindingScope": "ENUMS_ERRORS_TYPED_DICTS_FULL_SCHEMA_AST_VALIDATION_AND_CANONICALIZATION",
+      "sha256": "sha256:ec0803a416056d9c7d25aad560c1c461b9a25ceb20788b4eb0d5d5421d3b75e2"
+    },
+    {
+      "targetId": "uxp",
+      "output": "contracts/generated/uxp/contract-bindings.js",
+      "bindingScope": "ENUMS_ERRORS_FULL_SCHEMA_AST_VALIDATION_AND_CANONICALIZATION",
+      "sha256": "sha256:45d66c9dfa4da01bb4355879186b1ba32b4ac81ca03053adcc4cd0d847db3226"
+    }
+  ]
+}

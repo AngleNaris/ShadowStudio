@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/error/error-catalog.schema.json",
+  "title": "ShadowStudio Error Catalog Candidate",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "lifecycle",
+    "frozen",
+    "entries"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1.0-candidate.1"
+    },
+    "lifecycle": {
+      "const": "PRE_FREEZE"
+    },
+    "frozen": {
+      "const": false
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "entryStatus",
+          "messageKey",
+          "category",
+          "retryable",
+          "userAction",
+          "sensitiveDetailsAllowed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z]+\\.[A-Z]+\\.[A-Z_]+$"
+          },
+          "entryStatus": {
+            "type": "string",
+            "enum": [
+              "DESIGN_BASELINE",
+              "CANDIDATE_PLACEHOLDER"
+            ]
+          },
+          "messageKey": {
+            "type": "string",
+            "minLength": 8
+          },
+          "category": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "userAction": {
+            "type": "string"
+          },
+          "sensitiveDetailsAllowed": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,562 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "frozen": false,
+  "sourceDesign": "docs/fixtures/catalog.json",
+  "scenarios": [
+    {
+      "scenarioId": "happy-path",
+      "kind": "HAPPY_PATH",
+      "primaryState": "READY",
+      "views": [
+        "asset.library",
+        "plan.list",
+        "review.queue",
+        "execution.tasks",
+        "audit.log"
+      ],
+      "entityDomains": [
+        "project",
+        "asset",
+        "search",
+        "plan",
+        "permission",
+        "task",
+        "audit-undo"
+      ],
+      "fixtureFiles": [
+        "happy-path/project.json",
+        "happy-path/asset.json",
+        "happy-path/search.json",
+        "happy-path/plan.json",
+        "happy-path/permission.json",
+        "happy-path/task.json",
+        "happy-path/audit-undo.json"
+      ]
+    },
+    {
+      "scenarioId": "loading",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "LOADING",
+      "views": [
+        "onboarding.setup",
+        "asset.library",
+        "identity.people",
+        "quality.candidates",
+        "plan.list",
+        "review.queue",
+        "execution.tasks",
+        "audit.log",
+        "settings.general"
+      ],
+      "entityDomains": [
+        "project",
+        "asset",
+        "search",
+        "transcript-quality",
+        "identity",
+        "plan",
+        "permission",
+        "task",
+        "audit-undo",
+        "system-capability"
+      ],
+      "fixtureFiles": [
+        "loading/project.json",
+        "loading/asset.json",
+        "loading/search.json",
+        "loading/transcript-quality.json",
+        "loading/identity.json",
+        "loading/plan.json",
+        "loading/permission.json",
+        "loading/task.json",
+        "loading/audit-undo.json",
+        "loading/system-capability.json"
+      ]
+    },
+    {
+      "scenarioId": "empty",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "EMPTY",
+      "views": [
+        "asset.library",
+        "identity.people",
+        "quality.candidates",
+        "plan.list",
+        "review.queue",
+        "execution.tasks",
+        "audit.log"
+      ],
+      "entityDomains": [
+        "asset",
+        "search",
+        "transcript-quality",
+        "identity",
+        "plan",
+        "permission",
+        "task",
+        "audit-undo"
+      ],
+      "fixtureFiles": [
+        "empty/asset.json",
+        "empty/search.json",
+        "empty/transcript-quality.json",
+        "empty/identity.json",
+        "empty/plan.json",
+        "empty/permission.json",
+        "empty/task.json",
+        "empty/audit-undo.json"
+      ]
+    },
+    {
+      "scenarioId": "query-failed",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "FAILED",
+      "views": [
+        "onboarding.setup",
+        "asset.library",
+        "identity.people",
+        "quality.candidates",
+        "plan.list",
+        "review.queue",
+        "execution.tasks",
+        "audit.log",
+        "settings.general"
+      ],
+      "entityDomains": [
+        "project",
+        "asset",
+        "search",
+        "transcript-quality",
+        "identity",
+        "plan",
+        "permission",
+        "task",
+        "audit-undo",
+        "system-capability"
+      ],
+      "fixtureFiles": [
+        "query-failed/project.json",
+        "query-failed/asset.json",
+        "query-failed/search.json",
+        "query-failed/transcript-quality.json",
+        "query-failed/identity.json",
+        "query-failed/plan.json",
+        "query-failed/permission.json",
+        "query-failed/task.json",
+        "query-failed/audit-undo.json",
+        "query-failed/system-capability.json"
+      ]
+    },
+    {
+      "scenarioId": "source-offline",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "OFFLINE",
+      "views": [
+        "onboarding.setup",
+        "asset.library",
+        "identity.people",
+        "quality.candidates",
+        "execution.tasks",
+        "settings.general"
+      ],
+      "entityDomains": [
+        "project",
+        "asset",
+        "search",
+        "transcript-quality",
+        "identity",
+        "task",
+        "system-capability"
+      ],
+      "fixtureFiles": [
+        "source-offline/project.json",
+        "source-offline/asset.json",
+        "source-offline/search.json",
+        "source-offline/transcript-quality.json",
+        "source-offline/identity.json",
+        "source-offline/task.json",
+        "source-offline/system-capability.json"
+      ]
+    },
+    {
+      "scenarioId": "permission-denied",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "PERMISSION_REQUIRED",
+      "views": [
+        "onboarding.setup",
+        "asset.library",
+        "identity.people",
+        "quality.candidates",
+        "plan.list",
+        "review.queue",
+        "execution.tasks",
+        "audit.log",
+        "settings.general"
+      ],
+      "entityDomains": [
+        "project",
+        "asset",
+        "identity",
+        "plan",
+        "permission",
+        "task",
+        "audit-undo",
+        "system-capability"
+      ],
+      "fixtureFiles": [
+        "permission-denied/project.json",
+        "permission-denied/asset.json",
+        "permission-denied/identity.json",
+        "permission-denied/plan.json",
+        "permission-denied/permission.json",
+        "permission-denied/task.json",
+        "permission-denied/audit-undo.json",
+        "permission-denied/system-capability.json"
+      ]
+    },
+    {
+      "scenarioId": "cloud-blocked",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "DEGRADED",
+      "views": [
+        "onboarding.setup",
+        "asset.library",
+        "plan.list",
+        "review.queue",
+        "audit.log",
+        "settings.general"
+      ],
+      "entityDomains": [
+        "search",
+        "plan",
+        "permission",
+        "audit-undo",
+        "system-capability"
+      ],
+      "fixtureFiles": [
+        "cloud-blocked/search.json",
+        "cloud-blocked/plan.json",
+        "cloud-blocked/permission.json",
+        "cloud-blocked/audit-undo.json",
+        "cloud-blocked/system-capability.json"
+      ]
+    },
+    {
+      "scenarioId": "unsupported-media",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "FAILED",
+      "views": [
+        "onboarding.setup",
+        "asset.library",
+        "quality.candidates",
+        "audit.log"
+      ],
+      "entityDomains": [
+        "project",
+        "asset",
+        "transcript-quality",
+        "audit-undo"
+      ],
+      "fixtureFiles": [
+        "unsupported-media/project.json",
+        "unsupported-media/asset.json",
+        "unsupported-media/transcript-quality.json",
+        "unsupported-media/audit-undo.json"
+      ]
+    },
+    {
+      "scenarioId": "low-confidence",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "DEGRADED",
+      "views": [
+        "identity.people",
+        "quality.candidates",
+        "plan.list",
+        "review.queue"
+      ],
+      "entityDomains": [
+        "search",
+        "transcript-quality",
+        "identity",
+        "plan",
+        "permission"
+      ],
+      "fixtureFiles": [
+        "low-confidence/search.json",
+        "low-confidence/transcript-quality.json",
+        "low-confidence/identity.json",
+        "low-confidence/plan.json",
+        "low-confidence/permission.json"
+      ]
+    },
+    {
+      "scenarioId": "identity-conflict",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "FAILED",
+      "views": [
+        "identity.people",
+        "review.queue",
+        "audit.log"
+      ],
+      "entityDomains": [
+        "identity",
+        "permission",
+        "audit-undo"
+      ],
+      "fixtureFiles": [
+        "identity-conflict/identity.json",
+        "identity-conflict/permission.json",
+        "identity-conflict/audit-undo.json"
+      ]
+    },
+    {
+      "scenarioId": "project-drift",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "FAILED",
+      "views": [
+        "plan.list",
+        "review.queue",
+        "execution.tasks",
+        "audit.log"
+      ],
+      "entityDomains": [
+        "project",
+        "plan",
+        "permission",
+        "task",
+        "audit-undo",
+        "system-capability"
+      ],
+      "fixtureFiles": [
+        "project-drift/project.json",
+        "project-drift/plan.json",
+        "project-drift/permission.json",
+        "project-drift/task.json",
+        "project-drift/audit-undo.json",
+        "project-drift/system-capability.json"
+      ]
+    },
+    {
+      "scenarioId": "task-partial",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "PARTIAL",
+      "views": [
+        "onboarding.setup",
+        "asset.library",
+        "identity.people",
+        "quality.candidates",
+        "plan.list",
+        "review.queue",
+        "execution.tasks",
+        "audit.log",
+        "settings.general"
+      ],
+      "entityDomains": [
+        "project",
+        "asset",
+        "plan",
+        "permission",
+        "task",
+        "audit-undo",
+        "system-capability"
+      ],
+      "fixtureFiles": [
+        "task-partial/project.json",
+        "task-partial/asset.json",
+        "task-partial/plan.json",
+        "task-partial/permission.json",
+        "task-partial/task.json",
+        "task-partial/audit-undo.json",
+        "task-partial/system-capability.json"
+      ]
+    },
+    {
+      "scenarioId": "cancel-and-recover",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "RECOVERING",
+      "views": [
+        "onboarding.setup",
+        "asset.library",
+        "identity.people",
+        "quality.candidates",
+        "plan.list",
+        "review.queue",
+        "execution.tasks",
+        "audit.log",
+        "settings.general"
+      ],
+      "entityDomains": [
+        "project",
+        "asset",
+        "plan",
+        "permission",
+        "task",
+        "audit-undo",
+        "system-capability"
+      ],
+      "fixtureFiles": [
+        "cancel-and-recover/project.json",
+        "cancel-and-recover/asset.json",
+        "cancel-and-recover/plan.json",
+        "cancel-and-recover/permission.json",
+        "cancel-and-recover/task.json",
+        "cancel-and-recover/audit-undo.json",
+        "cancel-and-recover/system-capability.json"
+      ]
+    },
+    {
+      "scenarioId": "undo-expired",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "FAILED",
+      "views": [
+        "review.queue",
+        "execution.tasks",
+        "audit.log"
+      ],
+      "entityDomains": [
+        "permission",
+        "task",
+        "audit-undo"
+      ],
+      "fixtureFiles": [
+        "undo-expired/permission.json",
+        "undo-expired/task.json",
+        "undo-expired/audit-undo.json"
+      ]
+    },
+    {
+      "scenarioId": "adobe-unavailable",
+      "kind": "NON_HAPPY_PATH",
+      "primaryState": "DEGRADED",
+      "views": [
+        "onboarding.setup",
+        "asset.library",
+        "plan.list",
+        "review.queue",
+        "execution.tasks",
+        "audit.log",
+        "settings.general"
+      ],
+      "entityDomains": [
+        "project",
+        "asset",
+        "plan",
+        "permission",
+        "task",
+        "audit-undo",
+        "system-capability"
+      ],
+      "fixtureFiles": [
+        "adobe-unavailable/project.json",
+        "adobe-unavailable/asset.json",
+        "adobe-unavailable/plan.json",
+        "adobe-unavailable/permission.json",
+        "adobe-unavailable/task.json",
+        "adobe-unavailable/audit-undo.json",
+        "adobe-unavailable/system-capability.json"
+      ]
+    }
+  ],
+  "uiStateCoverage": {
+    "onboarding.setup": {
+      "LOADING": "loading",
+      "EMPTY": null,
+      "FAILED": "query-failed",
+      "OFFLINE": "source-offline",
+      "PERMISSION_REQUIRED": "permission-denied",
+      "DEGRADED": "adobe-unavailable",
+      "PARTIAL": "task-partial",
+      "RECOVERING": "cancel-and-recover"
+    },
+    "asset.library": {
+      "LOADING": "loading",
+      "EMPTY": "empty",
+      "FAILED": "query-failed",
+      "OFFLINE": "source-offline",
+      "PERMISSION_REQUIRED": "permission-denied",
+      "DEGRADED": "cloud-blocked",
+      "PARTIAL": "task-partial",
+      "RECOVERING": "cancel-and-recover"
+    },
+    "identity.people": {
+      "LOADING": "loading",
+      "EMPTY": "empty",
+      "FAILED": "identity-conflict",
+      "OFFLINE": "source-offline",
+      "PERMISSION_REQUIRED": "permission-denied",
+      "DEGRADED": "low-confidence",
+      "PARTIAL": "task-partial",
+      "RECOVERING": "cancel-and-recover"
+    },
+    "quality.candidates": {
+      "LOADING": "loading",
+      "EMPTY": "empty",
+      "FAILED": "unsupported-media",
+      "OFFLINE": "source-offline",
+      "PERMISSION_REQUIRED": "permission-denied",
+      "DEGRADED": "low-confidence",
+      "PARTIAL": "task-partial",
+      "RECOVERING": "cancel-and-recover"
+    },
+    "plan.list": {
+      "LOADING": "loading",
+      "EMPTY": "empty",
+      "FAILED": "project-drift",
+      "OFFLINE": null,
+      "PERMISSION_REQUIRED": "permission-denied",
+      "DEGRADED": "adobe-unavailable",
+      "PARTIAL": "task-partial",
+      "RECOVERING": "cancel-and-recover"
+    },
+    "review.queue": {
+      "LOADING": "loading",
+      "EMPTY": "empty",
+      "FAILED": "project-drift",
+      "OFFLINE": null,
+      "PERMISSION_REQUIRED": "permission-denied",
+      "DEGRADED": "cloud-blocked",
+      "PARTIAL": "task-partial",
+      "RECOVERING": "cancel-and-recover"
+    },
+    "execution.tasks": {
+      "LOADING": "loading",
+      "EMPTY": "empty",
+      "FAILED": "project-drift",
+      "OFFLINE": "source-offline",
+      "PERMISSION_REQUIRED": "permission-denied",
+      "DEGRADED": "adobe-unavailable",
+      "PARTIAL": "task-partial",
+      "RECOVERING": "cancel-and-recover"
+    },
+    "audit.log": {
+      "LOADING": "loading",
+      "EMPTY": "empty",
+      "FAILED": "undo-expired",
+      "OFFLINE": null,
+      "PERMISSION_REQUIRED": "permission-denied",
+      "DEGRADED": "cloud-blocked",
+      "PARTIAL": "task-partial",
+      "RECOVERING": "cancel-and-recover"
+    },
+    "settings.general": {
+      "LOADING": "loading",
+      "EMPTY": null,
+      "FAILED": "query-failed",
+      "OFFLINE": "source-offline",
+      "PERMISSION_REQUIRED": "permission-denied",
+      "DEGRADED": "cloud-blocked",
+      "PARTIAL": "task-partial",
+      "RECOVERING": "cancel-and-recover"
+    }
+  },
+  "coverageSummary": {
+    "scenarioCount": 15,
+    "nonHappyScenarioCount": 14,
+    "fixtureFileCount": 97,
+    "applicableCells": 67,
+    "coveredCells": 67,
+    "coveragePercent": 100,
+    "entityDomainCount": 10
+  }
+}

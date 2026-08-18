@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/common/evidence-ref.schema.json",
+  "title": "ShadowStudio Evidence Reference Candidate",
+  "type": "object",
+  "required": [
+    "evidenceId",
+    "kind",
+    "snapshotId",
+    "projectFingerprint",
+    "assetId",
+    "hostObjectId",
+    "rangeUs",
+    "revisionId",
+    "sha256"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "evidenceId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "FRAME",
+        "VIDEO",
+        "AUDIO",
+        "OVERLAY",
+        "STRUCTURE",
+        "TRANSCRIPT",
+        "SOURCE_MEDIA"
+      ]
+    },
+    "snapshotId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "projectFingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "assetId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hostObjectId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rangeUs": {
+      "type": "object",
+      "required": [
+        "startUs",
+        "endUs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "startUs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endUs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "revisionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    }
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/intent/intent-contract.schema.json",
+  "title": "ShadowStudio Intent Contract Candidate",
+  "type": "object",
+  "required": [
+    "intentContractId",
+    "schemaVersion",
+    "projectId",
+    "version",
+    "status",
+    "projectPurpose",
+    "audience",
+    "deliveryPlatform",
+    "deliverySpecs",
+    "message",
+    "desiredAudienceResponse",
+    "styleRefs",
+    "pacing",
+    "brandConstraints",
+    "forbiddenChanges",
+    "editableScope",
+    "acceptanceCriteria",
+    "unknownFields",
+    "createdBy",
+    "createdAt",
+    "updatedAt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "intentContractId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schemaVersion": {
+      "const": "intent-contract/0.1"
+    },
+    "projectId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "CANDIDATE",
+        "CONFIRMED",
+        "REVISED",
+        "SUPERSEDED"
+      ]
+    },
+    "projectPurpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audience": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "deliveryPlatform": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "deliverySpecs": {
+      "type": "object"
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "desiredAudienceResponse": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "styleRefs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "pacing": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "brandConstraints": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "forbiddenChanges": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "editableScope": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "acceptanceCriteria": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "unknownFields": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "deliveryPlatform",
+          "deliverySpecs",
+          "desiredAudienceResponse",
+          "styleRefs",
+          "pacing",
+          "brandConstraints"
+        ]
+      }
+    },
+    "createdBy": {
+      "$ref": "https://shadowstudio.local/contracts/schemas/common/actor.schema.json"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shadowstudio.local/contracts/schemas/review/annotation-rebase.schema.json",
+  "title": "ShadowStudio Annotation Rebase Candidate",
+  "type": "object",
+  "required": [
+    "rebaseId",
+    "schemaVersion",
+    "annotationId",
+    "oldAnchor",
+    "newAnchor",
+    "oldSnapshotId",
+    "newSnapshotId",
+    "matchingSignals",
+    "rejectedCandidates",
+    "confidence",
+    "actor",
+    "decidedAt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "rebaseId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schemaVersion": {
+      "const": "annotation-rebase/0.1"
+    },
+    "annotationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "oldAnchor": {
+      "$ref": "https://shadowstudio.local/contracts/schemas/review/annotation-anchor.schema.json"
+    },
+    "newAnchor": {
+      "$ref": "https://shadowstudio.local/contracts/schemas/review/annotation-anchor.schema.json"
+    },
+    "oldSnapshotId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "newSnapshotId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "matchingSignals": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "HOST_ID",
+          "VERSIONED_PATH",
+          "TIME_MAPPING",
+          "STRUCTURE_NEIGHBORHOOD",
+          "EVIDENCE_MATCH",
+          "MODEL_CANDIDATE"
+        ]
+      }
+    },
+    "rejectedCandidates": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "actor": {
+      "$ref": "https://shadowstudio.local/contracts/schemas/common/actor.schema.json"
+    },
+    "decidedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

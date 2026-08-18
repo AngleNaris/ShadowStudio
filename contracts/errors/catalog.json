@@ -1,0 +1,160 @@
+{
+  "schemaVersion": "0.1.0-candidate.1",
+  "lifecycle": "PRE_FREEZE",
+  "frozen": false,
+  "entries": [
+    {
+      "code": "ADOBE.PREMIERE.PROJECT_DRIFT",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.adobe.premiere.project_drift",
+      "category": "CONFLICT",
+      "retryable": false,
+      "userAction": "REVIEW_CONFLICT",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "ADOBE.PREMIERE.UNMAPPED",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.adobe.premiere.unmapped",
+      "category": "UNKNOWN",
+      "retryable": false,
+      "userAction": "OPEN_DIAGNOSTICS",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "ASSET.FILE.OFFLINE",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.asset.file.offline",
+      "category": "CONNECTIVITY",
+      "retryable": true,
+      "userAction": "RELOCATE_SOURCE",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "ASSET.FORMAT.UNSUPPORTED",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.asset.format.unsupported",
+      "category": "VALIDATION",
+      "retryable": false,
+      "userAction": "SKIP_ASSET",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "CONTEXT.PACKAGE.PROJECT_DRIFT",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.context.package.project_drift",
+      "category": "CONFLICT",
+      "retryable": true,
+      "userAction": "RECOMPILE_CONTEXT",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "CONTEXT.PROJECTION.HASH_MISMATCH",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.context.projection.hash_mismatch",
+      "category": "INTEGRITY",
+      "retryable": true,
+      "userAction": "RECOMPILE_CONTEXT",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "CONTEXT.ROOT.UNKNOWN",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.context.root.unknown",
+      "category": "VALIDATION",
+      "retryable": true,
+      "userAction": "SELECT_ROOT_DELIVERABLE",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "AUDIT.UNDO.EXPIRED",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.audit.undo.expired",
+      "category": "EXPIRED",
+      "retryable": false,
+      "userAction": "REVIEW_AUDIT",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "IDENTITY.MATCH.CONFLICT",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.identity.match.conflict",
+      "category": "CONFLICT",
+      "retryable": false,
+      "userAction": "REVIEW_IDENTITY",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "POLICY.CLOUD.BLOCKED",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.policy.cloud.blocked",
+      "category": "POLICY",
+      "retryable": false,
+      "userAction": "KEEP_LOCAL",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "POLICY.EXECUTION.APPROVAL_REQUIRED",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.policy.execution.approval_required",
+      "category": "POLICY",
+      "retryable": true,
+      "userAction": "REVIEW_PERMISSION",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "REVIEW.ANNOTATION.AMBIGUOUS",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.review.annotation.ambiguous",
+      "category": "CONFLICT",
+      "retryable": true,
+      "userAction": "CONFIRM_REBASE",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "REVIEW.ANNOTATION.ORPHANED",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.review.annotation.orphaned",
+      "category": "CONFLICT",
+      "retryable": false,
+      "userAction": "RECREATE_ANNOTATION",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "REVIEW.PATCH.VERIFICATION_FAILED",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.review.patch.verification_failed",
+      "category": "VALIDATION",
+      "retryable": true,
+      "userAction": "REOPEN_PATCH",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "SEARCH.INDEX.UNMAPPED",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.search.index.unmapped",
+      "category": "UNKNOWN",
+      "retryable": true,
+      "userAction": "RETRY",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "TASK.EXECUTION.PARTIAL",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.task.execution.partial",
+      "category": "PARTIAL",
+      "retryable": true,
+      "userAction": "REVIEW_PARTIAL_RESULT",
+      "sensitiveDetailsAllowed": false
+    },
+    {
+      "code": "TASK.RECOVERY.REQUIRED",
+      "entryStatus": "DESIGN_BASELINE",
+      "messageKey": "error.task.recovery.required",
+      "category": "RECOVERY",
+      "retryable": true,
+      "userAction": "START_RECOVERY",
+      "sensitiveDetailsAllowed": false
+    }
+  ]
+}
