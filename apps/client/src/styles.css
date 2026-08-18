@@ -423,6 +423,15 @@ body.resizing-row * {
   user-select: none !important;
 }
 
+.visually-hidden {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(100%);
+  white-space: nowrap;
+}
+
 .agent-panel {
   display: grid;
   grid-template-rows: 38px 37px minmax(0, 1fr) auto;

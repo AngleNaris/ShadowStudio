@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   CircleDashed,
   CirclePause,
+  Copy,
   Pause,
   Play,
   RefreshCw,
@@ -39,6 +40,12 @@ import { PanelHeader, ToolButton } from './Controls';
 
 type AgentTab = 'chat' | 'tasks' | 'history';
 type ExecMode = 'plan' | 'ask' | 'full';
+type HistoryMenuState = {
+  anchor: HTMLButtonElement;
+  mouseX: number;
+  mouseY: number;
+  title: string;
+};
 
 interface Message {
   id: string;
@@ -152,6 +159,7 @@ const taskSummaries: Readonly<Record<string, string>> = {
 const CLIENT_TASKS = CLIENT_FIXTURE_TASKS.filter(
   (task) => task.scenarioId !== 'cloud-blocked',
 );
+const AGENT_TAB_ORDER: readonly AgentTab[] = ['chat', 'tasks', 'history'];
 
 function taskPresentation(
   task: ClientFixtureTaskProjection,
@@ -373,6 +381,7 @@ export default function AgentPanel({
   );
   const [replayPlaying, setReplayPlaying] = useState(false);
   const [settingsAnchor, setSettingsAnchor] = useState<HTMLElement | null>(null);
+  const [historyMenu, setHistoryMenu] = useState<HistoryMenuState | null>(null);
   const pendingReplyTimersRef = useRef(new Set<number>());
   const transitionTimersRef = useRef(new Set<number>());
   const replayTimerRef = useRef<number | null>(null);
@@ -380,6 +389,11 @@ export default function AgentPanel({
   const replayCursorRef = useRef(replayCursor);
   const conversationVersionRef = useRef(0);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const tabButtonRefs = useRef<Record<AgentTab, HTMLButtonElement | null>>({
+    chat: null,
+    tasks: null,
+    history: null,
+  });
   const lastSettingsRequestRef = useRef(settingsRequest);
   const lastTaskTabRequestRef = useRef(taskTabRequest);
   const pendingTaskTabRequestRef = useRef(false);
@@ -415,6 +429,17 @@ export default function AgentPanel({
   const recordedAuditCount = selectedAuditEntries.filter(
     ({ state }) => state === 'recorded' || state === 'current',
   ).length;
+  const selectedTaskLabel = selectedTask
+    ? taskLabels[selectedTask.scenarioId] ?? selectedTask.description
+    : '';
+  const replayAnnouncement =
+    selectedTask && selectedTaskPresentation
+      ? `${selectedTaskLabel}，${selectedTaskPresentation.label}，${
+          replayPlaying ? '正在播放回放' : '回放已暂停'
+        }，当前步骤 ${formatEvent(
+          selectedTask.eventSequence[replayCursor] ?? 'NOT_STARTED',
+        )}，第 ${replayCursor + 1} / ${selectedTask.eventSequence.length} 个事件`
+      : '';
 
   const scheduleTransition = (callback: () => void, delay: number) => {
     const timer = window.setTimeout(() => {
@@ -446,12 +471,37 @@ export default function AgentPanel({
 
   const switchTab = (next: AgentTab) => {
     if (next === tab || motion !== 'stable') return;
+    setHistoryMenu(null);
     setMotion('leaving');
     scheduleTransition(() => {
       setTab(next);
       setMotion('entering');
       scheduleTransition(() => setMotion('stable'), 20);
     }, 170);
+  };
+
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    current: AgentTab,
+  ) => {
+    if (motion !== 'stable') return;
+    const currentIndex = AGENT_TAB_ORDER.indexOf(current);
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % AGENT_TAB_ORDER.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex =
+        (currentIndex - 1 + AGENT_TAB_ORDER.length) % AGENT_TAB_ORDER.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = AGENT_TAB_ORDER.length - 1;
+    }
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const next = AGENT_TAB_ORDER[nextIndex];
+    tabButtonRefs.current[next]?.focus();
+    switchTab(next);
   };
 
   useEffect(() => {
@@ -626,6 +676,42 @@ export default function AgentPanel({
     }, 170);
   };
 
+  const restoreHistory = (title: string) => {
+    cancelPendingReplies();
+    setHistoryMenu(null);
+    setMessages(INITIAL_MESSAGES);
+    switchTab('chat');
+    window.requestAnimationFrame(() => tabButtonRefs.current.chat?.focus());
+    onToast(`已恢复「${title}」`);
+  };
+
+  const openHistoryMenu = (
+    title: string,
+    anchor: HTMLButtonElement,
+    mouseX: number,
+    mouseY: number,
+  ) => {
+    setHistoryMenu({ title, anchor, mouseX, mouseY });
+  };
+
+  const closeHistoryMenu = () => {
+    const anchor = historyMenu?.anchor;
+    setHistoryMenu(null);
+    window.requestAnimationFrame(() => anchor?.focus());
+  };
+
+  const copyHistoryTitle = async () => {
+    if (!historyMenu) return;
+    const { title } = historyMenu;
+    closeHistoryMenu();
+    try {
+      await navigator.clipboard.writeText(title);
+      onToast('已复制对话标题');
+    } catch {
+      onToast('无法复制对话标题');
+    }
+  };
+
   const execLabels: Record<ExecMode, string> = {
     plan: '只读计划',
     ask: '执行前询问',
@@ -657,21 +743,35 @@ export default function AgentPanel({
       />
 
       <div className="agent-tabs" role="tablist" aria-label="Agent 视图">
-        {(Object.keys(tabLabel) as AgentTab[]).map((item) => (
+        {AGENT_TAB_ORDER.map((item) => (
           <button
             key={item}
+            ref={(element) => {
+              tabButtonRefs.current[item] = element;
+            }}
+            id={`agent-tab-${item}`}
             type="button"
             role="tab"
             aria-selected={tab === item}
+            aria-controls="agent-panel-active"
+            tabIndex={tab === item ? 0 : -1}
             className={tab === item ? 'active' : ''}
             onClick={() => switchTab(item)}
+            onKeyDown={(event) => handleTabKeyDown(event, item)}
           >
             {tabLabel[item]}
           </button>
         ))}
       </div>
 
-      <div className="agent-stage" data-motion={motion}>
+      <div
+        className="agent-stage"
+        data-motion={motion}
+        id="agent-panel-active"
+        role="tabpanel"
+        aria-labelledby={`agent-tab-${tab}`}
+        aria-busy={motion !== 'stable'}
+      >
         {tab === 'chat' ? (
           <div className="chat-messages">
             {messages.length ? (
@@ -716,6 +816,7 @@ export default function AgentPanel({
                     type="button"
                     key={task.scenarioId}
                     aria-current={selected ? 'true' : undefined}
+                    aria-pressed={selected}
                     onClick={() => selectTask(task)}
                   >
                     <TaskStateIcon tone={presentation.tone} />
@@ -752,7 +853,7 @@ export default function AgentPanel({
                   />
                 </div>
                 <div className="task-replay">
-                  <div className="task-replay-status" aria-live="polite">
+                  <div className="task-replay-status">
                     <span>只读回放</span>
                     <strong>
                       {replayCursor + 1} / {selectedTask.eventSequence.length}
@@ -799,7 +900,7 @@ export default function AgentPanel({
                 <section className="task-audit" aria-label="审计轨迹">
                   <div className="task-audit-heading">
                     <strong>审计轨迹</strong>
-                    <span aria-live="polite">
+                    <span>
                       {recordedAuditCount} / {selectedAuditEntries.length} 已记录
                     </span>
                   </div>
@@ -886,25 +987,48 @@ export default function AgentPanel({
         ) : null}
 
         {tab === 'history' ? (
-          <div className="agent-list history-list">
-            {CHAT_HISTORY.map((title) => (
-              <button
-                className="history-row"
-                type="button"
-                key={title}
-                onClick={() => {
-                  cancelPendingReplies();
-                  setMessages(INITIAL_MESSAGES);
-                  switchTab('chat');
-                  onToast(`已恢复「${title}」`);
-                }}
-              >
-                {title}
+            <div className="agent-list history-list" aria-label="对话历史">
+              {CHAT_HISTORY.map((title) => (
+                <button
+                  className="history-row"
+                  type="button"
+                  key={title}
+                  onClick={() => restoreHistory(title)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    openHistoryMenu(
+                      title,
+                      event.currentTarget,
+                      event.clientX,
+                      event.clientY,
+                    );
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key !== 'ContextMenu' &&
+                      !(event.shiftKey && event.key === 'F10')
+                    ) {
+                      return;
+                    }
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    openHistoryMenu(
+                      title,
+                      event.currentTarget,
+                      rect.left + 12,
+                      rect.top + rect.height / 2,
+                    );
+                  }}
+                >
+                  {title}
               </button>
             ))}
           </div>
         ) : null}
       </div>
+      <p className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {tab === 'tasks' ? replayAnnouncement : `${tabLabel[tab]}视图`}
+      </p>
 
       <div className="chat-composer">
         <textarea
@@ -942,6 +1066,39 @@ export default function AgentPanel({
           />
         </div>
       </div>
+
+      <Menu
+        open={Boolean(historyMenu)}
+        onClose={closeHistoryMenu}
+        anchorReference="anchorPosition"
+        anchorPosition={
+          historyMenu
+            ? { top: historyMenu.mouseY, left: historyMenu.mouseX }
+            : undefined
+        }
+        slotProps={{
+          list: {
+            'aria-label': historyMenu
+              ? `对话历史操作：${historyMenu.title}`
+              : '对话历史操作',
+          },
+        }}
+      >
+        <MenuItem
+          id="context-restore-history"
+          autoFocus
+          onClick={() => {
+            if (historyMenu) restoreHistory(historyMenu.title);
+          }}
+        >
+          <RotateCcw size={14} />
+          恢复对话
+        </MenuItem>
+        <MenuItem id="context-copy-history-title" onClick={copyHistoryTitle}>
+          <Copy size={14} />
+          复制标题
+        </MenuItem>
+      </Menu>
 
       <Menu
         anchorEl={settingsAnchor}

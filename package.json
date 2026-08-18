@@ -14,6 +14,8 @@
     "dev:client": "npm --prefix apps/client run dev",
     "typecheck:client": "npm --prefix apps/client run typecheck",
     "build:client": "npm --prefix apps/client run build",
+    "setup:client:browser": "npm --prefix apps/client run test:e2e:install",
+    "verify:client:browser": "npm --prefix apps/client run test:e2e",
     "test": "npm run build:contracts && npm run build:sandbox && npm run build:baseline && npm run verify:sandbox && npm run verify:tier1:candidate",
     "verify:all": "npm test && npm run verify:gate-d:readiness && npm run build:client"
   },

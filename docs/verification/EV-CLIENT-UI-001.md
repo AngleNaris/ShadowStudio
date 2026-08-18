@@ -40,13 +40,16 @@
 - Vite 6.4
 - MUI 9.2 + Emotion 11.14
 - lucide-react
+- Playwright Test 1.62（仅开发与浏览器回归）
 
 ## 3. 自动验证
 
 客户端目录执行：
 
 ```powershell
+npm run test:e2e:install
 npm run build
+npm run test:e2e
 npm audit --json
 ```
 
@@ -54,6 +57,7 @@ npm audit --json
 
 ```powershell
 npm run verify:all
+npm run verify:client:browser
 git diff --check
 ```
 
@@ -63,11 +67,14 @@ git diff --check
 | --- | --- |
 | TypeScript | `PASSED` |
 | Vite 生产构建 | `PASSED`，2479 modules |
-| 生产 JS | 532.26 kB，gzip 167.49 kB；存在 Vite 500 kB chunk 非阻断警告 |
-| 生产 CSS | 48.81 kB，gzip 8.60 kB |
+| 生产 JS | 534.79 kB，gzip 168.40 kB；存在 Vite 500 kB chunk 非阻断警告 |
+| 生产 CSS | 48.92 kB，gzip 8.63 kB |
+| Playwright Chrome 回归 | `PASSED`，3 tests，固定 `1920x1080`、单 worker |
 | npm audit | 0 vulnerabilities |
 | 浏览器控制台 | 0 errors / 0 warnings |
 | 契约沙盒边界 | 15 场景、97 Fixture、108 权限组合、15 个客户端任务投影与 Policy 逐项一致、0 runtime dependencies |
+| D2 测试依赖边界 | `@playwright/test` 必须位于客户端 `devDependencies`；运行时依赖及 `apps/client/src` 导入均由 Tier-1 校验拒绝 |
+| M0A-09 候选基线 | `sha256:556a4505ad25a6984d493245fdcd01bb23f1ba40a16c1294e29a3965d9add603`；Gate D 仍为 `PRE_FREEZE / NOT_READY` |
 | 禁用界面文案扫描 | 云数据、云端、虚拟组织、Fixture、Mock、Journal、Adapter、内部契约等均为 0 命中 |
 
 ## 4. 浏览器关键路径
@@ -96,8 +103,9 @@ git diff --check
 | 素材右键菜单 | 打开、重新排列、从画布移除三项均出现 |
 | 画布右键菜单 | 自动排列、适配全部、新增画布三项均出现 |
 | Agent Tab | 会话、任务、对话历史可双向切换 |
+| Agent Tab 键盘 | Tab 采用 roving focus；ArrowLeft/ArrowRight、Home/End 可切换并同步 `tab` / `tabpanel` ARIA 关系 |
 | Agent 任务投影 | 生成层保留 15 场景；任务页显示 14 个本地入口，列表与详情无重叠 |
-| Agent 任务选择 | 选择态使用 `aria-current=true`，部分成功与恢复任务同步更新进度、错误、权限与恢复摘要 |
+| Agent 任务选择 | 选择态使用 `aria-pressed=true`，部分成功与恢复任务同步更新进度、错误、权限与恢复摘要 |
 | 状态栏任务入口 | 状态栏同步 14 项任务与当前状态；点击后打开 Agent 任务页，切页动画中的请求会排队并在稳定后生效 |
 | Agent 任务回放 | 默认显示最终状态；回到起点、上一步、播放/暂停、下一步依次遍历既有事件序列，10 步任务可确定性完成 |
 | Agent 审计同步 | 10 步任务在起点及第 2、5、7、10 步分别显示 `0/4`、`1/4`、`2/4`、`3/4`、`4/4` 已记录；当前项使用 `aria-current=step`，空审计任务显示“此任务没有审计记录” |
@@ -108,7 +116,7 @@ git diff --check
 | Agent Policy：只读计划 | 本地元数据动作显示 `仅计划`；删除类动作显示 `已阻止` |
 | Agent Policy：完全访问 | 本地元数据动作显示 `允许`；删除类动作仍显示 `需要确认` |
 | Agent 会话隔离 | 发送后立即新建对话，等待 850 ms 后消息数仍为 0，无旧回复回流 |
-| 对话历史 | 5 行均只包含自动标题，无时间和摘要附加字段 |
+| 对话历史 | 5 行均只包含自动标题，无时间和摘要附加字段；右键或 `Shift+F10` 打开“恢复对话 / 复制标题”菜单，Escape 和复制操作把焦点还给原行，恢复操作把焦点移到“会话”Tab |
 | 分隔拖拽方向 | Agent、项目树、元数据、上下分区四项方向均正确 |
 | 元数据面板 | 关闭后宽度为 0；可从“窗口”菜单恢复 |
 | 多画布生命周期 | 新增、关闭、恢复、刷新后保留，活动标签保持 |
@@ -127,6 +135,10 @@ git diff --check
 | 播放器左/中/右区域重叠 | 0 |
 | 播放器按钮两两重叠 | 0 |
 | 页面级横向/纵向溢出 | 0 |
+
+浏览器回归使用临时端口 `18768`，本轮 Vite / Chrome 进程
+`3600`、`45400` 均已退出，端口已释放；既有预览
+`127.0.0.1:18767`（PID `20200`）未受影响并继续运行。
 
 截图：
 

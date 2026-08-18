@@ -1,0 +1,183 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const pageIssues = new WeakMap<Page, string[]>();
+
+test.beforeEach(async ({ page }) => {
+  const issues: string[] = [];
+  pageIssues.set(page, issues);
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') {
+      issues.push(`console:${message.type()}:${message.text()}`);
+    }
+  });
+  page.on('pageerror', (error) => {
+    issues.push(`pageerror:${error.message}`);
+  });
+  page.on('requestfailed', (request) => {
+    issues.push(
+      `requestfailed:${request.method()}:${request.url()}:${
+        request.failure()?.errorText ?? 'unknown'
+      }`,
+    );
+  });
+  await page.goto('/');
+  await page.waitForLoadState('networkidle');
+});
+
+test.afterEach(async ({ page }) => {
+  expect(pageIssues.get(page) ?? []).toEqual([]);
+});
+
+test('Agent tabs and history menu have deterministic keyboard focus', async ({
+  page,
+}) => {
+  const chatTab = page.getByRole('tab', { name: '会话', exact: true });
+  const taskTab = page.getByRole('tab', { name: '任务', exact: true });
+  const historyTab = page.getByRole('tab', { name: '对话历史', exact: true });
+
+  await chatTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(taskTab).toBeFocused();
+  await expect(taskTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: '任务' })).toBeVisible();
+
+  await page.waitForTimeout(220);
+  await page.keyboard.press('End');
+  await expect(historyTab).toBeFocused();
+  await expect(historyTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: '对话历史' })).toBeVisible();
+
+  await page.waitForTimeout(220);
+  const firstHistory = page.locator('.history-row').first();
+  await firstHistory.focus();
+  await page.keyboard.press('Shift+F10');
+
+  const historyMenu = page.getByRole('menu', {
+    name: /对话历史操作/,
+  });
+  const restoreItem = page.getByRole('menuitem', {
+    name: '恢复对话',
+    exact: true,
+  });
+  const copyItem = page.getByRole('menuitem', {
+    name: '复制标题',
+    exact: true,
+  });
+  await expect(historyMenu).toBeVisible();
+  await expect(restoreItem).toBeFocused();
+
+  await page.keyboard.press('End');
+  await expect(copyItem).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(restoreItem).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(copyItem).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(historyMenu).toBeHidden();
+  await expect(firstHistory).toBeFocused();
+
+  await firstHistory.press('Shift+F10');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: () => Promise.resolve(),
+      },
+    });
+  });
+  await copyItem.click();
+  await expect(historyMenu).toBeHidden();
+  await expect(firstHistory).toBeFocused();
+
+  await firstHistory.press('Shift+F10');
+  await restoreItem.click();
+  await expect(historyMenu).toBeHidden();
+  await expect(chatTab).toBeFocused();
+  await expect(chatTab).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Agent audit replay stays synchronized and isolated across tasks', async ({
+  page,
+}) => {
+  await page
+    .getByRole('button', { name: /任务 14 项 ·/ })
+    .click();
+  await expect(
+    page.getByRole('tab', { name: '任务', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+
+  const taskDetail = page.getByRole('region', {
+    name: '任务详情',
+    exact: true,
+  });
+  await page
+    .getByRole('button', { name: '回到起点', exact: true })
+    .click();
+  await expect(taskDetail).toContainText('0 / 4 已记录');
+
+  await page.getByRole('button', { name: '下一步', exact: true }).click();
+  await expect(taskDetail).toContainText('1 / 4 已记录');
+
+  await page
+    .getByRole('button', { name: '播放回放', exact: true })
+    .click();
+  await page.waitForTimeout(100);
+  await page
+    .getByRole('button', { name: '撤销窗口已过期 失败', exact: true })
+    .click();
+  await expect(taskDetail).toContainText('撤销窗口已过期');
+  await page.waitForTimeout(1_300);
+  await expect(taskDetail).toContainText('2 / 2 已记录');
+  await expect(taskDetail).toContainText('第 2 / 2 个事件');
+});
+
+test('local canvas selection survives reload without layout drift', async ({
+  page,
+}) => {
+  const assetButton = page.getByRole('button', {
+    name: '选择素材 A001_C003_采访补充.mp4',
+    exact: true,
+  });
+  await assetButton.click();
+  await expect(assetButton).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await expect(
+    page.getByRole('button', {
+      name: '选择素材 A001_C003_采访补充.mp4',
+      exact: true,
+    }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  const metrics = await page.evaluate(() => {
+    const ids = Array.from(document.querySelectorAll('[id]')).map(
+      (element) => element.id,
+    );
+    return {
+      viewport: [window.innerWidth, window.innerHeight],
+      document: [
+        document.documentElement.scrollWidth,
+        document.documentElement.scrollHeight,
+      ],
+      duplicateIds: ids.length - new Set(ids).size,
+      danglingControls: Array.from(
+        document.querySelectorAll<HTMLElement>('[aria-controls]'),
+      ).filter((element) => {
+        const targetId = element.getAttribute('aria-controls');
+        return targetId ? document.getElementById(targetId) === null : false;
+      }).length,
+      unstableMotion: document.querySelectorAll(
+        '[data-motion]:not([data-motion="stable"])',
+      ).length,
+    };
+  });
+
+  expect(metrics).toEqual({
+    viewport: [1920, 1080],
+    document: [1920, 1080],
+    duplicateIds: 0,
+    danglingControls: 0,
+    unstableMotion: 0,
+  });
+});

@@ -911,6 +911,14 @@ assert(
   "D2 client dependency policy lifecycle or version drifted."
 );
 const clientPackage = await readJson("apps", "client", "package.json");
+assert(
+  !clientPackage.dependencies?.["@playwright/test"],
+  "D2 Playwright must not be a client runtime dependency."
+);
+assert(
+  clientPackage.devDependencies?.["@playwright/test"],
+  "D2 Playwright must remain an explicit client dev dependency."
+);
 const unexpectedRuntimePackages = Object.keys(clientPackage.dependencies ?? {})
   .filter(
     (packageName) =>
@@ -988,6 +996,17 @@ const negativeClientProbe = inspectClientSource({
 assert(
   negativeClientProbe.length === 2,
   "D2 client dependency guard did not reject Adapter and Bridge vectors."
+);
+const testOnlyClientProbe = inspectClientSource({
+  rootDir,
+  importer: fromRoot("apps", "client", "src", "dependency-probe.tsx"),
+  source: 'import { test } from "@playwright/test";',
+  policy: clientDependencyPolicy
+});
+assert(
+  testOnlyClientProbe.length === 1 &&
+    testOnlyClientProbe[0].specifier === "@playwright/test",
+  "D2 client dependency guard did not keep Playwright outside the runtime import graph."
 );
 
 const dependencyGraphPolicy = await readJson(

@@ -773,8 +773,8 @@
     "guardAndBuildSources": [
       {
         "path": "apps/client/package.json",
-        "bytes": 636,
-        "sha256": "sha256:6bf105cb0194bd15d20223a61ca59dd13e1d9bb48ba8992408e3f0c50fd6d068"
+        "bytes": 759,
+        "sha256": "sha256:e5881d8ac9ceb295b4b556bbc9b924ea18e2c9da2643888a5b48faa9eb0d9b1b"
       },
       {
         "path": "package-lock.json",
@@ -783,8 +783,8 @@
       },
       {
         "path": "package.json",
-        "bytes": 1184,
-        "sha256": "sha256:8ce6b54c70d5d2a7c0b9cfc7ad57631be5dbdbc33f26e48bbe82b9337afab09b"
+        "bytes": 1331,
+        "sha256": "sha256:f161ef5d1c6338a2ba3a3f7b0cf92a15671228b24d559b0e991f759ef24a12cc"
       },
       {
         "path": "scripts/architecture/client-dependency-guard.mjs",
@@ -793,8 +793,8 @@
       },
       {
         "path": "scripts/architecture/client-dependency-policy.json",
-        "bytes": 724,
-        "sha256": "sha256:425d5a0c99cd49260fd08536a7f462b2475dc93ad1512bf6ab4d4a10362fbe25"
+        "bytes": 748,
+        "sha256": "sha256:fe89071b28d5be73e650c27d5d38d6672124dbcfd88d67e2033f6267dd85863e"
       },
       {
         "path": "scripts/architecture/dependency-graph-guard.mjs",
@@ -888,8 +888,8 @@
       },
       {
         "path": "scripts/verify-tier1-candidate.mjs",
-        "bytes": 42402,
-        "sha256": "sha256:ef56247479fbd3783895153c69d37bf0063f58cb0b7d936d7eff63892231fa1c"
+        "bytes": 43078,
+        "sha256": "sha256:58eeb9e46c9bd98212d4a23c771de190a5128e706568c9467fd140b84c91145a"
       }
     ]
   },
@@ -902,5 +902,5 @@
     "GATE_C_M0A06_FORMAL_REVIEW",
     "FORMAL_GATE_D_REVIEW"
   ],
-  "baselineDigest": "sha256:764ac76ecc21699473a0530012096ca1b0eb827646d0d36f759c2c5f4675791b"
+  "baselineDigest": "sha256:556a4505ad25a6984d493245fdcd01bb23f1ba40a16c1294e29a3965d9add603"
 }

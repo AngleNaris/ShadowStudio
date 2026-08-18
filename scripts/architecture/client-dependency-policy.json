@@ -17,6 +17,7 @@
     "react-dom"
   ],
   "allowedDevPackages": [
+    "@playwright/test",
     "@types/react",
     "@types/react-dom",
     "@vitejs/plugin-react",

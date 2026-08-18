@@ -7,7 +7,7 @@
   "readinessStatus": "NOT_READY",
   "candidateBaseline": {
     "path": "contracts/baselines/m0a09-candidate-baseline.json",
-    "baselineDigest": "sha256:764ac76ecc21699473a0530012096ca1b0eb827646d0d36f759c2c5f4675791b",
+    "baselineDigest": "sha256:556a4505ad25a6984d493245fdcd01bb23f1ba40a16c1294e29a3965d9add603",
     "sourceDigest": "sha256:d06a03d66f0ae207fd0ee33dcb00542747b007298807212294d96ca79b77402c"
   },
   "gateCReview": {
