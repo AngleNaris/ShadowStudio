@@ -545,6 +545,33 @@ body.resizing-row * {
   font-size: 10px;
 }
 
+.policy-decision {
+  display: inline-flex;
+  min-height: 16px;
+  align-items: center;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  color: var(--color-fg-muted);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.policy-allow {
+  color: var(--color-success);
+}
+
+.policy-ask {
+  color: var(--color-warning);
+}
+
+.policy-plan_only {
+  color: var(--color-info);
+}
+
+.policy-deny {
+  color: var(--color-danger);
+}
+
 .chat-message.user .message-meta {
   justify-content: flex-end;
 }

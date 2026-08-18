@@ -7,7 +7,7 @@
   "groupCounts": {
     "contractSources": 42,
     "fixtureFiles": 98,
-    "generatedBindings": 6,
+    "generatedBindings": 7,
     "designInputs": 2,
     "guardAndBuildSources": 22
   },
@@ -738,6 +738,11 @@
         "sha256": "sha256:6db9d7e5d522eb8b367c25ec4308eed4dc95f0c0fb2d75d4b2120187d4fd3daf"
       },
       {
+        "path": "contracts/generated/typescript/client-policy.ts",
+        "bytes": 8002,
+        "sha256": "sha256:07c1b9a68275db0f92cfb716d9ae7a66e097c650f00c55c476cd5845fcc7397c"
+      },
+      {
         "path": "contracts/generated/typescript/contract-bindings.ts",
         "bytes": 78165,
         "sha256": "sha256:a75581f8e0ddcf82256dc555fe4667e0956a4123eb3c20d1294e5b394d53a779"
@@ -773,8 +778,8 @@
       },
       {
         "path": "package.json",
-        "bytes": 1096,
-        "sha256": "sha256:aed1a216eba1ff8222b4af05aed9417355cf34990e6c8ef0c012c4c7bf07bfe1"
+        "bytes": 1139,
+        "sha256": "sha256:eff39b0b53402748fa64fe157f4cb068e00cc8b72a35ea86af1dadf3caa695dc"
       },
       {
         "path": "scripts/architecture/client-dependency-guard.mjs",
@@ -858,8 +863,8 @@
       },
       {
         "path": "scripts/verify-contract-sandbox.mjs",
-        "bytes": 15976,
-        "sha256": "sha256:9801c8ee76039d46a1475a1f96fd94726d152d9a152fe13631b30652d51274b8"
+        "bytes": 17367,
+        "sha256": "sha256:3fa63178eb8571f258474aa2d71a7609324a322b7ca30716acdf8030f7da4b7d"
       },
       {
         "path": "scripts/verify-gate-d-readiness.mjs",
@@ -882,5 +887,5 @@
     "GATE_C_M0A06_FORMAL_REVIEW",
     "FORMAL_GATE_D_REVIEW"
   ],
-  "baselineDigest": "sha256:6d78c7174d3ac030e284f0b232a885b55f3c0923b2a7a09b36b4f7cf401aa701"
+  "baselineDigest": "sha256:24ed146e45a3733ebe64d9c5753d436859dff60022d26ee42973e7552f7e2d96"
 }

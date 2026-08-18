@@ -27,6 +27,7 @@
 ## 2. 验证对象
 
 - `apps/client/`
+- `contracts/generated/typescript/client-policy.ts`
 - `package.json`
 - `docs/changes/CR-2026-002-React-Interaction-Client.md`
 - `output/playwright/shadowstudio-client-1920x1080.png`
@@ -60,12 +61,12 @@ git diff --check
 | 检查项 | 结果 |
 | --- | --- |
 | TypeScript | `PASSED` |
-| Vite 生产构建 | `PASSED`，2477 modules |
-| 生产 JS | 504.38 kB，gzip 159.06 kB；存在 Vite 500 kB chunk 非阻断警告 |
-| 生产 CSS | 43.51 kB，gzip 7.79 kB |
+| Vite 生产构建 | `PASSED`，2478 modules |
+| 生产 JS | 510.13 kB，gzip 161.04 kB；存在 Vite 500 kB chunk 非阻断警告 |
+| 生产 CSS | 43.85 kB，gzip 7.87 kB |
 | npm audit | 0 vulnerabilities |
 | 浏览器控制台 | 0 errors / 0 warnings |
-| 契约沙盒边界 | 15 场景、97 Fixture、108 权限组合、0 runtime dependencies |
+| 契约沙盒边界 | 15 场景、97 Fixture、108 权限组合、客户端 Policy 逐项一致、0 runtime dependencies |
 | 禁用界面文案扫描 | 云数据、云端、虚拟组织、Fixture、Mock、内部契约等均为 0 命中 |
 
 ## 4. 浏览器关键路径
@@ -94,6 +95,10 @@ git diff --check
 | 素材右键菜单 | 打开、重新排列、从画布移除三项均出现 |
 | 画布右键菜单 | 自动排列、适配全部、新增画布三项均出现 |
 | Agent Tab | 会话、任务、对话历史可双向切换 |
+| Agent Policy：执行前询问 | 删除类候选动作显示 `需要确认`，并明确 0 副作用 |
+| Agent Policy：只读计划 | 本地元数据动作显示 `仅计划`；删除类动作显示 `已阻止` |
+| Agent Policy：完全访问 | 本地元数据动作显示 `允许`；删除类动作仍显示 `需要确认` |
+| Agent 会话隔离 | 发送后立即新建对话，等待 850 ms 后消息数仍为 0，无旧回复回流 |
 | 对话历史 | 5 行均只包含自动标题，无时间和摘要附加字段 |
 | 分隔拖拽方向 | Agent、项目树、元数据、上下分区四项方向均正确 |
 | 元数据面板 | 关闭后宽度为 0；可从“窗口”菜单恢复 |
@@ -131,4 +136,6 @@ CLIENT-UI-01 已达到可评审状态：
 - 高保真静态原型仍是当前布局与交互权威。
 - 客户端不提供云端功能；当前界面状态和用户布局仅使用本地持久化。
 - 当前仅证明 UI 行为，不证明真实媒体、模型、文件或 Adobe 能力。
+- Policy 结果来自候选生成运行时，只作为决策预览；不创建 Grant、Task
+  或任何外部副作用。
 - Tauri/Electron、IPC、SQLite、模型、网络和 Adapter 仍未启动。

@@ -3,6 +3,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
+import { canonicalSha256 } from "./lib/canonical-json.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(scriptDir, "..");
@@ -211,6 +212,25 @@ const policyRuntimeUrl = pathToFileURL(
 ).href;
 await import(policyRuntimeUrl);
 const { decide } = globalThis.ShadowStudioPolicyKernel;
+const clientPolicyUrl = pathToFileURL(
+  fromRoot("contracts", "generated", "typescript", "client-policy.ts")
+).href;
+const {
+  CLIENT_POLICY_SOURCE_DIGEST,
+  POLICY_ACTIONS,
+  POLICY_MATRIX,
+  decideClientPolicy
+} = await import(clientPolicyUrl);
+assert(
+  CLIENT_POLICY_SOURCE_DIGEST ===
+    canonicalSha256({ actions: policyActions, matrix: policyMatrix }).digest,
+  "Generated client Policy source digest is stale."
+);
+assert(
+  JSON.stringify(POLICY_ACTIONS) === JSON.stringify(policyActions) &&
+    JSON.stringify(POLICY_MATRIX) === JSON.stringify(policyMatrix),
+  "Generated client Policy data is stale."
+);
 const mockRuntimeUrl = pathToFileURL(
   fromRoot("apps", "contract-sandbox", "runtime", "mock-adapter.js")
 ).href;
@@ -232,8 +252,18 @@ for (const action of policyActions.actions) {
         actions: policyActions,
         matrix: policyMatrix
       });
+      const clientResult = decideClientPolicy({
+        actionId: action.actionId,
+        executionMode,
+        cloudDataLevel,
+        context: {}
+      });
       policyCombinationCount += 1;
       assert(decisions.has(result.decision), "Policy Kernel returned an unknown decision.");
+      assert(
+        JSON.stringify(clientResult) === JSON.stringify(result),
+        `Client Policy result drifted for ${action.actionId}/${executionMode}/${cloudDataLevel}.`
+      );
       if (
         action.actionId === "cloud.upload_project_data" &&
         cloudDataLevel === "DISABLED"
@@ -258,9 +288,19 @@ for (const action of policyActions.actions) {
           actions: policyActions,
           matrix: policyMatrix
         });
+        const clientDriftResult = decideClientPolicy({
+          actionId: action.actionId,
+          executionMode,
+          cloudDataLevel,
+          context: { projectDrift: true }
+        });
         assert(
           driftResult.decision === "DENY",
           `Project drift must deny ${action.actionId}.`
+        );
+        assert(
+          JSON.stringify(clientDriftResult) === JSON.stringify(driftResult),
+          `Client Policy drift rule changed for ${action.actionId}.`
         );
       }
     }

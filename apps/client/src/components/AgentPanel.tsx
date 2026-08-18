@@ -15,6 +15,13 @@ import {
   SquarePen,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import {
+  POLICY_ACTIONS,
+  decideClientPolicy,
+  type ExecutionMode,
+  type PermissionDecision,
+  type PolicyActionId,
+} from '../../../../contracts/generated/typescript/client-policy';
 import { CHAT_HISTORY } from '../data';
 import { PanelHeader, ToolButton } from './Controls';
 
@@ -25,6 +32,10 @@ interface Message {
   id: string;
   author: 'agent' | 'user';
   body: string;
+  policy?: {
+    actionLabel: string;
+    decision: PermissionDecision;
+  };
 }
 
 interface AgentPanelProps {
@@ -58,6 +69,50 @@ const TASKS = [
   { id: 't3', label: '检查离线素材', status: '已暂停' },
 ];
 
+const executionModes: Record<ExecMode, ExecutionMode> = {
+  plan: 'READ_ONLY_PLAN',
+  ask: 'ASK_BEFORE_EXECUTE',
+  full: 'FULL_ACCESS',
+};
+
+const decisionLabels: Record<PermissionDecision, string> = {
+  ALLOW: '允许',
+  ASK: '需要确认',
+  PLAN_ONLY: '仅计划',
+  DENY: '已阻止',
+};
+
+const actionLabels = new Map<PolicyActionId, string>(
+  POLICY_ACTIONS.actions.map((action) => [action.actionId, action.label]),
+);
+
+function inferMockAction(body: string): PolicyActionId {
+  const normalized = body.toLowerCase();
+  if (/删除|覆盖|物理移动|重命名|delete|overwrite|rename/.test(normalized)) {
+    return 'filesystem.destructive_mutation';
+  }
+  if (/脚本|命令|代码|script|command|code/.test(normalized)) {
+    return 'system.execute_generated_code';
+  }
+  if (/premiere|after effects|\bae\b|序列|时间线|合成|comp/.test(normalized)) {
+    return 'adobe.modify_user_object';
+  }
+  if (/分析|检查|识别|搜索|转写|analy|inspect|search|transcript/.test(normalized)) {
+    return 'asset.read_analyze';
+  }
+  return 'domain.confirm_local_metadata';
+}
+
+function policyReply(actionLabel: string, decision: PermissionDecision) {
+  const messages: Record<PermissionDecision, string> = {
+    ALLOW: `候选动作「${actionLabel}」在当前权限下允许继续。当前客户端只返回 Mock 结果，不会执行真实副作用。`,
+    ASK: `候选动作「${actionLabel}」需要执行前确认。当前没有产生任何副作用。`,
+    PLAN_ONLY: `候选动作「${actionLabel}」当前只能生成计划，不会执行。`,
+    DENY: `候选动作「${actionLabel}」已被当前策略阻止。`,
+  };
+  return messages[decision];
+}
+
 export default function AgentPanel({
   execMode,
   onExecModeChange,
@@ -72,6 +127,8 @@ export default function AgentPanel({
   const [thinking, setThinking] = useState('standard');
   const [settingsAnchor, setSettingsAnchor] = useState<HTMLElement | null>(null);
   const timerRef = useRef<number | null>(null);
+  const pendingReplyTimersRef = useRef(new Set<number>());
+  const conversationVersionRef = useRef(0);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const lastSettingsRequestRef = useRef(settingsRequest);
 
@@ -80,6 +137,25 @@ export default function AgentPanel({
     lastSettingsRequestRef.current = settingsRequest;
     if (settingsButtonRef.current) setSettingsAnchor(settingsButtonRef.current);
   }, [settingsRequest]);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      for (const timer of pendingReplyTimersRef.current) {
+        window.clearTimeout(timer);
+      }
+      pendingReplyTimersRef.current.clear();
+    },
+    [],
+  );
+
+  const cancelPendingReplies = () => {
+    conversationVersionRef.current += 1;
+    for (const timer of pendingReplyTimersRef.current) {
+      window.clearTimeout(timer);
+    }
+    pendingReplyTimersRef.current.clear();
+  };
 
   const switchTab = (next: AgentTab) => {
     if (next === tab || motion !== 'stable') return;
@@ -100,20 +176,33 @@ export default function AgentPanel({
       { id: `u-${stamp}`, author: 'user', body },
     ]);
     setInput('');
-    window.setTimeout(() => {
+    const actionId = inferMockAction(body);
+    const decision = decideClientPolicy({
+      actionId,
+      executionMode: executionModes[execMode],
+      cloudDataLevel: 'DISABLED',
+    }).decision;
+    const actionLabel = actionLabels.get(actionId) ?? actionId;
+    const conversationVersion = conversationVersionRef.current;
+    const replyTimer = window.setTimeout(() => {
+      pendingReplyTimersRef.current.delete(replyTimer);
+      if (conversationVersion !== conversationVersionRef.current) return;
       setMessages((current) => [
         ...current,
         {
           id: `a-${stamp}`,
           author: 'agent',
-          body: `已收到。当前执行权限为「${execLabels[execMode]}」。`,
+          body: policyReply(actionLabel, decision),
+          policy: { actionLabel, decision },
         },
       ]);
     }, 420);
+    pendingReplyTimersRef.current.add(replyTimer);
   };
 
   const startNewConversation = () => {
     if (motion !== 'stable') return;
+    cancelPendingReplies();
     if (timerRef.current) window.clearTimeout(timerRef.current);
     setMotion('leaving');
     timerRef.current = window.setTimeout(() => {
@@ -183,6 +272,14 @@ export default function AgentPanel({
                 >
                   <div className="message-meta">
                     <span>{message.author === 'agent' ? 'Studio Agent' : '你'}</span>
+                    {message.policy ? (
+                      <span
+                        className={`policy-decision policy-${message.policy.decision.toLowerCase()}`}
+                        title={`候选动作：${message.policy.actionLabel}`}
+                      >
+                        {decisionLabels[message.policy.decision]}
+                      </span>
+                    ) : null}
                   </div>
                   <div className="message-body">{message.body}</div>
                 </article>
@@ -223,6 +320,7 @@ export default function AgentPanel({
                 type="button"
                 key={title}
                 onClick={() => {
+                  cancelPendingReplies();
                   setMessages(INITIAL_MESSAGES);
                   switchTab('chat');
                   onToast(`已恢复「${title}」`);

@@ -67,8 +67,8 @@ npm run dev:client -- --host 127.0.0.1 --port 18767 --strictPort
 - 当前计划状态：Gate A `PASSED`；M0A-04 `ACCEPTED`；M0A-05 `READY_FOR_REVIEW`；M0A-06 `IN_PROGRESS`；M0A-07 `READY_FOR_REVIEW`；M0A-08 `READY_FOR_REVIEW`；M0A-09 `IN_PROGRESS`；Gate D `NOT_PASSED`
 - 编辑上下文状态：Canonical 编辑时空世界模型、`TemporalLocus`、ContextCompiler、Review Annotation/Patch 与开源项目审计已形成 `DESIGN_BASELINE / NOT_IMPLEMENTED`；Premiere/AE 仍是编辑事实来源，ShadowStudio 不建设第二套时间线或关键帧编辑器
 - Adobe Spike 状态：S1A/S2A/S9 已有设计稿，S1B/S2B/S3 只有计划级边界，全部为 `DESIGN_ONLY / NOT_STARTED`；S1A 目标包含 Premiere C++ 内存序列帧/音频，S2A 目标包含 AEGP 精确矩阵/内存像素/音频；必须先证明结构、时间/空间、画面和声音来自同一快照，才允许写入或自动 Patch
-- 当前实现状态：静态高保真原型、React/MUI 交互客户端、20 个候选 Schema、7 个 M0A-09 核心候选实例、Canonical JSON 向量、97 份生成 Fixture、零候选 Error 占位、D1-D10 候选守卫、TypeScript/Rust/Python/UXP 可执行绑定、4 个跨语言 canonicalization 向量、12 个跨语言条件 Schema 向量、170 项确定性候选基线、Gate D 可执行就绪审计、依赖受限的浏览器契约沙盒、真实纯函数 Policy Kernel 与 Mock Adapter；尚未创建 Premiere/AE Adapter、Adobe 插件、桌面宿主、数据库、模型服务或外部 API 接入
-- React 客户端状态：自由素材画布、项目树拖入、源监视器、Agent 三视图、右键菜单、双向关闭/恢复、面板拖拽、命名布局与画布工作区本地持久化已实现；所有业务内容仍为 Mock
+- 当前实现状态：静态高保真原型、React/MUI 交互客户端、20 个候选 Schema、7 个 M0A-09 核心候选实例、Canonical JSON 向量、97 份生成 Fixture、零候选 Error 占位、D1-D10 候选守卫、TypeScript/Rust/Python/UXP 可执行绑定、客户端候选 Policy 运行时、4 个跨语言 canonicalization 向量、12 个跨语言条件 Schema 向量、171 项确定性候选基线、Gate D 可执行就绪审计、依赖受限的浏览器契约沙盒、真实纯函数 Policy Kernel 与 Mock Adapter；尚未创建 Premiere/AE Adapter、Adobe 插件、桌面宿主、数据库、模型服务或外部 API 接入
+- React 客户端状态：自由素材画布、项目树拖入、源监视器、Agent 三视图、候选 Policy 决策预览、右键菜单、双向关闭/恢复、面板拖拽、命名布局与画布工作区本地持久化已实现；所有业务内容仍为 Mock
 - 本地验证：运行 `npm run verify:all` 会验证契约沙盒并执行 React 客户端类型检查与生产构建
 - Git 状态：项目使用现有 Git 仓库，`main` 跟踪 `origin/main`
 - 远程仓库：[AngleNaris/ShadowStudio](https://github.com/AngleNaris/ShadowStudio)

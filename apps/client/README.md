@@ -56,6 +56,9 @@ The static low-fidelity HTML page remains the accepted historical contract. New 
 
 - Agent 会话、任务和纯标题对话历史。
 - 模型、思维强度和执行权限 Composer 设置。
+- Agent 输入按确定性 Mock 规则映射到候选 Policy Action，并展示
+  `ALLOW`、`ASK`、`PLAN_ONLY` 或 `DENY` 预览；预览不触发真实执行。
+- 新建或恢复对话会取消尚未返回的 Mock 回复，避免跨会话串消息。
 - 可滚动项目文件树，支持文件与目录拖入素材画布。
 - 自由画布的素材拖动、以鼠标或视口中心为锚点的缩放、平移、筛选、
   自动排列和三种视图。
@@ -80,6 +83,9 @@ The static low-fidelity HTML page remains the accepted historical contract. New 
 - 不包含 Tauri 或 Electron。
 - 不访问真实文件系统、SQLite、网络、模型或 Adobe。
 - 不声明任何真实 `capabilityId`。
+- 客户端 Policy 数据由 `contracts/policy/` 生成到
+  `contracts/generated/typescript/client-policy.ts`，并与契约沙盒 Kernel
+  做 108 组组合一致性验证。
 - `docs/ui/high-fidelity/media-manager-v0.3.html` 仍是当前布局和交互权威。
 
 验证报告与截图：
