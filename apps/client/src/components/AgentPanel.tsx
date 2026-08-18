@@ -8,13 +8,20 @@ import {
 } from '@mui/material';
 import {
   Bot,
+  CircleAlert,
   CheckCircle2,
   CircleDashed,
+  CirclePause,
+  RefreshCw,
   Send,
   Settings2,
   SquarePen,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import {
+  CLIENT_FIXTURE_TASKS,
+  type ClientFixtureTaskProjection,
+} from '../../../../contracts/generated/typescript/client-fixtures';
 import {
   POLICY_ACTIONS,
   decideClientPolicy,
@@ -63,12 +70,6 @@ const INITIAL_MESSAGES: Message[] = [
   },
 ];
 
-const TASKS = [
-  { id: 't1', label: '识别采访口播停顿', status: '完成' },
-  { id: 't2', label: '整理人物与拍摄段落', status: '等待审核' },
-  { id: 't3', label: '检查离线素材', status: '已暂停' },
-];
-
 const executionModes: Record<ExecMode, ExecutionMode> = {
   plan: 'READ_ONLY_PLAN',
   ask: 'ASK_BEFORE_EXECUTE',
@@ -85,6 +86,128 @@ const decisionLabels: Record<PermissionDecision, string> = {
 const actionLabels = new Map<PolicyActionId, string>(
   POLICY_ACTIONS.actions.map((action) => [action.actionId, action.label]),
 );
+
+type TaskTone =
+  | 'complete'
+  | 'running'
+  | 'attention'
+  | 'failed'
+  | 'recovering'
+  | 'muted';
+
+interface TaskPresentation {
+  label: string;
+  tone: TaskTone;
+  progress: number;
+}
+
+const taskLabels: Readonly<Record<string, string>> = {
+  'happy-path': '搜索、计划与执行闭环',
+  loading: '载入项目与素材索引',
+  empty: '查询无匹配结果',
+  'query-failed': '素材查询失败',
+  'source-offline': '源素材离线',
+  'unsupported-media': '不支持的媒体',
+  'low-confidence': '低置信度候选复核',
+  'identity-conflict': '人物身份冲突',
+  'permission-denied': '执行权限被拒绝',
+  'cloud-blocked': '云数据操作被阻止',
+  'adobe-unavailable': 'Adobe 当前不可用',
+  'task-partial': '复合任务部分完成',
+  'cancel-and-recover': '取消后恢复任务',
+  'project-drift': '工程漂移恢复',
+  'undo-expired': '撤销窗口已过期',
+};
+
+const taskSummaries: Readonly<Record<string, string>> = {
+  'happy-path': '从素材搜索到计划、授权、执行与审计的完整演示流程。',
+  loading: '项目仍在载入，当前范围保持稳定，执行操作暂不可用。',
+  empty: '查询已完成但没有匹配实体，可调整条件后重新尝试。',
+  'query-failed': '素材查询失败，可依据错误码重试或返回上一步。',
+  'source-offline': '源素材当前不可达，已保留索引并等待重新定位。',
+  'unsupported-media': '媒体格式不受支持，已进入失败清单且未被静默跳过。',
+  'low-confidence': '识别结果置信度不足，需要人工复核后才能继续。',
+  'identity-conflict': '人物身份存在冲突，需要确认归属后再更新结果。',
+  'permission-denied': '执行权限未获批准，任何外部副作用都没有开始。',
+  'adobe-unavailable': 'Adobe 当前不可用，仅保留计划与标准工件路径。',
+  'task-partial': '复合任务部分成功，已保留完成步骤与后续恢复依据。',
+  'cancel-and-recover': '取消后保留已完成结果，正在核验外部状态并恢复。',
+  'project-drift': '检测到 Adobe 工程指纹变化，已停止后续写入并进入复核。',
+  'undo-expired': '撤销请求已超过有效期，系统不会伪造恢复结果。',
+};
+
+const CLIENT_TASKS = CLIENT_FIXTURE_TASKS.filter(
+  (task) => task.scenarioId !== 'cloud-blocked',
+);
+
+function taskPresentation(
+  task: ClientFixtureTaskProjection,
+): TaskPresentation {
+  const events = new Set(task.eventSequence);
+  const errors = new Set(task.errors);
+
+  if (events.has('TASK_SUCCEEDED')) {
+    return { label: '已完成', tone: 'complete', progress: 100 };
+  }
+  if (
+    errors.has('TASK.RECOVERY.REQUIRED') ||
+    errors.has('ADOBE.PREMIERE.PROJECT_DRIFT')
+  ) {
+    return { label: '恢复中', tone: 'recovering', progress: 72 };
+  }
+  if (errors.has('TASK.EXECUTION.PARTIAL')) {
+    return { label: '部分完成', tone: 'attention', progress: 64 };
+  }
+  if (task.primaryState === 'PERMISSION_REQUIRED') {
+    return { label: '需要权限', tone: 'attention', progress: 28 };
+  }
+  if (
+    task.primaryState === 'FAILED' ||
+    task.errors.some((code) =>
+      /(?:FAILED|UNSUPPORTED|CONFLICT|EXPIRED)/.test(code),
+    )
+  ) {
+    return { label: '失败', tone: 'failed', progress: 100 };
+  }
+  if (
+    task.primaryState === 'OFFLINE' ||
+    task.primaryState === 'DEGRADED' ||
+    task.errors.length > 0
+  ) {
+    return { label: '受限', tone: 'attention', progress: 42 };
+  }
+  if (task.primaryState === 'EMPTY') {
+    return { label: '无结果', tone: 'muted', progress: 100 };
+  }
+  if (task.primaryState === 'LOADING') {
+    return { label: '处理中', tone: 'running', progress: 18 };
+  }
+  return { label: '已准备', tone: 'muted', progress: 0 };
+}
+
+function formatEvent(value: string) {
+  return value
+    .toLowerCase()
+    .split('_')
+    .map((word) => word[0]?.toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function TaskStateIcon({ tone }: { tone: TaskTone }) {
+  if (tone === 'complete') {
+    return <CheckCircle2 size={15} />;
+  }
+  if (tone === 'recovering') {
+    return <RefreshCw size={15} />;
+  }
+  if (tone === 'failed') {
+    return <CircleAlert size={15} />;
+  }
+  if (tone === 'attention') {
+    return <CirclePause size={15} />;
+  }
+  return <CircleDashed size={15} />;
+}
 
 function inferMockAction(body: string): PolicyActionId {
   const normalized = body.toLowerCase();
@@ -125,6 +248,9 @@ export default function AgentPanel({
   const [input, setInput] = useState('');
   const [model, setModel] = useState('studio');
   const [thinking, setThinking] = useState('standard');
+  const [selectedTaskId, setSelectedTaskId] = useState<string>(
+    CLIENT_TASKS[0]?.scenarioId ?? '',
+  );
   const [settingsAnchor, setSettingsAnchor] = useState<HTMLElement | null>(null);
   const timerRef = useRef<number | null>(null);
   const pendingReplyTimersRef = useRef(new Set<number>());
@@ -226,6 +352,12 @@ export default function AgentPanel({
     tasks: '任务',
     history: '对话历史',
   } satisfies Record<AgentTab, string>;
+  const selectedTask =
+    CLIENT_TASKS.find((task) => task.scenarioId === selectedTaskId) ??
+    CLIENT_TASKS[0];
+  const selectedTaskPresentation = selectedTask
+    ? taskPresentation(selectedTask)
+    : null;
 
   return (
     <section className="panel agent-panel" aria-label="Agent 对话">
@@ -294,21 +426,101 @@ export default function AgentPanel({
         ) : null}
 
         {tab === 'tasks' ? (
-          <div className="agent-list">
-            {TASKS.map((task) => (
-              <div
-                className="task-row"
-                key={task.id}
-              >
-                {task.status === '完成' ? (
-                  <CheckCircle2 size={15} className="task-done" />
-                ) : (
-                  <CircleDashed size={15} className="task-pending" />
-                )}
-                <span>{task.label}</span>
-                <small>{task.status}</small>
-              </div>
-            ))}
+          <div className="agent-tasks">
+            <div className="agent-list task-list" aria-label="任务列表">
+              {CLIENT_TASKS.map((task) => {
+                const presentation = taskPresentation(task);
+                const selected = task.scenarioId === selectedTask?.scenarioId;
+                return (
+                  <button
+                    className="task-row"
+                    data-tone={presentation.tone}
+                    type="button"
+                    key={task.scenarioId}
+                    aria-current={selected ? 'true' : undefined}
+                    onClick={() => setSelectedTaskId(task.scenarioId)}
+                  >
+                    <TaskStateIcon tone={presentation.tone} />
+                    <span>{taskLabels[task.scenarioId] ?? task.description}</span>
+                    <small>{presentation.label}</small>
+                  </button>
+                );
+              })}
+            </div>
+            {selectedTask && selectedTaskPresentation ? (
+              <section className="task-detail" aria-label="任务详情">
+                <div className="task-detail-heading">
+                  <div>
+                    <small>当前任务</small>
+                    <strong>
+                      {taskLabels[selectedTask.scenarioId] ??
+                        selectedTask.description}
+                    </strong>
+                  </div>
+                  <span data-tone={selectedTaskPresentation.tone}>
+                    {selectedTaskPresentation.label}
+                  </span>
+                </div>
+                <div
+                  className="task-progress"
+                  role="progressbar"
+                  aria-label="任务进度"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={selectedTaskPresentation.progress}
+                >
+                  <span
+                    style={{ width: `${selectedTaskPresentation.progress}%` }}
+                  />
+                </div>
+                <p>
+                  {taskSummaries[selectedTask.scenarioId] ??
+                    selectedTask.description}
+                </p>
+                <dl className="task-facts">
+                  <div>
+                    <dt>当前步骤</dt>
+                    <dd>
+                      {formatEvent(
+                        selectedTask.eventSequence.at(-1) ?? 'NOT_STARTED',
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>步骤</dt>
+                    <dd>
+                      {selectedTask.eventSequence.length} 个事件 ·{' '}
+                      {selectedTask.auditEntries.length} 条审计
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>权限</dt>
+                    <dd>
+                      {selectedTask.permissionDecisions.length
+                        ? selectedTask.permissionDecisions.join(' → ')
+                        : '无需权限决策'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>错误</dt>
+                    <dd>
+                      {selectedTask.errors.length
+                        ? selectedTask.errors.join(', ')
+                        : '无'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>撤销 / 恢复</dt>
+                    <dd>
+                      {selectedTask.undoOutcome.status}
+                      {selectedTask.undoOutcome.reasonCode
+                        ? ` · ${selectedTask.undoOutcome.reasonCode}`
+                        : ''}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+            ) : null}
           </div>
         ) : null}
 

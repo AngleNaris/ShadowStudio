@@ -27,6 +27,7 @@
 ## 2. 验证对象
 
 - `apps/client/`
+- `contracts/generated/typescript/client-fixtures.ts`
 - `contracts/generated/typescript/client-policy.ts`
 - `package.json`
 - `docs/changes/CR-2026-002-React-Interaction-Client.md`
@@ -61,13 +62,13 @@ git diff --check
 | 检查项 | 结果 |
 | --- | --- |
 | TypeScript | `PASSED` |
-| Vite 生产构建 | `PASSED`，2478 modules |
-| 生产 JS | 510.13 kB，gzip 161.04 kB；存在 Vite 500 kB chunk 非阻断警告 |
-| 生产 CSS | 43.85 kB，gzip 7.87 kB |
+| Vite 生产构建 | `PASSED`，2479 modules |
+| 生产 JS | 525.05 kB，gzip 165.30 kB；存在 Vite 500 kB chunk 非阻断警告 |
+| 生产 CSS | 45.93 kB，gzip 8.17 kB |
 | npm audit | 0 vulnerabilities |
 | 浏览器控制台 | 0 errors / 0 warnings |
-| 契约沙盒边界 | 15 场景、97 Fixture、108 权限组合、客户端 Policy 逐项一致、0 runtime dependencies |
-| 禁用界面文案扫描 | 云数据、云端、虚拟组织、Fixture、Mock、内部契约等均为 0 命中 |
+| 契约沙盒边界 | 15 场景、97 Fixture、108 权限组合、15 个客户端任务投影与 Policy 逐项一致、0 runtime dependencies |
+| 禁用界面文案扫描 | 云数据、云端、虚拟组织、Fixture、Mock、Journal、Adapter、内部契约等均为 0 命中 |
 
 ## 4. 浏览器关键路径
 
@@ -95,6 +96,9 @@ git diff --check
 | 素材右键菜单 | 打开、重新排列、从画布移除三项均出现 |
 | 画布右键菜单 | 自动排列、适配全部、新增画布三项均出现 |
 | Agent Tab | 会话、任务、对话历史可双向切换 |
+| Agent 任务投影 | 生成层保留 15 场景；任务页显示 14 个本地入口，列表与详情无重叠 |
+| Agent 任务选择 | 选择态使用 `aria-current=true`，部分成功与恢复任务同步更新进度、错误、权限与恢复摘要 |
+| Agent 任务边界 | 不显示云入口、Fixture/Mock 或 Journal/Adapter 等内部实现词 |
 | Agent Policy：执行前询问 | 删除类候选动作显示 `需要确认`，并明确 0 副作用 |
 | Agent Policy：只读计划 | 本地元数据动作显示 `仅计划`；删除类动作显示 `已阻止` |
 | Agent Policy：完全访问 | 本地元数据动作显示 `允许`；删除类动作仍显示 `需要确认` |
@@ -122,7 +126,7 @@ git diff --check
 截图：
 
 - [1920x1080](../../output/playwright/shadowstudio-client-1920x1080.png)
-  - SHA-256：`4BE2FF9722C6FBE4E43CE25A143B9F480DBB88814F7997CB25834360AED57D61`
+  - SHA-256：`B015CD856815174BCCBAFA9314B0AA58BDD091D25851F093A13357EAC66EBBEE`
 
 截图已单张目视复核，未见文本遮挡、面板交叠、页面级滚动、
 闪烁残影或突然跳变。低饱和黑紫主题、全直角和 Adobe 工业工作区密度
@@ -138,4 +142,6 @@ CLIENT-UI-01 已达到可评审状态：
 - 当前仅证明 UI 行为，不证明真实媒体、模型、文件或 Adobe 能力。
 - Policy 结果来自候选生成运行时，只作为决策预览；不创建 Grant、Task
   或任何外部副作用。
+- Agent 任务来自候选 Fixture 投影，只展示只读状态，不启动执行、恢复
+  或 Adobe 写入。
 - Tauri/Electron、IPC、SQLite、模型、网络和 Adapter 仍未启动。

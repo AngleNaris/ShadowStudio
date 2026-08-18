@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:contracts": "node scripts/generate-contract-bindings.mjs && node scripts/generate-client-policy.mjs",
+    "build:contracts": "node scripts/generate-contract-bindings.mjs && node scripts/generate-client-policy.mjs && node scripts/generate-client-fixtures.mjs",
     "build:sandbox": "node scripts/build-contract-sandbox.mjs",
     "build:baseline": "node scripts/generate-tier1-baseline.mjs",
     "verify:sandbox": "node scripts/verify-contract-sandbox.mjs",

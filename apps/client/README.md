@@ -54,7 +54,9 @@ The React client uses a desktop editing-workstation hierarchy:
 The static low-fidelity HTML page remains the accepted historical contract. New interaction work is implemented in this React client so the two prototypes do not continue to diverge.
 
 
-- Agent 会话、任务和纯标题对话历史。
+- Agent 会话、Fixture 驱动任务状态和纯标题对话历史。
+- 15 个候选任务投影由正式 Fixture 目录确定性生成；任务页只显示 14 个
+  本地相关入口，并展示状态、进度、错误、权限与恢复摘要。
 - 模型、思维强度和执行权限 Composer 设置。
 - Agent 输入按确定性 Mock 规则映射到候选 Policy Action，并展示
   `ALLOW`、`ASK`、`PLAN_ONLY` 或 `DENY` 预览；预览不触发真实执行。
@@ -86,6 +88,9 @@ The static low-fidelity HTML page remains the accepted historical contract. New 
 - 客户端 Policy 数据由 `contracts/policy/` 生成到
   `contracts/generated/typescript/client-policy.ts`，并与契约沙盒 Kernel
   做 108 组组合一致性验证。
+- 客户端任务数据由 `fixtures/catalog.json` 与场景真源生成到
+  `contracts/generated/typescript/client-fixtures.ts`，并对 15 个场景做
+  摘要与逐项数据一致性验证；客户端不创建真实 Task 或外部副作用。
 - `docs/ui/high-fidelity/media-manager-v0.3.html` 仍是当前布局和交互权威。
 
 验证报告与截图：

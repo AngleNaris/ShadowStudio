@@ -614,6 +614,18 @@ body.resizing-row * {
   padding: 0;
 }
 
+.agent-tasks {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: minmax(112px, 42%) minmax(0, 1fr);
+}
+
+.task-list {
+  min-height: 0;
+  border-bottom: 1px solid var(--color-line-strong);
+}
+
 .task-row,
 .history-row {
   display: grid;
@@ -637,17 +649,138 @@ body.resizing-row * {
   gap: 6px;
 }
 
+.task-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .task-row small {
   color: var(--color-fg-muted);
   font-size: 10px;
 }
 
-.task-done {
+.task-row[data-tone="complete"] > svg,
+.task-detail-heading > span[data-tone="complete"] {
   color: var(--color-success);
 }
 
-.task-pending {
+.task-row[data-tone="running"] > svg,
+.task-detail-heading > span[data-tone="running"],
+.task-row[data-tone="attention"] > svg,
+.task-detail-heading > span[data-tone="attention"],
+.task-row[data-tone="recovering"] > svg,
+.task-detail-heading > span[data-tone="recovering"] {
   color: var(--color-warning);
+}
+
+.task-row[data-tone="failed"] > svg,
+.task-detail-heading > span[data-tone="failed"] {
+  color: var(--color-danger);
+}
+
+.task-row[data-tone="muted"] > svg {
+  color: var(--color-fg-muted);
+}
+
+.task-row[aria-current="true"] {
+  background: var(--color-selection);
+  color: var(--color-fg);
+  box-shadow: inset 2px 0 var(--color-focus);
+}
+
+.task-detail {
+  min-height: 0;
+  overflow: auto;
+  padding: 10px;
+  background: var(--color-canvas);
+}
+
+.task-detail-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.task-detail-heading > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.task-detail-heading small {
+  color: var(--color-fg-muted);
+  font-size: 9px;
+}
+
+.task-detail-heading strong {
+  overflow: hidden;
+  color: var(--color-fg);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-detail-heading > span {
+  flex: 0 0 auto;
+  border: 1px solid currentColor;
+  padding: 2px 4px;
+  color: var(--color-fg-muted);
+  font-size: 9px;
+}
+
+.task-progress {
+  height: 3px;
+  margin: 9px 0;
+  overflow: hidden;
+  background: var(--color-control);
+}
+
+.task-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--color-focus);
+}
+
+.task-detail > p {
+  margin: 0 0 10px;
+  color: var(--color-fg-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.task-facts {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.task-facts > div {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.task-facts dt,
+.task-facts dd {
+  min-width: 0;
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.task-facts dt {
+  color: var(--color-fg-muted);
+}
+
+.task-facts dd {
+  overflow-wrap: anywhere;
+  color: var(--color-fg-secondary);
 }
 
 .history-row {

@@ -103,6 +103,8 @@ export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
     fromRoot("scripts", "architecture", "dependency-graph-guard.mjs"),
     fromRoot("scripts", "architecture", "dependency-graph-vectors.json"),
     fromRoot("scripts", "build-contract-sandbox.mjs"),
+    fromRoot("scripts", "generate-client-fixtures.mjs"),
+    fromRoot("scripts", "generate-client-policy.mjs"),
     fromRoot("scripts", "generate-contract-bindings.mjs"),
     fromRoot("scripts", "generate-tier1-baseline.mjs"),
     fromRoot("scripts", "lib", "canonical-json.mjs"),

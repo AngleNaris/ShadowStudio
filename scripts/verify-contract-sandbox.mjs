@@ -231,6 +231,50 @@ assert(
     JSON.stringify(POLICY_MATRIX) === JSON.stringify(policyMatrix),
   "Generated client Policy data is stale."
 );
+const clientFixturesUrl = pathToFileURL(
+  fromRoot("contracts", "generated", "typescript", "client-fixtures.ts")
+).href;
+const {
+  CLIENT_FIXTURE_SOURCE_DIGEST,
+  CLIENT_FIXTURE_CATALOG,
+  CLIENT_FIXTURE_TASKS
+} = await import(clientFixturesUrl);
+const expectedClientFixtureTasks = fixtureCatalog.scenarios.map((scenario) => {
+  const fixture = fixtureByScenarioId.get(scenario.scenarioId);
+  return {
+    scenarioId: scenario.scenarioId,
+    primaryState: scenario.primaryState,
+    description: fixture.description,
+    inputCommands: fixture.inputCommands,
+    initialState: fixture.initialState,
+    eventSequence: fixture.eventSequence,
+    finalViewModels: fixture.finalViewModels,
+    errors: fixture.errors,
+    permissionDecisions: fixture.permissionDecisions,
+    auditEntries: fixture.auditEntries,
+    undoOutcome: fixture.undoOutcome
+  };
+});
+assert(
+  CLIENT_FIXTURE_SOURCE_DIGEST ===
+    canonicalSha256({
+      catalog: fixtureCatalog,
+      tasks: expectedClientFixtureTasks
+    }).digest,
+  "Generated client Fixture source digest is stale."
+);
+assert(
+  JSON.stringify(CLIENT_FIXTURE_CATALOG) ===
+    JSON.stringify({
+      schemaVersion: fixtureCatalog.schemaVersion,
+      lifecycle: fixtureCatalog.lifecycle,
+      frozen: fixtureCatalog.frozen,
+      scenarioCount: fixtureCatalog.coverageSummary.scenarioCount
+    }) &&
+    JSON.stringify(CLIENT_FIXTURE_TASKS) ===
+      JSON.stringify(expectedClientFixtureTasks),
+  "Generated client Fixture task data is stale."
+);
 const mockRuntimeUrl = pathToFileURL(
   fromRoot("apps", "contract-sandbox", "runtime", "mock-adapter.js")
 ).href;
@@ -482,6 +526,7 @@ console.log(
         (entry) => entry.entryStatus === "CANDIDATE_PLACEHOLDER"
       ).length,
       policyCombinationCount,
+      clientFixtureTaskCount: CLIENT_FIXTURE_TASKS.length,
       mockReplaySemanticChecks: 4,
       mockCapabilityCount: capabilityCatalog.descriptors.length,
       runtimeDependencyCount: Object.keys(packageJson.dependencies ?? {}).length,

@@ -7,9 +7,9 @@
   "groupCounts": {
     "contractSources": 42,
     "fixtureFiles": 98,
-    "generatedBindings": 7,
+    "generatedBindings": 8,
     "designInputs": 2,
-    "guardAndBuildSources": 22
+    "guardAndBuildSources": 24
   },
   "groups": {
     "contractSources": [
@@ -738,6 +738,11 @@
         "sha256": "sha256:6db9d7e5d522eb8b367c25ec4308eed4dc95f0c0fb2d75d4b2120187d4fd3daf"
       },
       {
+        "path": "contracts/generated/typescript/client-fixtures.ts",
+        "bytes": 14005,
+        "sha256": "sha256:88d9266de1f8b11bcdb9ba3153fd1e6759abebbd31a81fc8f3828639fae5cbf9"
+      },
+      {
         "path": "contracts/generated/typescript/client-policy.ts",
         "bytes": 8002,
         "sha256": "sha256:07c1b9a68275db0f92cfb716d9ae7a66e097c650f00c55c476cd5845fcc7397c"
@@ -778,8 +783,8 @@
       },
       {
         "path": "package.json",
-        "bytes": 1139,
-        "sha256": "sha256:eff39b0b53402748fa64fe157f4cb068e00cc8b72a35ea86af1dadf3caa695dc"
+        "bytes": 1184,
+        "sha256": "sha256:8ce6b54c70d5d2a7c0b9cfc7ad57631be5dbdbc33f26e48bbe82b9337afab09b"
       },
       {
         "path": "scripts/architecture/client-dependency-guard.mjs",
@@ -837,14 +842,24 @@
         "sha256": "sha256:0cb9041c075b3df167770d7192308729a001b21cdf9ee4e8c1924ff88f3d8f9d"
       },
       {
+        "path": "scripts/generate-client-fixtures.mjs",
+        "bytes": 4034,
+        "sha256": "sha256:e5185792aef639e635e712721e96f4d47c412ca8c269b3056ab8b02974f34e56"
+      },
+      {
+        "path": "scripts/generate-client-policy.mjs",
+        "bytes": 5294,
+        "sha256": "sha256:d9c332c35191be9bd8692be3813f8842a9ec8a5c7b5d4f9671a7e4d6ba6acfcf"
+      },
+      {
         "path": "scripts/generate-contract-bindings.mjs",
         "bytes": 49909,
         "sha256": "sha256:1f3bb4a87855193653ce4b26dd6704bbd8d1475b16ab1a2050b354a1edf48e88"
       },
       {
         "path": "scripts/generate-tier1-baseline.mjs",
-        "bytes": 6174,
-        "sha256": "sha256:a4659e2e8bd4feaa4c64d1af08c7e9e771bb0fbe6ae7d55ee90590a51e2b8fdb"
+        "bytes": 6286,
+        "sha256": "sha256:09fad5ac5593ca43d670de66175994d5b6761d1465f8dc900b4c5ef234a4d2db"
       },
       {
         "path": "scripts/lib/canonical-json.mjs",
@@ -863,8 +878,8 @@
       },
       {
         "path": "scripts/verify-contract-sandbox.mjs",
-        "bytes": 17367,
-        "sha256": "sha256:3fa63178eb8571f258474aa2d71a7609324a322b7ca30716acdf8030f7da4b7d"
+        "bytes": 18918,
+        "sha256": "sha256:30c49b8f77b27389f58c804eef97bd265ad250f7e89f97fd5a31c8bbfd66fa57"
       },
       {
         "path": "scripts/verify-gate-d-readiness.mjs",
@@ -887,5 +902,5 @@
     "GATE_C_M0A06_FORMAL_REVIEW",
     "FORMAL_GATE_D_REVIEW"
   ],
-  "baselineDigest": "sha256:24ed146e45a3733ebe64d9c5753d436859dff60022d26ee42973e7552f7e2d96"
+  "baselineDigest": "sha256:764ac76ecc21699473a0530012096ca1b0eb827646d0d36f759c2c5f4675791b"
 }
