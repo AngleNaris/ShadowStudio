@@ -1,8 +1,8 @@
-# 本地 Adobe 媒体制作 Agent 整体结构文档
+# 本地媒体素材整理与 Adobe 制作 Agent 整体结构文档
 
-> 文档版本：0.2.2
-> 日期：2026-08-13
-> 当前阶段：M0A-08 Tier-1 候选契约沙盒收口
+> 文档版本：0.2.3
+> 日期：2026-08-21
+> 当前阶段：Pi Agent Core 唯一引擎与素材 Agent 优先架构基线
 > 前一版本：[Agent-Media-Production-Overall-Structure-v0.1.md](./docs/archive/Agent-Media-Production-Overall-Structure-v0.1.md)
 > 修订依据：[Agent-Media-Production-Architecture-Review-v0.1.md](./Agent-Media-Production-Architecture-Review-v0.1.md)
 > 关联需求：[Agent-Media-Production-Requirements-v0.2.md](./Agent-Media-Production-Requirements-v0.2.md)
@@ -46,7 +46,7 @@
 - Mock 数据与交互原型策略。
 - 阶段产物、评审门槛与禁止事项。
 
-本文档定义结构，不定义代码实现。桌面壳（Tauri 或 Electron）与具体模型仍未最终选定，但本版已确保这两个未决项不再位于架构关键路径上。
+本文档定义结构，不定义生产实现。Agent 引擎已经固定为 Pi Agent Core；桌面壳（Tauri 或 Electron）与具体模型 Provider 仍未最终选定，但二者都不再位于素材 Agent 首个闭环的架构关键路径上。
 
 ## 2. 当前阶段原则
 
@@ -61,9 +61,11 @@
 → Mock 交互原型
 → 交互评审
 → Tier-1 契约冻结
-→ M0B 技术 Spike
-→ Tier-2 契约冻结
-→ 真实功能逐模块接入
+→ Pi Agent Core / Asset Agent 验证
+→ 素材 Agent 垂直切片
+→ Adobe 后置技术 Spike
+→ Adobe Tier-2 契约冻结
+→ Adobe 能力逐模块接入
 ```
 
 UI-first 不代表先画一个没有真实状态边界的空壳。UI 可以先于外部集成实现，但必须由真实的领域状态、真实的权限判定结果、真实的错误类型和真实的降级路径驱动。
@@ -71,8 +73,9 @@ UI-first 不代表先画一个没有真实状态边界的空壳。UI 可以先�
 阶段映射：
 
 - **M0A**：覆盖 UI-0 至 UI-6，产出整体结构、契约、信息架构、线框、视觉系统、高保真页面、Mock 交互原型，并冻结 Tier-1 契约。
-- **M0B**：Tier-1 冻结后开始，完成 Premiere、After Effects、时间轴和桌面宿主技术 Spike，据此冻结 Tier-2 契约与 Capability Matrix。
-- **真实功能接入**：M0B 结束后按第 15 节顺序逐模块替换 Mock Adapter。未通过 Spike 的能力继续走计划与标准工件降级路径。
+- **PA0 / Asset Agent**：Tier-1 冻结后先验证 Pi Agent Core、Core Command/Query facade、素材索引、Context Package、虚拟组织提案、用户确认、Journal 与 Projection。
+- **M0B Adobe**：素材 Agent 首个闭环之后，完成 Premiere、After Effects、时间轴和桌面宿主技术 Spike，据此冻结 Adobe Tier-2 契约与 Capability Matrix。
+- **真实功能接入**：按第 15 节顺序逐模块替换 Mock Adapter。未通过 Adobe Spike 的能力继续走计划与标准工件降级路径。
 
 ### 2.2 禁止事项（按目的定义）
 
@@ -133,7 +136,7 @@ Mock 原则：
 
 沿用 v0.1 第 3 节，无变更。
 
-**本应用负责**：本地素材导入索引组织、多媒体浏览、自然语言搜索、分析结果展示、Intent Contract、编辑时空世界模型、任务相关上下文编译、人机协同审核、关系型批注、EditPlan 与 MotionPlan 生成、Patch 再规划、权限确认与副作用预览、调用 Adobe 适配器、任务进度日志审计冲突与有限撤销。
+**本应用负责**：以 Pi Agent Core 运行唯一 Agent loop；本地素材导入索引组织、多媒体浏览、自然语言搜索、分析结果展示、Asset Context Package、虚拟整理提案、人机协同审核、权限确认、Journal、Projection、任务审计冲突与有限撤销；在后置阶段扩展 Intent Contract、编辑时空世界模型、EditPlan、MotionPlan、Patch 再规划与 Adobe 适配器调用。
 
 **Adobe 负责**：Premiere 多轨时间线、实际剪辑转场调色混音、AE 合成图层关键帧表达式、最终项目状态、人工精剪与动效细化。
 
@@ -713,7 +716,7 @@ Actor、Subject、Command ID、Correlation ID、Before/After 摘要、权限结�
 - `packages/` 拆为 `crates/`（Rust 编排）与 `apps/`（TypeScript UI）。v0.1 把 `domain-kernel`、`app-core`、`ports` 放在 npm workspace 惯例目录下，与「Rust 负责核心编排」冲突。
 - 新增 `contracts/`。v0.1 的 `plan-schema` 是 TypeScript 包，Rust 与 Python 无法消费，已并入 `contracts/`。
 - `persistence-sqlite` 移入 `crates/adapters/sqlite`，它本质是 `JournalStore` 的实现，v0.1 中与 `adapters/` 平级不一致。
-- `skill-registry` 归 Application 侧，工具渐进披露由 Agent Host 管理。
+- `skill-registry` 归 Application 侧；Pi Agent Core 管理工具渐进披露，Rust Core 的 Capability Registry 决定可披露与可执行集合。
 - `ui-components` 并入 `apps/desktop-ui`，`ui-contracts` 由 `contracts/` 生成，不再单独维护。
 - 新增 `docs/decisions/`。
 - `tests/` 新增三类可执行守卫目录。
@@ -982,20 +985,21 @@ ADR-008 因 ADR-001 的壳解耦决策，不再阻塞架构，可安全推迟到
 
 ## 15. 真实功能接入顺序
 
-Tier-1 与 Tier-2 契约冻结后进入功能实现。
+Tier-1 冻结后即可开始素材 Agent 功能实现；Adobe 写能力继续等待对应
+Observation Spike 与 Tier-2 冻结。
 
 1. Core Host 装配与基础 IPC。
 2. Project、Settings 与 Permission。
 3. Journal、Projection、Task 与 Audit。
 4. 本地文件、SQLite 与素材索引。
-5. 搜索与素材浏览。
-6. ASR、时间轴与 NG。
-7. 人物、声纹与 Active Speaker。
-8. Premiere Observation Adapter，通过后再接 Premiere Mutation Adapter。
-9. After Effects Observation Adapter，通过后再接 AE Mutation/Render Adapter。
-10. World Model Builder、ContextCompiler、Intent 与 Review/Patch Coordinator。
-11. LLM Provider 与 Agent Planning。
-12. Undo、Compensation 与 Project Drift。
+5. Pi Agent Core Node runtime 与类型化 Command/Query facade。
+6. 搜索、素材浏览与 Asset Context Package。
+7. 虚拟集合/标签提案、用户确认、Journal 与 Projection 闭环。
+8. ASR、NG、人物、声纹与 Active Speaker 分析 Provider。
+9. Undo、Compensation、离线与恢复。
+10. Premiere Observation Adapter，通过后再接 Premiere Mutation Adapter。
+11. After Effects Observation Adapter，通过后再接 AE Mutation/Render Adapter。
+12. Canonical 编辑 World Model、Intent 与 Review/Patch Coordinator。
 13. 安装、升级、诊断与发布。
 
 每接入一个模块：
@@ -1049,7 +1053,7 @@ Mock Contract Test
 6. 线框图清单。
 7. `fixtures/catalog.json` 覆盖矩阵与 Fixture 集。
 8. 契约沙盒工程。
-9. `docs/decisions/` 中 ADR-001 至 ADR-015（ADR-011 至 ADR-014 仍按对应 Spike 待建立）。
+9. `docs/decisions/` 中 ADR-001 至 ADR-010、ADR-015 与 ADR-016（ADR-011 至 ADR-014 仍按对应 Spike 待建立）。
 10. Tier-1 契约冻结清单。
 11. 编辑时空世界模型、批注/Patch 闭环与开源项目审计设计文档。
 
@@ -1066,14 +1070,15 @@ Mock Contract Test
 
 Gate A 已通过，M0A-04 已获评审接受；M0A-06 高保真关键页、M0A-07 Fixture 设计与 M0A-08 契约沙盒已经形成可评审产物。当前产物包括：
 
-1. ADR-001 至 ADR-010、ADR-015、V1 范围基线、CR 模板与 CR-2026-001。
+1. ADR-001 至 ADR-010、ADR-015、ADR-016、V1 范围基线与 CR-2026-001/004。
 2. 页面地图、注册式导航、工作区、检查器和状态槽位规范。
 3. Tier-1 契约对象、目录、版本、生产者与消费者设计，以及 `PRE_FREEZE` 候选 `contracts/` 真源。
 4. 覆盖完整 V1 页面和非 Happy Path 的可交互高保真 UI。
 5. 15 个固定场景、97 份 Schema 校验 Fixture、Policy Kernel、Mock Adapter 与浏览器契约沙盒。
 6. S1A Premiere 与 S2A AE Observation 的 `DESIGN_ONLY / NOT_STARTED` Spike 设计。
 7. Canonical 世界模型、Context Package、关系型批注与 Patch 闭环的 `DESIGN_BASELINE / NOT_IMPLEMENTED` 规范。
+8. Pi Agent Core 0.84.2 Windows 隔离 Spike 的工具调用、事件流、取消、幂等与进程清理证据。
 
-下一步评审 M0A-06/M0A-07/M0A-08，并由 M0A-09 把 Intent、TemporalLocus、Context Package、Annotation、Review Session 与 Patch 元模型纳入候选真源，同时补齐 D1-D10 守卫、canonicalization 向量和 Gate D 冻结证据。当前候选契约仍为 `PRE_FREEZE`；真实 Observation Adapter、World Model Builder、ContextCompiler、Adobe 插件、桌面宿主、数据库和证据工件尚未创建。
+下一步评审 M0A-06/M0A-07/M0A-08，并由 M0A-09 补齐 D1-D10 守卫、canonicalization 向量和 Gate D 冻结证据。随后先实现 Rust Core 基础、素材索引、搜索、Asset Context Package 与 Pi 类型化素材工具的首个垂直切片。当前候选契约仍为 `PRE_FREEZE`；Pi Spike 不属于生产能力，真实素材服务、Adobe Adapter、桌面宿主、数据库和模型 Provider 尚未创建。
 
-以上属于 M0A。Tier-1 契约冻结前不开始 M0B 实机 Spike 或任何真实功能开发；M0B 按 S1A → S1B、S2A → S2B、S3 与 S9 执行，通过并冻结 Tier-2 后才进入第 15 节的真实功能接入。
+以上属于 M0A 与隔离的 Pi 选型验证。Tier-1 契约冻结前不开始生产功能开发；Gate D 后按第 15 节先交付素材 Agent。Adobe M0B 按 S1A → S1B、S2A → S2B、S3 与 S9 执行，但不再阻塞素材 Agent 首个闭环。

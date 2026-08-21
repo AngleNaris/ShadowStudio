@@ -1,8 +1,8 @@
 # ShadowStudio
 
-ShadowStudio 是面向 Adobe Premiere Pro 与 After Effects 工作流的 Windows 本地优先媒体制作 Agent。
+ShadowStudio 是 Windows 本地优先的媒体素材整理 Agent。产品唯一使用 Pi Agent Core 作为 Agent 引擎，先交付素材导入、搜索、分析与虚拟组织能力；Premiere Pro 与 After Effects 作为后置编辑执行与事实来源。
 
-当前正在推进 M0A-09 Tier-1 候选验证与冻结准备，并并行维护 React 交互客户端。M0A-04 低保真结构已获评审通过，M0A-06 高保真关键页与 M0A-07 Fixture 设计仍等待正式评审；浏览器沙盒使用候选 `contracts/`、正式目录结构的 `fixtures/`、真实 Policy Kernel 和 Mock Adapter 驱动 15 个固定场景。M0A-09 已加入 Context、Review/Patch、canonicalization、D1-D10 候选守卫、四语言可执行 Schema/canonicalization 验证和确定性候选基线。D1 已由真实 Rust Domain/Application 源码依赖图关闭，D10 也已在候选范围通过；D3-D6 仍为生产模块缺席验证。全部契约继续保持 `PRE_FREEZE`，Gate D 尚未通过。
+当前正在推进 M0A-09 Tier-1 候选验证与冻结准备，并并行维护 React 交互客户端。ADR-016 已确定 `@earendil-works/pi-agent-core` 为唯一 Agent 引擎；隔离 Windows Spike 已验证真实 Pi Agent loop、类型化工具、事件流、取消、幂等与进程清理，但尚未进入产品运行时。全部契约继续保持 `PRE_FREEZE`，Gate D 尚未通过。
 
 `apps/client/` 已提供 React + TypeScript + MUI 的媒体管理器交互实现，但只消费确定性 Mock。它是纯桌面应用，UI 验收基准为 `1920x1080`，不提供移动端适配。仓库仍不包含 Tauri/Electron 桌面宿主、Adobe 插件、数据库、模型服务、网络接入或真实 Adapter。
 
@@ -54,7 +54,10 @@ npm run verify:core
 - [开源自动剪辑与动效项目审计 v0.1](./docs/research/Open-Source-Auto-Editing-and-Motion-Audit-v0.1.md)
 - [CR-2026-001 编辑世界模型与批注闭环](./docs/changes/CR-2026-001-Editorial-World-Model-and-Review-Loop.md)
 - [ADR-015 Canonical 世界模型与多模态 Context](./docs/decisions/ADR-015.md)
-- [Adobe 观测 Spike 设计索引](./docs/spikes/README.md)
+- [ADR-016 Pi Agent Core 唯一引擎与素材 Agent 优先](./docs/decisions/ADR-016.md)
+- [CR-2026-004 Pi Agent Core 与素材 Agent 优先](./docs/changes/CR-2026-004-Pi-Agent-Core-and-Asset-Agent-First.md)
+- [Agent Runtime 与 Adobe Spike 索引](./docs/spikes/README.md)
+- [Pi Agent Core Windows Spike](./docs/spikes/Pi-Agent-Core-Windows-v0.1.md)
 - [S1A Premiere 时间线观测设计](./docs/spikes/S1-Premiere-Timeline-Observation-v0.1.md)
 - [S2A AE 合成观测设计](./docs/spikes/S2-AE-Composition-Observation-v0.1.md)
 - [S9 编辑世界上下文与批注设计](./docs/spikes/S9-Editorial-Context-and-Annotation-v0.1.md)
@@ -78,7 +81,7 @@ npm run verify:core
 - 当前计划状态：Gate A `PASSED`；M0A-04 `ACCEPTED`；M0A-05 `READY_FOR_REVIEW`；M0A-06 `IN_PROGRESS`；M0A-07 `READY_FOR_REVIEW`；M0A-08 `READY_FOR_REVIEW`；M0A-09 `IN_PROGRESS`；Gate D `NOT_PASSED`
 - 编辑上下文状态：Canonical 编辑时空世界模型、`TemporalLocus`、ContextCompiler、Review Annotation/Patch 与开源项目审计已形成 `DESIGN_BASELINE / NOT_IMPLEMENTED`；Premiere/AE 仍是编辑事实来源，ShadowStudio 不建设第二套时间线或关键帧编辑器
 - Adobe Spike 状态：S1A/S2A/S9 已有设计稿，S1B/S2B/S3 只有计划级边界，全部为 `DESIGN_ONLY / NOT_STARTED`；S1A 目标包含 Premiere C++ 内存序列帧/音频，S2A 目标包含 AEGP 精确矩阵/内存像素/音频；必须先证明结构、时间/空间、画面和声音来自同一快照，才允许写入或自动 Patch
-- 当前实现状态：静态高保真原型、React/MUI 交互客户端、Rust `domain-kernel` / `ports` / `app-core` 生产底座、20 个候选 Schema、7 个 M0A-09 核心候选实例、Canonical JSON 向量、97 份生成 Fixture、零候选 Error 占位、D1-D10 候选守卫、TypeScript/Rust/Python/UXP 可执行绑定、客户端候选 Policy 与 Fixture Task 运行时、4 个跨语言 canonicalization 向量、12 个跨语言条件 Schema 向量、186 项确定性候选基线、Gate D 可执行就绪审计、依赖受限的浏览器契约沙盒、真实纯函数 Policy Kernel 与 Mock Adapter；`JournalStore` 仅有 Port，尚未创建 Premiere/AE Adapter、Adobe 插件、桌面宿主、数据库、模型服务或外部 API 接入
+- 当前实现状态：静态高保真原型、React/MUI 交互客户端、Rust `domain-kernel` / `ports` / `app-core` 生产底座、Pi Agent Core 0.84.2 隔离 Windows Spike、20 个候选 Schema、7 个 M0A-09 核心候选实例、Canonical JSON 向量、97 份生成 Fixture、零候选 Error 占位、D1-D10 候选守卫、TypeScript/Rust/Python/UXP 可执行绑定、客户端候选 Policy 与 Fixture Task 运行时、4 个跨语言 canonicalization 向量、12 个跨语言条件 Schema 向量、186 项确定性候选基线、Gate D 可执行就绪审计、依赖受限的浏览器契约沙盒、真实纯函数 Policy Kernel 与 Mock Adapter；Pi Spike 不属于生产依赖图，`JournalStore` 仅有 Port，尚未创建素材索引服务、Premiere/AE Adapter、Adobe 插件、桌面宿主、数据库、模型服务或外部 API 接入
 - React 客户端状态：自由素材画布、项目树拖入、源监视器、Agent 三视图、候选 Policy 决策预览、Fixture 驱动任务状态、右键菜单、双向关闭/恢复、面板拖拽、命名布局与画布工作区本地持久化已实现；所有业务内容仍为 Mock
 - 本地验证：运行 `npm run verify:all` 会验证 Rust Core、契约沙盒，并执行 React 客户端类型检查与生产构建
 - Git 状态：项目使用现有 Git 仓库，`main` 跟踪 `origin/main`

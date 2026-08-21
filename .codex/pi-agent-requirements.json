@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "goal": "采用 Pi Agent Core 作为 ShadowStudio 唯一 Agent 引擎，将产品路线调整为素材 Agent 优先，并完成一个不越过 Rust Core 权威边界的原生 Windows 隔离 Spike。",
+  "confirmedScope": [
+    "新增架构决策与变更记录，明确 Pi Agent Core 是唯一 Agent loop 与工具调度运行时。",
+    "保留 Rust Core Host 对 Domain、Policy、Journal、Projection、Task、Undo 和 Capability Registry 的唯一权威所有权。",
+    "更新当前权威需求、整体结构、项目计划、README 和 ADR 索引中的关键入口与实施顺序，使素材整理 Agent 先于 Adobe 集成。",
+    "在 spikes/pi-agent-core 中建立独立 Node 22.19+ ESM Spike，精确锁定 @earendil-works/pi-agent-core 0.84.2。",
+    "Spike 只验证自定义类型化工具、事件流、取消、协议字段校验、幂等结果和 Windows 进程清理，不接入真实模型、文件系统、数据库、Adobe 或产品 UI。",
+    "保持 Gate D 为 PRE_FREEZE / NOT_READY，不把 Spike 结果声明为生产能力。"
+  ],
+  "excludedScope": [
+    "不实现多 Agent 引擎切换、通用 AgentEnginePort 或 DeepSeek Harness 兼容层。",
+    "不使用 pi-coding-agent 的 bash、read、write 或 edit 默认工具。",
+    "不实现真实素材索引、ASR、OCR、embedding、文件移动、重命名或删除。",
+    "不实现 Premiere、After Effects、桌面壳、SQLite、网络 Provider 或生产 IPC。",
+    "不修改历史 archive、既有 verification evidence 或既有 Adobe Spike 技术设计结论。",
+    "不修改 React UI。"
+  ],
+  "technicalDecisions": [
+    "唯一 Agent 引擎为 @earendil-works/pi-agent-core 0.84.2，模型 Provider 使用其配套 pi-ai 层，不构成第二 Agent 引擎。",
+    "Pi Agent Core 运行在独立 Node 进程边界；该边界服务于 Rust/Node 隔离，不用于支持多引擎切换。",
+    "Pi 工具只能调用 ShadowStudio 类型化 Command/Query facade，不能直接成为领域状态、权限或副作用事实来源。",
+    "Spike 依赖和脚本完全隔离在 spikes/pi-agent-core，不加入根 package.json、Cargo workspace、apps/client 或生产依赖图。",
+    "Spike 使用确定性本地 stream function 和内存工具验证 Agent 行为，不需要 API key 或外部网络。",
+    "Adobe Observation 与 Mutation 保留为后置能力轨道，不阻塞素材 Agent 首个闭环。"
+  ],
+  "defaults": [
+    "Spike 使用 stdio JSON line harness 作为最小进程边界，生产 Named Pipe 仍在后续 Core Host 阶段验证。",
+    "Spike 工具集仅包含 inspect_asset_context 和 propose_virtual_organization 两个只读或提案型工具。",
+    "所有新增文档与代码使用 UTF-8 无 BOM 和 ASCII 代码标识。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标为 Windows 11 x64，Spike 必须在当前原生 Windows 环境验证。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围限于架构重排、唯一引擎决策和隔离 Spike，不进入生产素材服务。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "Rust Core 保持权威边界，Pi Agent Core 0.84.2 作为唯一 Node Agent runtime。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "Spike 只使用内存确定性数据，不创建生产数据库或 JournalStore 实现。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "本轮只记录启动与请求完成，不建立生产性能承诺。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "不改变 Tier-1 candidate、根依赖、Cargo workspace 或 React 客户端兼容边界。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "无 API key、无网络、无任意文件系统工具；Policy 和副作用权威仍属于 Rust Core。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "权威文档明确 Pi Agent Core 是唯一 Agent 引擎，Rust Core Host 继续拥有领域、权限、Journal 和任务事实。",
+      "required": true,
+      "method": "manual"
+    },
+    {
+      "id": "AC-2",
+      "description": "权威路线明确素材 Agent 垂直切片先于 Adobe Observation/Mutation 实施。",
+      "required": true,
+      "method": "manual"
+    },
+    {
+      "id": "AC-3",
+      "description": "Spike 在 Windows 上使用真实 Pi Agent Core 包完成确定性工具调用、事件流和结构化提案。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "Spike 自动验证取消、协议字段缺失、版本不匹配和幂等重放，不残留子进程。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "npm run verify:core、cargo test workspace、Gate D readiness 和既有 verify:all 不发生回归，Gate D 仍为 NOT_READY。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

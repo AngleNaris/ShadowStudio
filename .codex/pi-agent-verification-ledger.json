@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0HW9DP4NV8FSTH48EAHEQPD"
+  },
+  "revision": 5,
+  "status": "passed",
+  "requirementsDigest": "sha256:a84cd606e61393ffbffb4bf9d3578d69752868f43cbf738c222ac1b06b6ff688",
+  "planVersion": 2,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0HXTYMBEAKPVW6RZX5YXSQB",
+      "criterionId": "01M0HWCXKC1RR96WNFH3QHN182",
+      "required": true,
+      "verificationRequirement": "manual",
+      "automated": null,
+      "manual": {
+        "evidenceId": "01M0HXTYMCCJM5C0N7KCV9K53N",
+        "status": "passed",
+        "summary": "ADR-016, CR-2026-004 and current architecture documents consistently define Pi as the sole Agent engine and Rust Core as system authority.",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-21T10:28:32.522Z"
+      }
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0HXTYMCQ56QV6X6P889VXZW",
+      "criterionId": "01M0HWCXKDZ3JYGX22K7D5G0S9",
+      "required": true,
+      "verificationRequirement": "manual",
+      "automated": null,
+      "manual": {
+        "evidenceId": "01M0HXTYMCZVNP9ZD37MSJR40Q",
+        "status": "passed",
+        "summary": "Current requirements, overall structure, project plan and README schedule the Asset Agent vertical slice before Adobe Observation and Mutation.",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-21T10:28:32.522Z"
+      }
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0HXTYMCVX0KFRED75F5Q2SG",
+      "criterionId": "01M0HWCXKERXH0XJPNYDRKD78Z",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0HXTYMCCZEJ3C0VFTQ4X983",
+        "status": "passed",
+        "summary": "Pi Agent Core 0.84.2 executes both typed tools through the real Agent loop and returns a safe structured proposal.",
+        "command": "npm run verify (spikes/pi-agent-core)",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-21T10:28:32.522Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0HXTYMC2YAMH5Q1QFBVSWW6",
+      "criterionId": "01M0HWCXKFAM9JQNJSDSAMDVM7",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0HXTYMCQX4F5JCSG59KYB2T",
+        "status": "passed",
+        "summary": "Focused verification covers complete protocol errors, version rejection, concurrent idempotency, cancellation and self-terminating child cleanup; recorded PIDs exited.",
+        "command": "npm run verify (spikes/pi-agent-core)",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-21T10:28:32.522Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0HXTYMCMRRZTF6EQXSCWPJR",
+      "criterionId": "01M0HWCXKGXJZ5W6PMXETFFR9X",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0HXTYMCGCDB927MHRJBWNM2",
+        "status": "passed",
+        "summary": "Full repository verification passes; Gate D remains NOT_READY/PRE_FREEZE and strict readiness returns the expected nonzero result with eight blockers.",
+        "command": "npm run verify:all",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-21T10:28:32.522Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:28aa1243a1b3aff13d05f233a7c2f01e037182bb3d4b1c7908dc615d9120c313",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-21T10:28:32.522Z"
+}

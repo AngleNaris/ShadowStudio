@@ -1,8 +1,8 @@
 # ShadowStudio 项目交付规划
 
 > 文档版本：0.1  
-> 日期：2026-08-13
-> 当前阶段：M0A-09 Tier-1 候选验证与冻结准备
+> 日期：2026-08-21
+> 当前阶段：M0A-09 Tier-1 候选验证与冻结准备；Pi Agent Core 选型 Spike 已通过
 > 计划状态：IN_PROGRESS
 > 当前执行约束：允许候选 `contracts/`、`fixtures/`、依赖受限的浏览器契约沙盒、Canonical JSON 与无外部 IO 验证逻辑；不创建桌面应用、插件、数据库、模型、网络或真实 Adapter
 > 产品负责人：繁星  
@@ -48,6 +48,8 @@
 | 产品形态 | Windows 11 本地开源 Agent 应用 |
 | 编辑事实来源 | Premiere Pro 与 After Effects |
 | 产品边界 | 不自研 NLE、多轨时间线、关键帧或合成编辑器 |
+| Agent 引擎 | 唯一使用 Pi Agent Core 0.84.2；不建设多引擎切换框架 |
+| Agent 路线 | Gate D 后先交付素材 Agent 垂直切片，Adobe Observation/Mutation 后置 |
 | 核心编排 | Rust Core Host |
 | Domain 规范实现 | Rust |
 | 桌面壳 | 只负责窗口与 IPC 转发；Tauri/Electron 待 M0B |
@@ -56,7 +58,7 @@
 | 契约 | `contracts/` 语言中立单一真源 |
 | 契约冻结 | M0A 冻结 Tier-1；M0B 冻结 Tier-2 |
 | 本地模型 | ASR、OCR、视觉、人物分析默认本地 |
-| LLM | 仅用户配置的 API |
+| LLM | 由 Pi Provider 层接入用户配置 API；模型不是第二 Agent 引擎 |
 | 执行权限 | 只读计划 / 执行前询问 / 完全访问 |
 | 云数据权限 | 与执行权限正交，默认禁用 |
 | Adobe 写入 | 必须预检、授权、执行、回读、审计和恢复 |
@@ -80,6 +82,7 @@
 | ADR-013 | 数据集、样本量、阈值、统计口径和责任人 | S4-S6 前 | 不承诺自动识别指标 |
 | ADR-014 | DPAPI/CNG、TPM 或其他项目密钥方案 | S7 前 | 不启用受保护项目数据 |
 | ADR-015 | Canonical 编辑时空世界模型与多模态 Context Package | `ACCEPTED` | Gate D / Gate E 强制执行 |
+| ADR-016 | Pi Agent Core 唯一引擎与素材 Agent 优先 | `ACCEPTED` | Gate D 后首个真实功能阶段强制执行 |
 
 ### 3.3 架构评审落实状态
 
@@ -90,7 +93,7 @@
 | C2 契约落地 | M0A-08 候选真源与浏览器生成包已建立，尚未冻结 | M0A-03、M0A-07、M0A-08、M0A-09 |
 | H8 错误码目录 | 17 个候选错误码均已收敛为设计基线，仍待 Gate D 正式冻结 | M0A-08、M0A-09 |
 | M2 架构守卫 | D2、D7-D10 已在候选范围通过；D1、D3-D6 的通用守卫语义已执行，但生产模块仍为缺席验证 | M0A-08、M0A-09 |
-| M6 ADR | ADR-001 至 ADR-010 已建立；ADR-011 至 ADR-014 按 Spike 截止点待建立 | M0A-01 与对应 Spike |
+| M6 ADR | ADR-001 至 ADR-010、ADR-015、ADR-016 已建立；ADR-011 至 ADR-014 按 Spike 截止点待建立 | M0A-01 与对应 Spike |
 
 ## 4. 当前执行模式
 
@@ -236,6 +239,20 @@ M0A-08 已把 M0A-07 设计 Catalog 与事件序列转换为候选 Tier-1 真源
 
 M0A-01 是 Gate A 的准备工作，不是 Gate A 通过后的任务。Gate A 通过后才启动 M0A-02 与 M0A-03。本计划额外要求 ADR-007/009 在 Gate A 前完成，属于对整体结构 v0.2 Gate A 最低条件的加严。
 
+### 7.2A PA0 Pi Agent Core 与素材 Agent 前置轨道
+
+| WP | 工作 | 前置 | 主要产物 | 核心验收 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| PA0-01 | 唯一 Agent 引擎决策 | Pi / DeepSeek Harness 调研、ADR-001 | ADR-016、CR-2026-004 | Pi 与 Rust Core 所有权无重叠；无多引擎兼容层 | ACCEPTED |
+| PA0-02 | Pi Agent Core Windows 隔离 Spike | PA0-01 | `spikes/pi-agent-core/`、SPK-PI-001 | 真实 Pi loop、类型化工具、事件、取消、幂等、进程清理通过；无网络与外部 IO | PASSED |
+| PA0-03 | Agent IPC 与类型化工具契约 | Gate D、FND-01 至 03 | Pi runtime envelope、Command/Query facade、Policy/Grant 映射 | Pi 不直接写 Journal、SQLite、文件系统或 Adobe | NOT_STARTED |
+| PA0-04 | 素材 Agent 首个垂直切片 | PA0-03、M1-01 至 04 | Asset Context Package、虚拟集合/标签提案、确认、Journal、Projection | 用户可搜索素材并批准虚拟整理提案；不移动源文件 | NOT_STARTED |
+
+PA0-02 是选型证据，不是产品能力，也不改变 Gate D 的
+`PRE_FREEZE / NOT_READY` 状态。PA0-03 与 PA0-04 必须在 Gate D 后进入生产
+实现。M0B Adobe Spike 可以继续研究，但不再阻塞 PA0-04 的素材 Agent
+价值闭环。
+
 ### 7.3 M0B 技术 Spike 与 Tier-2
 
 | WP | Spike | 主要问题 | 通过证据 | 失败降级 |
@@ -249,7 +266,7 @@ M0A-01 是 Gate A 的准备工作，不是 Gate A 通过后的任务。Gate A �
 | M0B-05 | Tier-2 冻结 | 具体能力、dry-run、补偿、降级工件；`ae.layout.*` 任务、坐标空间、冲突策略与误差门槛 | Capability Matrix、版本与 Gate E 证据 | 对应动作 `PLAN_ONLY` 或 `DISABLED` |
 | M0B-06 | S9 World Context / Annotation | `rootDeliverableId`、TemporalLocus、分段时间映射、多尺度邻域、ContextCompiler、多模态完整性、Anchor Rebase、Patch Conflict | `EV-S9-001` 至 `006`；固定编译 digest、跨快照拒绝、无根降级、关系批注和写后验证 | Agent 只使用局部 Observation + 人工上下文；自动 Patch 保持 `PLAN_ONLY` |
 
-M0B 只验证最危险的不确定性，不扩展完整业务功能。M0B-01A 与 M0B-02A 是对应 Mutation 的硬门禁：Observation 未 `ACCEPTED` 时，M0B-01B/M0B-02B 不得进入 `IN_PROGRESS`，也不得用可执行 JSX、UXP 调用或屏幕截图代替通过证据。
+M0B 是后置 Adobe 能力轨道，只验证最危险的不确定性，不扩展完整业务功能，也不阻塞 PA0-04。M0B-01A 与 M0B-02A 是对应 Mutation 的硬门禁：Observation 未 `ACCEPTED` 时，M0B-01B/M0B-02B 不得进入 `IN_PROGRESS`，也不得用可执行 JSX、UXP 调用或屏幕截图代替通过证据。
 
 ### 7.4 实现基础工作包
 
@@ -262,6 +279,7 @@ M0B 只验证最危险的不确定性，不扩展完整业务功能。M0B-01A �
 | FND-03 | Journal、Projection、Task、Audit 最小闭环 | M1 |
 | FND-04 | Process Supervisor、Job Object、临时目录与资源配额 | M1 |
 | FND-05 | Secret Store、日志脱敏、禁云网络守卫 | 首次 LLM/API 接入 |
+| FND-06 | Pi Agent Core 进程宿主、生命周期与类型化 facade | PA0-04 |
 
 M5 完成的是高级审计、50 步复合撤销、10 个 Adobe 快照、诊断和发布，不是第一次引入 Journal 或权限。
 

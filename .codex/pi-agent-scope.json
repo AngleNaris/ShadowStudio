@@ -1,0 +1,37 @@
+{
+  "include": [
+    ".codex/**",
+    "README.md",
+    "Agent-Media-Production-Requirements-v0.2.md",
+    "Agent-Media-Production-Overall-Structure-v0.2.md",
+    "Agent-Media-Production-Project-Plan-v0.1.md",
+    "docs/decisions/README.md",
+    "docs/decisions/ADR-016.md",
+    "docs/changes/CR-2026-004-Pi-Agent-Core-and-Asset-Agent-First.md",
+    "docs/spikes/README.md",
+    "docs/spikes/Pi-Agent-Core-Windows-v0.1.md",
+    "spikes/pi-agent-core/**",
+    "verification.md"
+  ],
+  "exclude": [
+    "apps/**",
+    "crates/**",
+    "contracts/**",
+    "fixtures/**",
+    "docs/archive/**",
+    "docs/verification/**",
+    "docs/spikes/S1-*",
+    "docs/spikes/S2-*",
+    "docs/spikes/S9-*",
+    "package.json",
+    "package-lock.json",
+    "Cargo.toml",
+    "Cargo.lock"
+  ],
+  "modules": [
+    "architecture-decisions",
+    "product-roadmap",
+    "pi-agent-core-spike",
+    "verification"
+  ]
+}

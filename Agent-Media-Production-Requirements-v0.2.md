@@ -1,8 +1,8 @@
-# 本地 Adobe 媒体制作 Agent 需求与技术规格
+# 本地媒体素材整理与 Adobe 制作 Agent 需求与技术规格
 
-> 文档版本：0.2.2
-> 日期：2026-08-13
-> 状态：M0A UI 与 Adobe 观测 Spike 设计基线，Gate A 已通过，Tier-1 契约尚未冻结
+> 文档版本：0.2.3
+> 日期：2026-08-21
+> 状态：Pi Agent Core 唯一引擎与素材 Agent 优先基线；Gate A 已通过，Tier-1 契约尚未冻结
 > 需求负责人：繁星  
 > 文档维护：安蕊阿晨星 / Codex  
 > 基线状态：Gate D 后记录 Tier-1 基线 SHA-256；Gate E 后追加 Tier-2 Capability Matrix SHA-256（Gate 定义见执行计划）  
@@ -19,6 +19,7 @@
 | 0.2 | 2026-08-10 | 同步架构评审结论：Rust Core Host、Tier-1/Tier-2 契约、Capability Registry、状态所有权和 M0A/M0B 边界；补充 M4 AE 确定性布局原语、Premiere Project Panel 心智的虚拟素材箱与验收边界 |
 | 0.2.1 | 2026-08-13 | 同步 Premiere 时间线与 AE 合成回读调查：引入 S1A/S1B、S2A/S2B 观测先行门禁，定义 Observation Snapshot、证据分层、同快照一致性、`PROJECT_DRIFT`、时间/PTS 映射与正式渲染证据；当前仍为设计，未实现真实 Adapter |
 | 0.2.2 | 2026-08-13 | 接受 CR-2026-001：加入 Intent Contract、Canonical 编辑时空世界模型、`TemporalLocus`、`rootDeliverableId`、ContextCompiler、多模态 Context Package、关系型批注与 Patch 写后验证；补充 Premiere/AE 原生感知候选和开源项目失败归因 |
+| 0.2.3 | 2026-08-21 | 接受 ADR-016 与 CR-2026-004：Pi Agent Core 成为唯一 Agent 引擎，Rust Core Host 保持系统权威；Gate D 后优先交付素材 Agent 垂直切片，Adobe Observation/Mutation 后置 |
 
 ## 1. 文档目的
 
@@ -33,15 +34,18 @@
 
 ## 2. 产品摘要
 
-本产品是一款运行在 Windows 11 上的本地开源 Agent 应用。用户通过自然语言搜索、浏览和组织视频、音频、图片与文档素材，AI 在本地完成媒体解析、转写、时间轴对齐、NG 候选识别、人物聚类、画面分析和剪辑计划生成，并通过 Adobe Premiere Pro 与 After Effects 完成实际粗剪、动效、脚本和工程整理。
+本产品是一款运行在 Windows 11 上、由 Pi Agent Core 驱动的本地开源媒体素材 Agent 应用。首个真实产品闭环聚焦视频、音频、图片与文档素材的导入、索引、搜索、分析、证据回指、虚拟集合与标签整理。Agent 生成结构化提案，用户确认后由 ShadowStudio 的确定性 Command、Policy、Journal 与 Projection 链路执行。
 
-产品不自研剪辑软件，不提供替代 Premiere 的多轨时间线，也不提供替代 After Effects 的关键帧或合成编辑器。应用负责分析、计划、审核、编排、执行、审计和恢复，Adobe 工程始终是最终编辑事实来源。
+产品不自研剪辑软件，不提供替代 Premiere 的多轨时间线，也不提供替代 After Effects 的关键帧或合成编辑器。Adobe Premiere Pro 与 After Effects 是后置、可选的编辑执行能力；一旦连接，Adobe 工程仍是最终编辑事实来源。Adobe 不可用或尚未接入时，不阻塞素材 Agent 的搜索、分析、虚拟组织、审核和计划能力。
 
 ## 3. 已确定的产品决策
 
 | 决策项 | 当前决定 |
 | --- | --- |
 | 操作系统 | Windows 11 x64 |
+| Agent 引擎 | 唯一使用 `@earendil-works/pi-agent-core`；首个验证版本固定为 `0.84.2`，不建设多引擎切换框架 |
+| Agent 与系统权威 | Pi Agent Core 负责 Agent loop、工具选择、事件流和取消；Rust Core Host 继续拥有 Domain、Policy、Journal、Projection、Task、Undo 与 Capability Registry |
+| 模型 Provider | `pi-ai` 及其云端或本地 Provider 从属于 Pi Agent Core，不构成第二 Agent 引擎 |
 | Premiere | 目标验收基线为 Adobe Premiere Pro 25.6.x，实际能力由 S1 冻结 |
 | After Effects | 目标验收基线为 Adobe After Effects 25.x，实际能力由 S2 冻结 |
 | Premiere 桥接 | 目标使用 UXP 主桥；若 S1 不通过则降级为 EDL/XML/工件导出 |
@@ -49,12 +53,12 @@
 | AE CEP | CEP 12 仅作为薄桥，必须可替换 |
 | 编辑工作区 | Premiere 和 AE 是唯一正式剪辑、动效工作区 |
 | 本地模型 | ASR、对齐、视觉、OCR、声纹、人脸等默认本地运行 |
-| LLM | 只考虑用户配置的 API，不内置本地 LLM |
+| LLM | 由 Pi 的 Provider 层接入用户配置 API；本地模型可作为后续 Provider，但不得形成第二 Agent runtime |
 | 云端使用 | 可选，且与执行权限正交 |
 | UI | 紧凑、直角、工业风，禁止圆角 |
 | 素材组织 | V1 采用虚拟集合、标签和关系，不移动或重命名源文件 |
 | 素材箱 UI | 复用 Premiere Project Panel 的专业工作流心智，提供虚拟素材箱树与 List / Icon / Freeform 浏览；不复制 Adobe 品牌资产，不代表写入 Premiere Bin |
-| AI 工具 | 渐进式披露，禁止一次向 LLM 暴露数百个工具 |
+| AI 工具 | 由 Pi Agent Core 渐进式披露；只允许调用 ShadowStudio 类型化 Command/Query facade，禁止任意 Shell、路径和文件写工具 |
 | 操作历史 | AI、人工、系统、Adobe 操作分别标记 |
 | 撤销 | 有限复合撤销，默认 50 步；Adobe 快照默认保留 10 个 |
 | 人物身份 | V1 仅项目内匿名声纹簇、人脸簇和人工命名 |
@@ -70,7 +74,7 @@
 | 用户意图 | Agent 在计划前引导用户补齐项目用途、受众、表达意图、风格、禁忌、修改范围和验收条件，并版本化为 `IntentContract` |
 | 批注闭环 | 用户可批注帧、范围、Cut、J/L Cut、运动、对象关系和 Story Beat；Patch 必须经过新 Observation 才能进入 `VERIFIED` |
 | 原生感知 | Premiere 目标为 UXP 结构 + C++ Sequence Render/Audio 候选；AE 目标为 AEGP C++ 感知 + ExtendScript 回退；全部等待 S1/S2 实机证明 |
-| 开发流程 | 整体结构与契约草案 → UI 设计 → Mock 原型 → Tier-1 冻结 → M0B Spike → Tier-2 冻结 → 真实功能接入 |
+| 开发流程 | 整体结构与契约草案 → UI 设计 → Mock 原型 → Tier-1 冻结 → Pi/Asset Agent 验证 → 素材 Agent 垂直切片 → Adobe 后置 Spike → Adobe Tier-2 冻结 |
 
 ## 4. Phase 5 方案自检与修正
 
@@ -840,7 +844,7 @@ LLM 不得读取原始 embedding，也不得直接调用人脸检测、聚类或
 
 ### 17.5 工具调用原则
 
-- Progressive disclosure 必须由 Agent Host 管理。
+- Progressive disclosure 必须由 Pi Agent Core 管理；Rust Core 的 Capability Registry 决定哪些工具可以披露。
 - 禁止通过一次工具调用动态塞入数百个新工具。
 - 每个任务工具必须使用 JSON Schema。
 - 每个写工具必须支持计划级 preview；能够估算副作用的工具还必须支持 dry-run。
@@ -2088,7 +2092,8 @@ ADR 的提出、影响分析、评审、批准和跨文档同步规则由项目�
 
 ## 38. 术语
 
-- **Agent Host**：管理 LLM、Skill、计划、权限和任务状态的核心编排层。
+- **Pi Agent Core**：唯一 Agent 引擎，管理 turn loop、工具选择、流式事件、取消和 Agent 上下文。
+- **Rust Core Host**：管理 Domain、Policy、Journal、Projection、Task、Undo、Capability Registry 与外部副作用的系统权威层。
 - **EditPlan**：描述 Premiere 粗剪和素材操作的结构化计划。
 - **MotionPlan**：描述 AE 合成、动效、脚本和工程操作的结构化计划。
 - **Primitive**：Adobe、FFmpeg 或模型的底层操作，不直接暴露给 LLM。
@@ -2212,6 +2217,6 @@ ADR 的提出、影响分析、评审、批准和跨文档同步规则由项目�
 
 ## 41. 下一步
 
-Gate A 与 M0A-04 已完成；M0A-06 高保真关键页与 M0A-07 Fixture 设计处于评审，M0A-08 已建立 `PRE_FREEZE` 候选契约、97 份 Fixture、真实纯函数 Policy Kernel、Mock Adapter 和依赖受限的浏览器契约沙盒。Premiere 与 AE 观测调查已经形成 [S1A Premiere Timeline Observation](./docs/spikes/S1-Premiere-Timeline-Observation-v0.1.md) 和 [S2A AE Composition Observation](./docs/spikes/S2-AE-Composition-Observation-v0.1.md) 两份 `DESIGN_ONLY / NOT_STARTED` Spike 设计；编辑上下文与反馈闭环已形成 [编辑时空世界模型](./docs/architecture/Editorial-Spatiotemporal-World-Model-v0.1.md)、[批注与 Patch 闭环](./docs/product/Review-Annotation-and-Patch-Workflow-v0.1.md)、[开源项目审计](./docs/research/Open-Source-Auto-Editing-and-Motion-Audit-v0.1.md) 和 [S9 编辑世界上下文与批注](./docs/spikes/S9-Editorial-Context-and-Annotation-v0.1.md) 设计。当前仍不创建桌面宿主、真实 Adapter、Adobe 插件、数据库、真实模型服务或外部 API 接入。
+Gate A 与 M0A-04 已完成；M0A-06 高保真关键页与 M0A-07 Fixture 设计处于评审，M0A-08 已建立 `PRE_FREEZE` 候选契约、97 份 Fixture、真实纯函数 Policy Kernel、Mock Adapter 和依赖受限的浏览器契约沙盒。ADR-016 已确定 Pi Agent Core 为唯一 Agent 引擎，[Pi Agent Core Windows Spike](./docs/spikes/Pi-Agent-Core-Windows-v0.1.md) 已在隔离目录通过工具调用、事件流、取消、幂等和进程清理验证，但不构成生产能力。Premiere、AE 与编辑上下文 Spike 设计继续保留为后置轨道。当前仍不创建桌面宿主、真实 Adapter、Adobe 插件、数据库、真实模型服务或外部 API 接入。
 
-下一步由 M0A-09 把 Intent、TemporalLocus、Context Package、Annotation、Review Session 和 Patch 元模型补入候选契约，同时完成 D1-D10 守卫、canonicalization 向量与 Gate D 冻结证据；当前候选契约不得提前标记为冻结。Tier-1 契约冻结后进入 M0B，按 S1A → S1B、S2A → S2B、S3 与 S9 路线完成实机技术验证；Observation 子门禁未通过时不得启动对应 Adobe Mutation。完成后冻结 Tier-2 Capability Matrix。人物身份、自适应采样和 NG 模型在后续功能接入阶段进行数据集 Spike；未经评测不得写成“可靠自动识别”或“全自动剪辑”的发布承诺。
+下一步先完成 M0A-09 与 Gate D，再实现 Core Host/Policy/Journal 基础、素材导入与索引、搜索与 Asset Context Package、Pi Agent Core 类型化素材工具、虚拟整理提案、用户确认、Journal 和 Projection 的首个垂直切片。Adobe S1A/S1B、S2A/S2B、S3 与 S9 进入后置能力轨道；Observation 子门禁未通过时不得启动对应 Adobe Mutation。人物身份、自适应采样和 NG 模型仍需数据集 Spike；未经评测不得写成“可靠自动识别”或“全自动剪辑”的发布承诺。

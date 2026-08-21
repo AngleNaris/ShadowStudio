@@ -15,5 +15,6 @@
 | [ADR-009](./ADR-009.md) | 保留完整 V1 UI 基线并分阶段实现 | `ACCEPTED` | Gate A |
 | [ADR-010](./ADR-010.md) | 云 LLM Provider 最小协议推迟到 Gate D | `PROPOSED` | Gate D |
 | [ADR-015](./ADR-015.md) | Canonical 编辑时空世界模型与多模态 Context Package | `ACCEPTED` | Gate D / Gate E |
+| [ADR-016](./ADR-016.md) | Pi Agent Core 是唯一 Agent 引擎，素材 Agent 优先 | `ACCEPTED` | Gate D 后首个真实功能阶段 |
 
 ADR-011 至 ADR-014 分别依赖 Premiere、After Effects、模型评测和密钥 Spike 证据，按项目计划在对应截止点建立。

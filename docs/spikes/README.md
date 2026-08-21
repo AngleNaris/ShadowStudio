@@ -1,20 +1,26 @@
-# Adobe 观测、编辑上下文与批注 Spike 设计索引
+# Agent Runtime、Adobe 观测、编辑上下文与批注 Spike 索引
 
-> 日期：2026-08-13
-> 状态：`DESIGN_ONLY / NOT_STARTED`
-> 适用阶段：M0B，Gate D 通过后执行
-> 目标：先证明 Agent 能可靠感知 Adobe 当前状态、理解全片/空间关系并安全承接用户批注，再决定哪些写能力与自动 Patch 可进入 Tier-2
+> 日期：2026-08-21
+> 状态：Pi Agent Core `SPIKE_PASSED / NOT_PRODUCTION`；Adobe Spike `DESIGN_ONLY / NOT_STARTED`
+> 适用阶段：Pi 选型验证已完成；生产能力与 Adobe Spike 均在 Gate D 后推进
+> 目标：先证明唯一 Agent runtime 可受控嵌入并交付素材 Agent，再验证 Adobe 观测、写入与自动 Patch 能力
 
 ## 1. 边界
 
-本目录保存 Premiere Pro、After Effects、编辑时空上下文和批注闭环的 Spike 设计，不是实机验证报告，也不是 Capability 已启用的证据。
+本目录保存 Pi Agent Core 选型证据，以及 Premiere Pro、After Effects、编辑时空上下文和批注闭环的 Spike 设计。Pi 结果只证明 runtime 选型可行，不代表产品 Agent、Adobe Capability 或真实模型已启用。
+
+## 0. Pi Agent Core
+
+| Spike | 目标 | 当前状态 | 文档 |
+| --- | --- | --- | --- |
+| SPK-PI-001 | Windows 原生 Pi Agent loop、类型化工具、事件流、取消、幂等和进程清理 | `SPIKE_PASSED / NOT_PRODUCTION` | [Pi Agent Core Windows v0.1](./Pi-Agent-Core-Windows-v0.1.md) |
 
 - 未创建 Premiere UXP/C++ 插件、AE AEGP/ExtendScript 插件、CEP、Rust Adapter、ContextCompiler、Annotation Store 或真实 Fixture。
 - 未读取或修改真实 Adobe 工程。
 - 未产生 `EV-S1A-*`、`EV-S2A-*`、`EV-S9-*` 通过证据。
 - 未接受 ADR-011 或 ADR-012。
 - ADR-015 已接受 Canonical Snapshot + ContextCompiler 的设计方向，但运行时仍未实现。
-- 本目录中的 API 字段、误差阈值、上下文选择规则和工具名均为待验证合同；只有 M0B Spike 通过后才能进入 Tier-2 Capability Matrix。
+- Adobe 与编辑上下文 Spike 中的 API 字段、误差阈值、上下文选择规则和工具名均为待验证合同；只有对应 M0B Spike 通过后才能进入 Tier-2 Capability Matrix。Pi Spike 的已验证边界仅限其独立文档列出的 runtime 行为。
 
 ## 2. Spike 拆分
 
