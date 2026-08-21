@@ -7,17 +7,18 @@
   "readinessStatus": "NOT_READY",
   "candidateBaseline": {
     "path": "contracts/baselines/m0a09-candidate-baseline.json",
-    "baselineDigest": "sha256:6dd3c20bc34c08a6e769ed0bfc8832efec53d56afed03aa2052b6b0779b3b35a",
+    "baselineDigest": "sha256:e164f309b7eddaaa36c7fa4bfad4a6d781d5065db7373baf7c7fbc19d1c42b5a",
     "sourceDigest": "sha256:d06a03d66f0ae207fd0ee33dcb00542747b007298807212294d96ca79b77402c"
   },
   "gateCReview": {
-    "status": "PENDING",
+    "status": "ACCEPTED",
     "evidencePaths": [
       "docs/verification/EV-M0A-06-001.md",
-      "docs/verification/EV-CLIENT-UI-001.md"
+      "docs/verification/EV-CLIENT-UI-001.md",
+      "docs/verification/EV-GATE-C-002.md"
     ],
-    "approver": null,
-    "reviewedAt": null
+    "approver": "繁星",
+    "reviewedAt": "2026-08-21T18:09:25Z"
   },
   "checks": [
     {
@@ -137,7 +138,8 @@
   "formalGateDReview": {
     "status": "PENDING",
     "evidencePaths": [
-      "docs/verification/EV-M0A-09-002.md"
+      "docs/verification/EV-M0A-09-004.md",
+      "docs/verification/EV-M0A-09-005.md"
     ],
     "approver": null,
     "reviewedAt": null

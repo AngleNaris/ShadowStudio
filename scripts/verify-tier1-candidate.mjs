@@ -14,11 +14,9 @@ import { canonicalize, canonicalSha256 } from "./lib/canonical-json.mjs";
 import { createRedactedSerializer } from "./lib/redacted-serialization.mjs";
 import { runContractRuntimeVerification } from "./verify-contract-runtimes.mjs";
 
-const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.resolve(scriptDir, "..");
-const fromRoot = (...segments) => path.join(rootDir, ...segments);
-const toRepoPath = (target) =>
-  path.relative(rootDir, target).replaceAll("\\", "/");
+const scriptPath = fileURLToPath(import.meta.url);
+const scriptDir = path.dirname(scriptPath);
+const defaultRootDir = path.resolve(scriptDir, "..");
 
 function assert(condition, message) {
   if (!condition) {
@@ -51,7 +49,6 @@ async function readJsonFile(target) {
   return JSON.parse(await fs.readFile(target, "utf8"));
 }
 
-const readJson = (...segments) => readJsonFile(fromRoot(...segments));
 const clone = (value) => structuredClone(value);
 const sameJson = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
@@ -358,6 +355,15 @@ function assertVerifiedPatchSemantics(
     "Verified Patch failed its evidence, diff, regression, Unknown, or cleanup gate."
   );
 }
+
+export async function verifyTier1Candidate(
+  rootDir = defaultRootDir,
+  { emit = false } = {}
+) {
+  const fromRoot = (...segments) => path.join(rootDir, ...segments);
+  const toRepoPath = (target) =>
+    path.relative(rootDir, target).replaceAll("\\", "/");
+  const readJson = (...segments) => readJsonFile(fromRoot(...segments));
 
 const manifest = await readJson("contracts", "contract-manifest.json");
 assert(manifest.lifecycle === "PRE_FREEZE", "Tier-1 candidate must remain PRE_FREEZE.");
@@ -1340,45 +1346,46 @@ assert(
   "M0A-09 Error Catalog still contains candidate placeholders."
 );
 
-console.log(
-  JSON.stringify(
-    {
-      status: "PASSED_CANDIDATE_SLICE",
-      lifecycle: manifest.lifecycle,
-      frozen: manifest.frozen,
-      gateDPassed: manifest.gateDPassed,
-      schemaCount: schemas.length,
-      candidateExampleCount: Object.keys(candidateSchemaMap).length,
-      semanticNegativeVectorCount: 6,
-      canonicalVectorCount: canonicalVectors.vectors.length,
-      canonicalBoundaryCheckCount: 9,
-      enumCount: enumDefinitions.length,
-      errorCodeCount: errorCatalog.entries.length,
-      candidatePlaceholderCount,
-      redactionRuntimeVectorCount: 4,
-      dependencyGraphPositiveVectorCount:
-        dependencyGraphVectors.positiveVectors.length,
-      dependencyGraphNegativeVectorCount:
-        dependencyGraphVectors.negativeVectors.length,
-      dependencyGraphGuardCoverage: [...dependencyGuardCoverage].sort(),
-      generatedLanguageTargetCount:
-        renderedBindings.bindingsManifest.targets.length,
-      generatedRuntimeIds: runtimeVerification.runtimeIds,
-      generatedRuntimeCanonicalVectorCount:
-        runtimeVerification.canonicalVectorCount,
-      generatedRuntimeValidationVectorCount:
-        runtimeVerification.validationVectorCount,
-      generatedBindingSourceDigest: renderedBindings.sourceDigest,
-      candidateBaselineDigest: candidateBaseline.baselineDigest,
-      candidateBaselineFileCount: Object.values(
-        candidateBaseline.groupCounts
-      ).reduce((total, count) => total + count, 0),
-      fixtureCount: fixturePaths.length,
-      candidateGuardResults,
-      gateDConclusion:
-        "NOT_PASSED: D1-D10 automated candidate evidence passes; Gate C acceptance, formal Gate D review, approval, and contract freeze remain."
-    },
-    null,
-    2
-  )
-);
+  const result = {
+    status: "PASSED_CANDIDATE_SLICE",
+    lifecycle: manifest.lifecycle,
+    frozen: manifest.frozen,
+    gateDPassed: manifest.gateDPassed,
+    schemaCount: schemas.length,
+    candidateExampleCount: Object.keys(candidateSchemaMap).length,
+    semanticNegativeVectorCount: 6,
+    canonicalVectorCount: canonicalVectors.vectors.length,
+    canonicalBoundaryCheckCount: 9,
+    enumCount: enumDefinitions.length,
+    errorCodeCount: errorCatalog.entries.length,
+    candidatePlaceholderCount,
+    redactionRuntimeVectorCount: 4,
+    dependencyGraphPositiveVectorCount:
+      dependencyGraphVectors.positiveVectors.length,
+    dependencyGraphNegativeVectorCount:
+      dependencyGraphVectors.negativeVectors.length,
+    dependencyGraphGuardCoverage: [...dependencyGuardCoverage].sort(),
+    generatedLanguageTargetCount:
+      renderedBindings.bindingsManifest.targets.length,
+    generatedRuntimeIds: runtimeVerification.runtimeIds,
+    generatedRuntimeCanonicalVectorCount:
+      runtimeVerification.canonicalVectorCount,
+    generatedRuntimeValidationVectorCount:
+      runtimeVerification.validationVectorCount,
+    generatedBindingSourceDigest: renderedBindings.sourceDigest,
+    candidateBaselineDigest: candidateBaseline.baselineDigest,
+    candidateBaselineFileCount: Object.values(
+      candidateBaseline.groupCounts
+    ).reduce((total, count) => total + count, 0),
+    fixtureCount: fixturePaths.length,
+    candidateGuardResults,
+    gateDConclusion:
+      "NOT_PASSED: D1-D10 automated candidate evidence passes; formal Gate D review, approval, and contract freeze remain."
+  };
+  if (emit) console.log(JSON.stringify(result, null, 2));
+  return result;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
+  await verifyTier1Candidate(defaultRootDir, { emit: true });
+}

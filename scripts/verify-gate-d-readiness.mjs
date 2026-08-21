@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import { renderTier1CandidateBaseline } from "./generate-tier1-baseline.mjs";
+import { verifyTier1Candidate } from "./verify-tier1-candidate.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
 const scriptDir = path.dirname(scriptPath);
@@ -49,7 +50,10 @@ function blocker(code, detail, evidencePaths = []) {
   };
 }
 
-export async function inspectGateDReadiness(rootDir = defaultRootDir) {
+export async function inspectGateDReadiness(
+  rootDir = defaultRootDir,
+  { verifyCandidate = verifyTier1Candidate } = {}
+) {
   const fromRoot = (...segments) => path.join(rootDir, ...segments);
   const checklistPath = fromRoot(
     "contracts",
@@ -114,6 +118,32 @@ export async function inspectGateDReadiness(rootDir = defaultRootDir) {
 
   const renderedBaseline = await renderTier1CandidateBaseline(rootDir);
   const blockers = [];
+  let candidateVerification = null;
+  try {
+    candidateVerification = await verifyCandidate(rootDir, { emit: false });
+    if (
+      !candidateVerification ||
+      candidateVerification.status !== "PASSED_CANDIDATE_SLICE"
+    ) {
+      blockers.push(
+        blocker(
+          "TIER1_CANDIDATE_SEMANTICS_FAILED",
+          `Candidate verifier returned ${JSON.stringify(
+            candidateVerification
+          )}; expected PASSED_CANDIDATE_SLICE.`,
+          ["scripts/verify-tier1-candidate.mjs"]
+        )
+      );
+    }
+  } catch (error) {
+    blockers.push(
+      blocker(
+        "TIER1_CANDIDATE_SEMANTICS_FAILED",
+        error instanceof Error ? error.message : String(error),
+        ["scripts/verify-tier1-candidate.mjs"]
+      )
+    );
+  }
 
   if (!sameJson(baseline, renderedBaseline)) {
     blockers.push(
@@ -271,6 +301,7 @@ export async function inspectGateDReadiness(rootDir = defaultRootDir) {
     gateDPassed: manifest.gateDPassed,
     candidateBaselineDigest: baseline.baselineDigest,
     contractSourceDigest: bindingsManifest.sourceDigest,
+    candidateVerification,
     passedChecks: checklist.checks
       .filter((check) => check.status === "PASSED")
       .map((check) => check.id),
@@ -285,14 +316,19 @@ export async function inspectGateDReadiness(rootDir = defaultRootDir) {
   };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
-  const requireReady = process.argv.slice(2).includes("--require-ready");
+export async function runGateDReadinessCli({
+  args = process.argv.slice(2),
+  inspect = inspectGateDReadiness,
+  stdout = console.log,
+  stderr = console.error
+} = {}) {
+  const requireReady = args.includes("--require-ready");
   try {
-    const result = await inspectGateDReadiness();
-    console.log(JSON.stringify(result, null, 2));
-    if (requireReady && result.status !== "READY") process.exitCode = 1;
+    const result = await inspect();
+    stdout(JSON.stringify(result, null, 2));
+    return requireReady && result.status !== "READY" ? 1 : 0;
   } catch (error) {
-    console.error(
+    stderr(
       JSON.stringify(
         {
           status: "ERROR",
@@ -302,6 +338,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
         2
       )
     );
-    process.exitCode = 1;
+    return 1;
   }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
+  process.exitCode = await runGateDReadinessCli();
 }

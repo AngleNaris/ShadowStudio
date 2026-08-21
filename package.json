@@ -11,13 +11,14 @@
     "verify:core": "node scripts/verify-core.mjs",
     "verify:contracts:runtimes": "node scripts/verify-contract-runtimes.mjs",
     "verify:tier1:candidate": "node scripts/verify-tier1-candidate.mjs",
+    "verify:gate-d:tests": "node --test scripts/tests/verify-gate-d-readiness.test.mjs",
     "verify:gate-d:readiness": "node scripts/verify-gate-d-readiness.mjs",
     "dev:client": "npm --prefix apps/client run dev",
     "typecheck:client": "npm --prefix apps/client run typecheck",
     "build:client": "npm --prefix apps/client run build",
     "setup:client:browser": "npm --prefix apps/client run test:e2e:install",
     "verify:client:browser": "npm --prefix apps/client run test:e2e",
-    "test": "npm run build:contracts && npm run build:sandbox && npm run verify:core && npm run build:baseline && npm run verify:sandbox && npm run verify:tier1:candidate",
+    "test": "npm run build:contracts && npm run build:sandbox && npm run verify:core && npm run build:baseline && npm run verify:sandbox && npm run verify:tier1:candidate && npm run verify:gate-d:tests",
     "verify:all": "npm test && npm run verify:gate-d:readiness && npm run build:client"
   },
   "devDependencies": {

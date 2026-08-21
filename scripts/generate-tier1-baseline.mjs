@@ -134,6 +134,7 @@ export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
     fromRoot("scripts", "verify-core.mjs"),
     fromRoot("scripts", "verify-gate-d-readiness.mjs"),
     fromRoot("scripts", "verify-tier1-candidate.mjs"),
+    fromRoot("scripts", "tests", "verify-gate-d-readiness.test.mjs"),
     ...codegenHarnessSources,
     ...rustCoreSources
   ];
@@ -159,10 +160,7 @@ export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
     gateDPassed: false,
     groupCounts,
     groups,
-    openGates: [
-      "GATE_C_M0A06_FORMAL_REVIEW",
-      "FORMAL_GATE_D_REVIEW"
-    ]
+    openGates: ["FORMAL_GATE_D_REVIEW"]
   };
   return {
     ...baselineBody,

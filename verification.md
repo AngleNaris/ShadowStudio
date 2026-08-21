@@ -46,8 +46,35 @@ checkpoint as it stood before the Gate D structural-skeleton task.
 - `cargo test --workspace --locked`: passed, 25 unit tests across 7 packages.
 - `npm run verify:core`: passed with 7 workspace packages, 6 production
   dependency edges and 0 violations.
-- `npm run build:baseline`: passed; candidate baseline now contains 197 files.
+- `npm run build:baseline`: passed; candidate baseline now contains 198 files.
 - `npm run verify:tier1:candidate`: passed; D1-D10 automated candidate evidence
   is `PASSED`.
-- Gate D remains `PRE_FREEZE / NOT_READY` with four current blockers: Gate C
-  acceptance, formal Gate D review, approval metadata and contract freeze.
+- Gate C/M0A-06 is accepted without inventing Tier-2 `capabilityId`.
+- Gate D remains `PRE_FREEZE / NOT_READY` with three current blockers: formal
+  Gate D review, approval metadata and contract freeze.
+
+## Gate C Acceptance and Gate D Freeze Candidate
+
+Task: `local:01M0JF2ZP0TCSF1P3SJ087FB7N`
+
+- `verify-tier1-candidate.mjs` is import-safe and exports one reusable semantic
+  verifier while preserving direct CLI JSON output.
+- Gate D readiness invokes that verifier once with `emit: false`; thrown and
+  resolved non-passing results both become
+  `TIER1_CANDIDATE_SEMANTICS_FAILED`.
+- `npm run verify:gate-d:tests`: passed, 5 tests.
+- `npm run verify:tier1:candidate`: passed; D1-D10 are `PASSED`, the candidate
+  baseline contains 198 files, and its digest is
+  `sha256:e164f309b7eddaaa36c7fa4bfad4a6d781d5065db7373baf7c7fbc19d1c42b5a`.
+- `npm run verify:gate-d:readiness`: completed in audit mode with
+  `NOT_READY / PRE_FREEZE` and exactly 3 blockers.
+- `npm run verify:gate-d:readiness -- --require-ready`: expected failure,
+  exit 1, proving the candidate cannot freeze without explicit approval.
+- `npm run verify:all`: passed, including 25 Rust tests, contract generation,
+  the sandbox, D1-D10, readiness tests, readiness audit, client typecheck and
+  production build.
+- `git diff --check`: passed.
+- The client build retains the pre-existing Vite warning for a JavaScript
+  chunk larger than 500 kB; it remains non-blocking and unrelated.
+- No persistent process was started. The existing preview on port 18767
+  predates this task and was not modified.

@@ -9,7 +9,7 @@
     "fixtureFiles": 98,
     "generatedBindings": 8,
     "designInputs": 2,
-    "guardAndBuildSources": 47
+    "guardAndBuildSources": 48
   },
   "groups": {
     "contractSources": [
@@ -878,8 +878,8 @@
       },
       {
         "path": "package.json",
-        "bytes": 1405,
-        "sha256": "sha256:9aa93b7f91da118d9093607f3aa62761ac38bce504f8144a5e94ad7df65853d3"
+        "bytes": 1525,
+        "sha256": "sha256:aa30ce414b9820669d15228be4f62568ec257448bc4758dc6337fd0852226bd4"
       },
       {
         "path": "rust-toolchain.toml",
@@ -968,8 +968,8 @@
       },
       {
         "path": "scripts/generate-tier1-baseline.mjs",
-        "bytes": 6848,
-        "sha256": "sha256:cf4f9f3e47ea6581064c8c2ade594e970cc48fa3f6965a16d5f671c550be80ee"
+        "bytes": 6870,
+        "sha256": "sha256:1a91756b970c82cbc149e2dc6e819ba072ce0016d8b1bca855a73726f31a9b98"
       },
       {
         "path": "scripts/lib/canonical-json.mjs",
@@ -980,6 +980,11 @@
         "path": "scripts/lib/redacted-serialization.mjs",
         "bytes": 3381,
         "sha256": "sha256:d3cfec2631b74d576f5a62ad4e7f67ca3754c8f9524344f5ea48a869bac60690"
+      },
+      {
+        "path": "scripts/tests/verify-gate-d-readiness.test.mjs",
+        "bytes": 3123,
+        "sha256": "sha256:6033b98a4d54e64c33e5202d09e8c7fb4b57fabdb4f13716ff4564596274db34"
       },
       {
         "path": "scripts/verify-contract-runtimes.mjs",
@@ -998,19 +1003,18 @@
       },
       {
         "path": "scripts/verify-gate-d-readiness.mjs",
-        "bytes": 8590,
-        "sha256": "sha256:a80b1826d0a325af45c42396d9fbed3c68b2716fdc1e0654fadf0e77aa5b06b9"
+        "bytes": 9660,
+        "sha256": "sha256:00eb2dd0607ba4950f6facb8f7dfabc6a0f260dafb3cb4020a20245794ff6ae9"
       },
       {
         "path": "scripts/verify-tier1-candidate.mjs",
-        "bytes": 46327,
-        "sha256": "sha256:b74267a6fcb26db695c8db9165165023cd60d6a8b271256ac74e3397ab67438f"
+        "bytes": 46557,
+        "sha256": "sha256:ec722529c788a1fc4e281df6f7edb6511758122566da68e951c4b4a027ca1e23"
       }
     ]
   },
   "openGates": [
-    "GATE_C_M0A06_FORMAL_REVIEW",
     "FORMAL_GATE_D_REVIEW"
   ],
-  "baselineDigest": "sha256:6dd3c20bc34c08a6e769ed0bfc8832efec53d56afed03aa2052b6b0779b3b35a"
+  "baselineDigest": "sha256:e164f309b7eddaaa36c7fa4bfad4a6d781d5065db7373baf7c7fbc19d1c42b5a"
 }

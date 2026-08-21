@@ -231,10 +231,10 @@ EV-<GATE或MILESTONE>-<三位序号>
 | M0A-03 | Tier-1 契约目录设计 | Gate A | Schema 清单、枚举、错误码、Policy Matrix、canonicalization 规范；Intent/TemporalLocus/Context/Annotation 元模型 | 契约对象、版本、生产者、消费者完整 | READY_FOR_REVIEW |
 | M0A-04 | 低保真线框 | M0A-02 | [主工作区与关键流程线框](./docs/ui/low-fidelity/index.html)、[初始证据](./docs/verification/EV-M0A-04-001.md)、[素材箱修订证据](./docs/verification/EV-M0A-04-002.md) | 空、错、加载、权限、降级均有位置；素材箱树与三视图可操作 | ACCEPTED |
 | M0A-05 | 视觉系统 | M0A-04 | [视觉系统 v0.1](./docs/ui/high-fidelity/M0A-05-Visual-System-v0.1.md)、[媒体管理器高保真母版 v0.2](./docs/ui/high-fidelity/media-manager-v0.2.html)、[验证证据](./docs/verification/EV-M0A-05-001.md) | 全直角；1366x768 无重叠；键盘焦点清晰 | READY_FOR_REVIEW |
-| M0A-06 | 高保真关键页 | M0A-03 至 05 | [连续工作流与双向动效 v0.1](./docs/ui/high-fidelity/M0A-06-Continuous-Workflow-and-Motion-v0.1.md)、[高保真关键页原型 v0.3](./docs/ui/high-fidelity/media-manager-v0.3.html)、Review/Annotation/Patch 关键页、[验证证据](./docs/verification/EV-M0A-06-001.md) | 每个执行动作对应 Command；Review 只提供证据/批注/Patch，不复制 Adobe 编辑控件 | IN_PROGRESS |
+| M0A-06 | 高保真关键页 | M0A-03 至 05 | [连续工作流与双向动效 v0.1](./docs/ui/high-fidelity/M0A-06-Continuous-Workflow-and-Motion-v0.1.md)、[高保真关键页原型 v0.3](./docs/ui/high-fidelity/media-manager-v0.3.html)、Review/Annotation/Patch 关键页、[验证证据](./docs/verification/EV-M0A-06-001.md)、[Gate C 接受](./docs/verification/EV-GATE-C-002.md) | 每个执行动作对应 Command；Review 只提供证据/批注/Patch，不复制 Adobe 编辑控件 | ACCEPTED |
 | M0A-07 | Fixture 与覆盖设计 | M0A-03、M0A-06 | [Fixture Catalog 与覆盖设计 v0.1](./docs/fixtures/M0A-07-Fixture-Catalog-and-Coverage-Design-v0.1.md)、[Catalog 设计](./docs/fixtures/catalog.json)、[事件序列设计](./docs/fixtures/event-sequences.json)、[验证证据](./docs/verification/EV-M0A-07-001.md) | 非 Happy Path 覆盖 Context drift、无根、Annotation Rebase、Patch Conflict；候选 Event/Error 未冒充冻结项 | READY_FOR_REVIEW |
 | M0A-08 | 契约沙盒 | M0A-03、M0A-07 | [候选契约](./contracts/README.md)、[Fixture Catalog](./fixtures/catalog.json)、[浏览器沙盒](./apps/contract-sandbox/index.html)、Policy Kernel、Mock Adapter、错误注入、[验证证据](./docs/verification/EV-M0A-08-001.md) | 只依赖契约生成物、Fixture、Mock；无外部 IO 或 Adobe 能力声明 | READY_FOR_REVIEW |
-| M0A-09 | Tier-1 验证与冻结 | M0A-03、M0A-08、CR-2026-001 | D1-D10 守卫、权限穷举、哈希向量、Intent/TemporalLocus/ContextPackage/Annotation/Review/Patch Schema、S7/S8/S9 契约边界、冻结清单、[第一候选验证](./docs/verification/EV-M0A-09-001.md)、[守卫与候选基线](./docs/verification/EV-M0A-09-002.md)、[结构骨架与素材核心](./docs/verification/EV-M0A-09-004.md) | Gate D 全部证据通过；Context 投影完整性和 Patch 状态规则可自动验证 | IN_PROGRESS |
+| M0A-09 | Tier-1 验证与冻结 | M0A-03、M0A-08、CR-2026-001 | D1-D10 守卫、权限穷举、哈希向量、Intent/TemporalLocus/ContextPackage/Annotation/Review/Patch Schema、S7/S8/S9 契约边界、冻结清单、[第一候选验证](./docs/verification/EV-M0A-09-001.md)、[守卫与候选基线](./docs/verification/EV-M0A-09-002.md)、[结构骨架与素材核心](./docs/verification/EV-M0A-09-004.md)、[Gate D 冻结候选](./docs/verification/EV-M0A-09-005.md) | Gate D 全部证据通过；Context 投影完整性和 Patch 状态规则可自动验证 | READY_FOR_FORMAL_REVIEW |
 
 M0A-08 已把 M0A-07 设计 Catalog 与事件序列转换为候选 Tier-1 真源和可重复
 构建的 Fixture，并在浏览器沙盒中验证状态、权限、错误与重放语义。M0A-09
@@ -242,9 +242,10 @@ M0A-08 已把 M0A-07 设计 Catalog 与事件序列转换为候选 Tier-1 真源
 向量、97 份 Fixture、Context/Rebase/Patch 语义负例、D2 客户端依赖白名单、
 D8 脱敏序列化以及 D1、D3-D6 依赖图正反例；17 个 Error Code 已无候选占位。
 TypeScript、Rust、Python、UXP 候选绑定可无差异生成，并对同一组 4 个
-canonicalization 向量和 12 个条件 Schema 向量给出一致结果；197 项候选基线
+canonicalization 向量和 12 个条件 Schema 向量给出一致结果；198 项候选基线
 可确定性重建。ADR-017 零 IO 源码图使 D1-D10 自动候选证据全部通过。Tier-1
-继续为 `PRE_FREEZE`，Gate C、正式评审、批准与冻结尚未完成，Gate D 继续未通过。
+继续为 `PRE_FREEZE`；Gate C 已接受，正式 Gate D 评审、批准与冻结尚未完成，
+Gate D 继续未通过。
 
 M0A-01 是 Gate A 的准备工作，不是 Gate A 通过后的任务。Gate A 通过后才启动 M0A-02 与 M0A-03。本计划额外要求 ADR-007/009 在 Gate A 前完成，属于对整体结构 v0.2 Gate A 最低条件的加严。
 
@@ -635,14 +636,15 @@ ADR 必须包含背景、约束、候选方案、决定、后果、验证方式�
 
 ## 18. 接下来执行顺序
 
-当前已完成 Gate A 与 M0A-04；M0A-06、M0A-07 和 M0A-08 均已形成可评审产物，M0A-09 第一候选验证切片已通过本地自动验证。后续顺序：
+当前已完成 Gate A、M0A-04 与 Gate C/M0A-06 产品接受；M0A-07 和 M0A-08
+均已形成可评审产物，M0A-09 候选验证切片已通过本地自动验证。后续顺序：
 
 1. 评审 M0A-07 场景、覆盖矩阵以及候选 Event / Error Code，并评审 M0A-08 沙盒交互与边界。
 2. 继续 M0A-09：评审当前候选基线、D10 四语言运行证据和 D1、D3-D6
-   Cargo 真实源码图证据，准备正式冻结清单；源码图已经接线，但仍需 Gate C、
-   正式 Gate D 评审、批准人与冻结状态。
-3. 保持当前 Command 清单，等待 Tier-2 Registry 冻结具体 `capabilityId`，不使用占位假 ID。
-4. 在 M0A-06 退出条件满足前，不将其或 Gate C 标记完成；在 M0A-09 证据完成前不将 Tier-1 或 Gate D 标记冻结。
+   Cargo 真实源码图证据；Gate C 已关闭，仍需正式 Gate D 评审、批准人与冻结状态。
+3. 保持当前 Command 清单和 `TIER_2_PENDING`，等待后置 Tier-2 Registry 冻结具体
+   `capabilityId`，不使用占位假 ID。
+4. 在 M0A-09 正式证据和批准完成前，不将 Tier-1 或 Gate D 标记冻结。
 5. 按 `CR-2026-002` 并行推进 React 交互客户端，但继续使用确定性 Mock，不把 UI 反馈解释为真实 Command 或 Adobe 能力。
 6. Gate D 通过后并行启动 S1A、S2A、S3、S9 与桌面壳 Spike；S1A/S2A 通过后再分别启动 S1B/S2B。
 

@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "goal": "接受当前 React UI 交互基线作为 Gate C 产品证据，消除 M0A-06 与后置 Adobe Tier-2 capabilityId 的循环依赖，并形成可供繁星明确批准的 Tier-1 Gate D 冻结候选。",
+  "confirmedScope": [
+    "把繁星在 2026-08-21 对当前 UI 交互已经大体可用、细节应在真实交互中继续发现的确认，记录为 Gate C 产品接受依据。",
+    "调整 M0A-06 与 Gate C 的验收口径：当前 UI 信息架构、连续交互、状态和视觉基线可被接受，具体 capabilityId 绑定由真实素材 Agent 与后置 Adobe 能力阶段分别验证。",
+    "基于当前 197 文件候选基线、D1-D10 自动证据、Rust 素材核心与零 IO 结构边界，生成新的正式 Gate D 评审证据。",
+    "在获得繁星明确的 Gate D 冻结批准后，更新冻结清单、契约 Manifest、候选基线 openGates、项目计划与验证结论，并执行严格 readiness 和完整仓库验证。",
+    "Gate D 完成前继续禁止真实 Pi 生产进程、IPC、SQLite、文件系统、模型网络和 UI 业务状态接线。"
+  ],
+  "excludedScope": [
+    "本任务不实现素材导入、索引、Projection、JournalStore 持久化或 UI 真实数据接线。",
+    "本任务不启动 Pi Agent Core 生产进程，不接模型 Provider、API key 或网络。",
+    "本任务不实现 Premiere、After Effects、桌面壳或 Adobe Tier-2 capability。",
+    "本任务不修改当前 UI 布局和视觉细节。",
+    "未获得繁星明确批准前，不把 lifecycle、frozen、gateDPassed 或 readinessStatus 切换为冻结通过状态。"
+  ],
+  "technicalDecisions": [
+    "Gate C 证明 UI 结构、交互和状态承载能力，不再要求后置 Adobe Tier-2 capabilityId 先被冻结。",
+    "素材 Agent 的具体 Command、Policy、Journal 与 Projection 绑定在 Gate D 后的真实纵向切片中验证；Adobe capabilityId 在后置 Adobe 轨道验证。",
+    "正式 Gate D 证据必须引用当前候选摘要、D1-D10 结果、Gate C 接受依据和仍未启动真实 IO 的边界。",
+    "按繁星选择的方案 A，verify-tier1-candidate 必须提供无 import 副作用的可复用验证函数，Gate D readiness 必须直接调用该函数一次并把语义失败转为稳定 blocker。"
+  ],
+  "defaults": [
+    "Gate C 与正式 Gate D 评审的记录审批人使用产品负责人名称“繁星”，时间使用实际写入时的 RFC 3339 时间。",
+    "Gate D 冻结只修改治理、契约生命周期和验证证据，不顺带实现真实运行时。",
+    "所有新增文档与 JSON 使用 UTF-8 无 BOM。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "冻结候选与验证继续在 Windows 11 x64、当前 Node/Rust 工具链和本地仓库执行。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "只处理 Gate C 接受、Gate D 正式评审、冻结状态与证据，不实现真实素材 Agent。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "Rust Core 仍是系统权威，Pi Agent Core 仍是唯一 Agent 引擎；本任务不改变技术栈。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "not_applicable",
+      "rationale": "本任务不创建数据库、JournalStore、Projection 或真实素材数据。"
+    },
+    {
+      "dimension": "performance",
+      "status": "not_applicable",
+      "rationale": "治理冻结不建立运行时性能目标。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "冻结当前 Tier-1 候选并保留后续兼容新增路径，不引入破坏性契约变化。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "真实 IO、网络、模型和外部副作用继续被 Gate D 阻断；readiness 在冻结前必须执行当前候选语义验证。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "Gate C 证据明确记录繁星对当前 UI 交互基线的接受，并把素材 Agent 与 Adobe capabilityId 的真实绑定移到各自后续阶段。",
+      "required": true,
+      "method": "manual"
+    },
+    {
+      "id": "AC-2",
+      "description": "新的正式 Gate D 评审证据准确记录重新生成后的当前候选摘要与文件数、D1-D10、25 个 Rust 测试、剩余人工冻结条件及零真实 IO 边界。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-3",
+      "description": "verify-tier1-candidate 可被无副作用导入并返回结构化结果；Gate D readiness 直接调用当前候选语义验证一次，成功与失败路径均有自动回归证据。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-4",
+      "description": "繁星最终批准前，Manifest 和冻结清单持续为 PRE_FREEZE / NOT_READY；不得以当前方向确认替代 Gate D 最终批准。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "繁星最终批准后，冻结清单、Manifest、候选 openGates、项目状态与证据一致，严格 Gate D readiness 和 verify:all 通过。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-6",
+      "description": "本任务不引入真实 Pi 进程、IPC、SQLite、文件系统、模型网络、Adobe 或 UI 真实数据接线。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

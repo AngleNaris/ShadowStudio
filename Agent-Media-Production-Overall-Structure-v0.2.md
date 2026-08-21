@@ -394,11 +394,15 @@ Capability Registry 统一表达：
 
 规则：
 
-- 每个 UI 可执行动作绑定一个 `capabilityId`。
-- 动作是否可用、禁用理由、是否走降级路径，全部由 Registry 返回，UI 不做组合判断。
-- 未绑定 `capabilityId` 的可执行动作不允许进入原型评审。
+- UI 动作必须绑定 Tier-1 `commandId`，并声明 Capability 状态。
+- Tier-2 尚未冻结时，原型动作必须显式标记 `TIER_2_PENDING`，`capabilityId`
+  保持空值；不得用猜测值填充，也不得把动作呈现为真实可执行能力。
+- 只有 Registry 已登记且准备启用外部副作用的动作，才必须绑定具体
+  `capabilityId`；可用性、禁用理由和降级路径全部由 Registry 返回，UI
+  不做组合判断。
 
-这条让「UI 是否暗示不存在的 Adobe 能力」从人工评审项变为可自动检查项。
+这组规则让「UI 是否暗示不存在的 Adobe 能力」可自动核对，同时避免 Gate C
+反向依赖后置的 Tier-2 冻结。
 
 ### 5.7 Infrastructure Layer
 
@@ -773,7 +777,9 @@ fixtures/
 
 ### 10.4 动作成熟度标注
 
-每个可点击动作必须绑定 `capabilityId`，成熟度由 Capability Registry 返回：
+每个可点击动作必须绑定 Tier-1 `commandId` 并声明 Capability 状态。Tier-2
+尚未冻结时使用 `TIER_2_PENDING` 和空 `capabilityId`；进入真实能力启用阶段后，
+具体 `capabilityId` 与成熟度由 Capability Registry 返回：
 
 ```text
 MOCKED
@@ -792,7 +798,7 @@ UI 信息架构、页面地图、左侧资源树、中央工作区视图、右�
 
 | 约束 | 理由 |
 | --- | --- |
-| 每个可执行动作绑定 `capabilityId`，可用性与禁用理由来自 Capability Registry | 5.6 |
+| 每个动作绑定 Tier-1 `commandId` 与 Capability 状态；真实启用时再绑定具体 `capabilityId` | 5.6 |
 | UI 组件内禁止能力组合判断 | 5.1 |
 | UI 只消费 Tier-1 契约 | 8.2 |
 | 枚举展示文案走 i18n 映射，不做大小写转换 | 8.3 |
@@ -876,7 +882,8 @@ UI 信息架构、页面地图、左侧资源树、中央工作区视图、右�
 
 必须完成：素材库、搜索、预览工作台、人物与声纹、NG 与质量、计划、执行、审计、设置、首次启动。
 
-退出条件：所有关键状态都有视觉稿；不只展示成功场景；**所有按钮有真实 Command 对应且绑定 `capabilityId`**。
+退出条件：所有关键状态都有视觉稿；不只展示成功场景；所有按钮有真实 Tier-1
+Command 对应，并明确声明 `TIER_2_PENDING` 或已登记的具体 `capabilityId`。
 
 ### UI-5 Mock 交互原型
 
@@ -935,7 +942,8 @@ UI 信息架构、页面地图、左侧资源树、中央工作区视图、右�
 - 主流程可完整操作。
 - 非 Happy Path 覆盖率达标（由 `fixtures/catalog.json` 矩阵度量）。
 - 无阻断级问题。
-- 全部动作绑定 `capabilityId`，不虚构 Adobe 能力。
+- 全部动作绑定 Tier-1 Command 和 Capability 状态；`TIER_2_PENDING` 动作保持
+  不可真实执行，不虚构 Adobe 能力。
 
 ### Gate D Tier-1 契约冻结
 

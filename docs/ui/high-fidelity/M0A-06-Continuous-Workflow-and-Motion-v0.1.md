@@ -2,7 +2,7 @@
 
 > 工作包：M0A-06
 >
-> 状态：`IN_PROGRESS`
+> 状态：`ACCEPTED`
 >
 > 日期：2026-08-13
 >
@@ -84,7 +84,10 @@ SubmitPlan
 
 `CreateEditPlan`、`CreateMotionPlan`、`PatchPlan`、`RejectPlan`、`DenyGrant`、`RevokeGrant`、`RetryTask`、`ResumeRecovery`、`RequestUndo`、`ResolveConflict` 和 `ExportAudit` 使用相同的待绑定声明。
 
-具体 Tier-2 `capabilityId` 尚未冻结。空 ID 与 `TIER_2_PENDING` 是当前正确状态，不得用猜测值填充。也因此 M0A-06 不能标记 `ACCEPTED`。
+具体 Tier-2 `capabilityId` 尚未冻结。空 ID 与 `TIER_2_PENDING` 是当前正确状态，
+不得用猜测值填充，也不得把这些动作解释为真实外部能力。Gate C 接受当前 UI
+信息架构、连续交互、状态承载和视觉基线；具体素材 Agent 与 Adobe Capability
+绑定分别在后续真实纵向切片和 Tier-2 阶段验证。
 
 ## 6. 动效架构
 
@@ -204,6 +207,7 @@ mount -> enter -> stable -> leave -> unmount
 - [x] 拖拽、播放器、缩放和分隔条保持跟手。
 - [x] 多视口、控制台和完整工作流回归通过。
 - [x] PO 完成 M0A-06 关键页与动效走查，并明确继续推进。
-- [ ] Tier-2 Registry 冻结具体 `capabilityId`。
+- [x] 所有待后置能力均显式保持 `TIER_2_PENDING`，未虚构 `capabilityId`。
 
-工作包继续保持 `IN_PROGRESS`。当前唯一未满足的退出条件是具体 Tier-2 `capabilityId` 尚未冻结，或架构尚未正式调整这一验收边界。
+工作包于 2026-08-21 进入 `ACCEPTED`。Tier-2 Registry 冻结具体
+`capabilityId` 仍是后续能力启用条件，不是 Gate C 的前置条件。
