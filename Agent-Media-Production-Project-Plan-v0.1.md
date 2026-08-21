@@ -92,7 +92,7 @@
 | H1-H7、M1、M3-M5、M7 | 已在结构 v0.2 解决 | 转换为工作包和验证证据 |
 | C2 契约落地 | M0A-08 候选真源与浏览器生成包已建立，尚未冻结 | M0A-03、M0A-07、M0A-08、M0A-09 |
 | H8 错误码目录 | 17 个候选错误码均已收敛为设计基线，仍待 Gate D 正式冻结 | M0A-08、M0A-09 |
-| M2 架构守卫 | D2、D7-D10 已在候选范围通过；D1、D3-D6 的通用守卫语义已执行，但生产模块仍为缺席验证 | M0A-08、M0A-09 |
+| M2 架构守卫 | D1-D10 已在候选范围通过；D1、D3-D6 已接入 7-crate Cargo 真实源码图，boundary 只构成零 IO 结构证据 | M0A-08、M0A-09 |
 | M6 ADR | ADR-001 至 ADR-010、ADR-015、ADR-016 已建立；ADR-011 至 ADR-014 按 Spike 截止点待建立 | M0A-01 与对应 Spike |
 
 ## 4. 当前执行模式
@@ -116,7 +116,8 @@ PLAN-01 与 Gate A 已完成，当前进入 **M0A-09 Tier-1 候选验证与冻�
 
 当前不允许：
 
-- 创建桌面宿主、具备真实产品能力的运行时、`crates/`、`workers/` 或 `bridges/` 工程。
+- 创建桌面宿主、具备真实产品能力的运行时、`workers/` 或可执行 `bridges/`
+  工程。ADR-017 允许 `crates/` 下的纯逻辑 Core 与零 IO structural boundary。
 - 创建真实文件系统、SQLite、网络、模型、UXP、ExtendScript 或 CEP Adapter。
 - 向浏览器沙盒或产品运行时引入未经批准的依赖，或让 codegen 验证工具
   获得文件系统、网络、Adobe、模型或业务执行能力。
@@ -233,9 +234,17 @@ EV-<GATE或MILESTONE>-<三位序号>
 | M0A-06 | 高保真关键页 | M0A-03 至 05 | [连续工作流与双向动效 v0.1](./docs/ui/high-fidelity/M0A-06-Continuous-Workflow-and-Motion-v0.1.md)、[高保真关键页原型 v0.3](./docs/ui/high-fidelity/media-manager-v0.3.html)、Review/Annotation/Patch 关键页、[验证证据](./docs/verification/EV-M0A-06-001.md) | 每个执行动作对应 Command；Review 只提供证据/批注/Patch，不复制 Adobe 编辑控件 | IN_PROGRESS |
 | M0A-07 | Fixture 与覆盖设计 | M0A-03、M0A-06 | [Fixture Catalog 与覆盖设计 v0.1](./docs/fixtures/M0A-07-Fixture-Catalog-and-Coverage-Design-v0.1.md)、[Catalog 设计](./docs/fixtures/catalog.json)、[事件序列设计](./docs/fixtures/event-sequences.json)、[验证证据](./docs/verification/EV-M0A-07-001.md) | 非 Happy Path 覆盖 Context drift、无根、Annotation Rebase、Patch Conflict；候选 Event/Error 未冒充冻结项 | READY_FOR_REVIEW |
 | M0A-08 | 契约沙盒 | M0A-03、M0A-07 | [候选契约](./contracts/README.md)、[Fixture Catalog](./fixtures/catalog.json)、[浏览器沙盒](./apps/contract-sandbox/index.html)、Policy Kernel、Mock Adapter、错误注入、[验证证据](./docs/verification/EV-M0A-08-001.md) | 只依赖契约生成物、Fixture、Mock；无外部 IO 或 Adobe 能力声明 | READY_FOR_REVIEW |
-| M0A-09 | Tier-1 验证与冻结 | M0A-03、M0A-08、CR-2026-001 | D1-D10 守卫、权限穷举、哈希向量、Intent/TemporalLocus/ContextPackage/Annotation/Review/Patch Schema、S7/S8/S9 契约边界、冻结清单、[第一候选验证](./docs/verification/EV-M0A-09-001.md)、[守卫与候选基线](./docs/verification/EV-M0A-09-002.md) | Gate D 全部证据通过；Context 投影完整性和 Patch 状态规则可自动验证 | IN_PROGRESS |
+| M0A-09 | Tier-1 验证与冻结 | M0A-03、M0A-08、CR-2026-001 | D1-D10 守卫、权限穷举、哈希向量、Intent/TemporalLocus/ContextPackage/Annotation/Review/Patch Schema、S7/S8/S9 契约边界、冻结清单、[第一候选验证](./docs/verification/EV-M0A-09-001.md)、[守卫与候选基线](./docs/verification/EV-M0A-09-002.md)、[结构骨架与素材核心](./docs/verification/EV-M0A-09-004.md) | Gate D 全部证据通过；Context 投影完整性和 Patch 状态规则可自动验证 | IN_PROGRESS |
 
-M0A-08 已把 M0A-07 设计 Catalog 与事件序列转换为候选 Tier-1 真源和可重复构建的 Fixture，并在浏览器沙盒中验证状态、权限、错误与重放语义。M0A-09 当前已自动验证 19 个 Schema、7 个核心候选实例、4 个 canonicalization 固定向量、97 份 Fixture、Context/Rebase/Patch 语义负例、D2 客户端依赖白名单、D8 脱敏序列化以及 D1、D3-D6 通用依赖图正反例；17 个 Error Code 已无候选占位。TypeScript、Rust、Python、UXP 候选绑定可无差异生成，并对同一组 4 个 canonicalization 向量和 12 个条件 Schema 向量给出一致结果；168 项候选基线可确定性重建。D2、D7-D10 已在候选范围通过；D1、D3-D6 仍为生产模块缺席验证。Tier-1 继续为 `PRE_FREEZE`，Gate D 继续未通过。
+M0A-08 已把 M0A-07 设计 Catalog 与事件序列转换为候选 Tier-1 真源和可重复
+构建的 Fixture，并在浏览器沙盒中验证状态、权限、错误与重放语义。M0A-09
+当前已自动验证 20 个 Schema、7 个核心候选实例、4 个 canonicalization 固定
+向量、97 份 Fixture、Context/Rebase/Patch 语义负例、D2 客户端依赖白名单、
+D8 脱敏序列化以及 D1、D3-D6 依赖图正反例；17 个 Error Code 已无候选占位。
+TypeScript、Rust、Python、UXP 候选绑定可无差异生成，并对同一组 4 个
+canonicalization 向量和 12 个条件 Schema 向量给出一致结果；197 项候选基线
+可确定性重建。ADR-017 零 IO 源码图使 D1-D10 自动候选证据全部通过。Tier-1
+继续为 `PRE_FREEZE`，Gate C、正式评审、批准与冻结尚未完成，Gate D 继续未通过。
 
 M0A-01 是 Gate A 的准备工作，不是 Gate A 通过后的任务。Gate A 通过后才启动 M0A-02 与 M0A-03。本计划额外要求 ADR-007/009 在 Gate A 前完成，属于对整体结构 v0.2 Gate A 最低条件的加严。
 
@@ -245,13 +254,14 @@ M0A-01 是 Gate A 的准备工作，不是 Gate A 通过后的任务。Gate A �
 | --- | --- | --- | --- | --- | --- |
 | PA0-01 | 唯一 Agent 引擎决策 | Pi / DeepSeek Harness 调研、ADR-001 | ADR-016、CR-2026-004 | Pi 与 Rust Core 所有权无重叠；无多引擎兼容层 | ACCEPTED |
 | PA0-02 | Pi Agent Core Windows 隔离 Spike | PA0-01 | `spikes/pi-agent-core/`、SPK-PI-001 | 真实 Pi loop、类型化工具、事件、取消、幂等、进程清理通过；无网络与外部 IO | PASSED |
-| PA0-03 | Agent IPC 与类型化工具契约 | Gate D、FND-01 至 03 | Pi runtime envelope、Command/Query facade、Policy/Grant 映射 | Pi 不直接写 Journal、SQLite、文件系统或 Adobe | NOT_STARTED |
+| PA0-03 | Agent IPC 与类型化工具契约 | M0A-09 纯逻辑；Gate D 后接运行时 | Pi runtime envelope、Command/Query facade、Policy/Grant 映射 | Pi 不直接写 Journal、SQLite、文件系统或 Adobe | IN_PROGRESS |
 | PA0-04 | 素材 Agent 首个垂直切片 | PA0-03、M1-01 至 04 | Asset Context Package、虚拟集合/标签提案、确认、Journal、Projection | 用户可搜索素材并批准虚拟整理提案；不移动源文件 | NOT_STARTED |
 
 PA0-02 是选型证据，不是产品能力，也不改变 Gate D 的
-`PRE_FREEZE / NOT_READY` 状态。PA0-03 与 PA0-04 必须在 Gate D 后进入生产
-实现。M0B Adobe Spike 可以继续研究，但不再阻塞 PA0-04 的素材 Agent
-价值闭环。
+`PRE_FREEZE / NOT_READY` 状态。PA0-03 的 Rust typed facade 与零 IO boundary
+可按 ADR-017 在 Gate D 前实现；Pi 生产进程、IPC、真实 IO 和 PA0-04 端到端
+接线仍在 Gate D 后进行。M0B Adobe Spike 可以继续研究，但不再阻塞 PA0-04
+的素材 Agent 价值闭环。
 
 ### 7.3 M0B 技术 Spike 与 Tier-2
 
@@ -628,7 +638,9 @@ ADR 必须包含背景、约束、候选方案、决定、后果、验证方式�
 当前已完成 Gate A 与 M0A-04；M0A-06、M0A-07 和 M0A-08 均已形成可评审产物，M0A-09 第一候选验证切片已通过本地自动验证。后续顺序：
 
 1. 评审 M0A-07 场景、覆盖矩阵以及候选 Event / Error Code，并评审 M0A-08 沙盒交互与边界。
-2. 继续 M0A-09：评审当前候选基线和 D10 四语言运行证据，准备正式冻结清单；在生产模块出现后，把 D1、D3-D6 通用守卫接入真实发现图并形成正式证据。
+2. 继续 M0A-09：评审当前候选基线、D10 四语言运行证据和 D1、D3-D6
+   Cargo 真实源码图证据，准备正式冻结清单；源码图已经接线，但仍需 Gate C、
+   正式 Gate D 评审、批准人与冻结状态。
 3. 保持当前 Command 清单，等待 Tier-2 Registry 冻结具体 `capabilityId`，不使用占位假 ID。
 4. 在 M0A-06 退出条件满足前，不将其或 Gate C 标记完成；在 M0A-09 证据完成前不将 Tier-1 或 Gate D 标记冻结。
 5. 按 `CR-2026-002` 并行推进 React 交互客户端，但继续使用确定性 Mock，不把 UI 反馈解释为真实 Command 或 Adobe 能力。
@@ -645,4 +657,5 @@ ADR 必须包含背景、约束、候选方案、决定、后果、验证方式�
 - Gate A-G 有证据包和失败处置。
 - 需求、测试和证据有统一追踪规则。
 - 风险、ADR、CR、角色、估算、发布和回滚有明确机制。
-- 当前阶段只创建了契约沙盒、无外部 IO 纯逻辑和隔离的 React 交互客户端；没有创建桌面宿主或真实产品能力运行时，也没有遗留持续进程。
+- 当前阶段只创建了契约沙盒、7-crate 零 IO Rust 纯逻辑/结构边界和隔离的
+  React 交互客户端；没有创建桌面宿主或真实产品能力运行时，也没有遗留持续进程。

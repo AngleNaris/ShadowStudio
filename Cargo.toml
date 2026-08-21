@@ -3,6 +3,10 @@ members = [
   "crates/domain-kernel",
   "crates/ports",
   "crates/app-core",
+  "crates/journal-boundary",
+  "crates/adobe-bridge-boundary",
+  "crates/asset-source-adapter-boundary",
+  "crates/agent-runtime-adapter-boundary",
 ]
 exclude = ["scripts/codegen/rust-runtime-harness"]
 resolver = "3"

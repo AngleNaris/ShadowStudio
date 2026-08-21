@@ -3,6 +3,14 @@ use shadowstudio_ports::JournalStore;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
+mod asset;
+
+pub use asset::{
+    AssetAgentError, AssetCommand, AssetCommandError, AssetProposalValidationError, AssetQuery,
+    AssetQueryError, AssetQueryResult, MAX_ASSET_CONTEXT_ITEMS, execute_asset_query,
+    handle_asset_command, request_organization_proposal,
+};
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RecordObservation {
     pub project_id: ProjectId,
@@ -88,7 +96,7 @@ impl<E: Display> Display for ApplicationError<E> {
 impl<E: Error + 'static> Error for ApplicationError<E> {}
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::{ApplicationError, RecordObservation, record_observation};
     use shadowstudio_domain_kernel::{DomainEvent, ObservationId, ProjectId, Revision};
     use shadowstudio_ports::JournalStore;
@@ -96,7 +104,7 @@ mod tests {
     use std::fmt::{Display, Formatter};
 
     #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-    enum FakeStoreError {
+    pub(crate) enum FakeStoreError {
         ConcurrentWrite,
     }
 
@@ -110,11 +118,22 @@ mod tests {
 
     impl Error for FakeStoreError {}
 
-    struct FakeJournalStore {
-        revision: Revision,
-        appended: Vec<DomainEvent>,
-        returned_revision: Option<Revision>,
-        append_error: Option<FakeStoreError>,
+    pub(crate) struct FakeJournalStore {
+        pub(crate) revision: Revision,
+        pub(crate) appended: Vec<DomainEvent>,
+        pub(crate) returned_revision: Option<Revision>,
+        pub(crate) append_error: Option<FakeStoreError>,
+    }
+
+    impl FakeJournalStore {
+        pub(crate) fn at_revision(revision: Revision) -> Self {
+            Self {
+                revision,
+                appended: Vec::new(),
+                returned_revision: None,
+                append_error: None,
+            }
+        }
     }
 
     impl JournalStore for FakeJournalStore {

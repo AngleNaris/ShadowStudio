@@ -9,7 +9,7 @@
     "fixtureFiles": 98,
     "generatedBindings": 8,
     "designInputs": 2,
-    "guardAndBuildSources": 36
+    "guardAndBuildSources": 47
   },
   "groups": {
     "contractSources": [
@@ -778,13 +778,33 @@
       },
       {
         "path": "Cargo.lock",
-        "bytes": 414,
-        "sha256": "sha256:50f358a6adb13c251cc03abcf75bc82eb8ba1bd4c38f67dc6eab640c8233c259"
+        "bytes": 852,
+        "sha256": "sha256:112946f060125da9ad713a2b6a95ed32fbc4e33fa8e2a0fa103e33184315a77e"
       },
       {
         "path": "Cargo.toml",
-        "bytes": 258,
-        "sha256": "sha256:26a9b181e7a1e8f26409a6e41a2e958f0d6e8dca88465fcee9ba8d904c8229b1"
+        "bytes": 406,
+        "sha256": "sha256:1c71ef858c8802eb2fd976aebf96e0dec3665e1f5695ec650d7caa8ddfcb95a5"
+      },
+      {
+        "path": "crates/adobe-bridge-boundary/Cargo.toml",
+        "bytes": 186,
+        "sha256": "sha256:934d5bf183ed0fa53a128e59b3690a7fc0e0583780036fe9e5ff5f799aff0f0b"
+      },
+      {
+        "path": "crates/adobe-bridge-boundary/src/lib.rs",
+        "bytes": 133,
+        "sha256": "sha256:c8efdef0c74cae9d0005916385a8f4c182543da2eb6d5202d133b410b5177ba9"
+      },
+      {
+        "path": "crates/agent-runtime-adapter-boundary/Cargo.toml",
+        "bytes": 254,
+        "sha256": "sha256:ea8dce685f7e7c9fe39eae7453864c2e1d57d5e3f5d2e6e1b8d2435f7c1c733e"
+      },
+      {
+        "path": "crates/agent-runtime-adapter-boundary/src/lib.rs",
+        "bytes": 163,
+        "sha256": "sha256:6cf558393271f49cfdfad42b22798dce6c338364290f3dcb39fc1577d5913a3a"
       },
       {
         "path": "crates/app-core/Cargo.toml",
@@ -792,9 +812,24 @@
         "sha256": "sha256:d123dd484c84aac6fb85c5c309178e77a80f7df1c90fafc65a04fb007aa6e181"
       },
       {
+        "path": "crates/app-core/src/asset.rs",
+        "bytes": 31637,
+        "sha256": "sha256:3b18467158d6246c6a2e34b6d738345b855dc130a1b56cc9029d617da4e68a93"
+      },
+      {
         "path": "crates/app-core/src/lib.rs",
-        "bytes": 7217,
-        "sha256": "sha256:a944092b2d0e034310e0cc529c944c52884e48e2fd9901d13c2fa2d69c8af561"
+        "bytes": 7848,
+        "sha256": "sha256:6ce155864d4795b7be83fabf91e67e864853dd19d91eb24d2132e0212e028c6e"
+      },
+      {
+        "path": "crates/asset-source-adapter-boundary/Cargo.toml",
+        "bytes": 253,
+        "sha256": "sha256:3fabc927469e8074d4cd90b57531150039e14f6e2d1b38c248770a33b02c45a0"
+      },
+      {
+        "path": "crates/asset-source-adapter-boundary/src/lib.rs",
+        "bytes": 141,
+        "sha256": "sha256:c7fa666d60144726da58a9c2020ff1e9f8de7d5c52f94c642962bfdc51cdd469"
       },
       {
         "path": "crates/domain-kernel/Cargo.toml",
@@ -802,9 +837,24 @@
         "sha256": "sha256:cebc8d910f08d2e22c56814fcc3b582f2b0569ac86f607be842f8d01047abbe2"
       },
       {
+        "path": "crates/domain-kernel/src/asset.rs",
+        "bytes": 10781,
+        "sha256": "sha256:4394b486b9f62c7aa85940b01013108e2fe14dad458c9439fa0f8e1f934ba0e5"
+      },
+      {
         "path": "crates/domain-kernel/src/lib.rs",
-        "bytes": 3579,
-        "sha256": "sha256:4340df249f1c24e881893bf8e786b72ace3d375c5adbdff4348ce86c61b41323"
+        "bytes": 4630,
+        "sha256": "sha256:1c336e1d6eb92bc5a8a835108bd482c414c10910a632ffc41fe380660e84f1ea"
+      },
+      {
+        "path": "crates/journal-boundary/Cargo.toml",
+        "bytes": 240,
+        "sha256": "sha256:ee780fc6205cfdfc611339e1c1d48b22599caadcec9afc2b99bd825fc6904dd7"
+      },
+      {
+        "path": "crates/journal-boundary/src/lib.rs",
+        "bytes": 130,
+        "sha256": "sha256:97878d288b8b57cedb16b10bd1ca00459de5888cb5ea24e344ae0385aa04333a"
       },
       {
         "path": "crates/ports/Cargo.toml",
@@ -812,9 +862,14 @@
         "sha256": "sha256:362ef27f94d3ae436c73f32689c7fcb6b59fcf592b658fd2eaba6d25eefdb4c6"
       },
       {
+        "path": "crates/ports/src/asset.rs",
+        "bytes": 4194,
+        "sha256": "sha256:42bb4e363ddbd5e803a6e43399e2d44070b2fee0df40ae7e82df6abbde1abcc2"
+      },
+      {
         "path": "crates/ports/src/lib.rs",
-        "bytes": 574,
-        "sha256": "sha256:f411ac1c9318262ba8f06b467408671184c83a26245d3ad792027683eaff651a"
+        "bytes": 825,
+        "sha256": "sha256:09df66284cfb25f877c3d2173cd556c66896af71780d2881f141fe90b6c8d0a3"
       },
       {
         "path": "package-lock.json",
@@ -848,8 +903,8 @@
       },
       {
         "path": "scripts/architecture/dependency-graph-policy.json",
-        "bytes": 1615,
-        "sha256": "sha256:442d147d976719c5d343491d8bac6fb284ae853e397ad36bed845ef614f5de69"
+        "bytes": 1714,
+        "sha256": "sha256:cd5e397d3772eaf266caaded641f750f409624335585d4ae35cd29ada132e1fe"
       },
       {
         "path": "scripts/architecture/dependency-graph-vectors.json",
@@ -858,13 +913,13 @@
       },
       {
         "path": "scripts/architecture/production-dependency-graph.mjs",
-        "bytes": 4782,
-        "sha256": "sha256:2b788816d60997beaef7a48cec1e27d913e74f9cbe7f8b90425d174e3056af9e"
+        "bytes": 6873,
+        "sha256": "sha256:5a036779bca93f587303a8d43dddbd00cfda693d5ca79ffb58001fc51010a344"
       },
       {
         "path": "scripts/architecture/production-module-policy.json",
-        "bytes": 565,
-        "sha256": "sha256:90f5a5b14e3b43f9176616a93ad097a34cf06a60da9d2510b710c7922bf2e463"
+        "bytes": 1694,
+        "sha256": "sha256:b1508153d51d7b33a698be0672503afbbb58baf8b87ae7dc9cd3c90e52161be0"
       },
       {
         "path": "scripts/build-contract-sandbox.mjs",
@@ -913,8 +968,8 @@
       },
       {
         "path": "scripts/generate-tier1-baseline.mjs",
-        "bytes": 6819,
-        "sha256": "sha256:3fb2ea9fd0e6d94b30e0cf6fc23706e9e982e24cf9b71b46809b46345d96077b"
+        "bytes": 6848,
+        "sha256": "sha256:cf4f9f3e47ea6581064c8c2ade594e970cc48fa3f6965a16d5f671c550be80ee"
       },
       {
         "path": "scripts/lib/canonical-json.mjs",
@@ -948,18 +1003,14 @@
       },
       {
         "path": "scripts/verify-tier1-candidate.mjs",
-        "bytes": 43796,
-        "sha256": "sha256:a5e163522d0ec5d1237444009a738de1bbda6077ec90bf9094300dfc060d1465"
+        "bytes": 46327,
+        "sha256": "sha256:b74267a6fcb26db695c8db9165165023cd60d6a8b271256ac74e3397ab67438f"
       }
     ]
   },
   "openGates": [
-    "D3_JOURNALSTORE_OWNERSHIP",
-    "D4_BRIDGE_DEPENDENCY_GRAPH",
-    "D5_ADAPTER_VIEWMODEL_REVERSE_DEPENDENCY",
-    "D6_CROSS_ADAPTER_INTERNAL_TYPES",
     "GATE_C_M0A06_FORMAL_REVIEW",
     "FORMAL_GATE_D_REVIEW"
   ],
-  "baselineDigest": "sha256:d9c5f09220a5637cc76d7204fe93e29c596735073e5a30de6ac0e2f58c7ba052"
+  "baselineDigest": "sha256:6dd3c20bc34c08a6e769ed0bfc8832efec53d56afed03aa2052b6b0779b3b35a"
 }

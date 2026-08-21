@@ -93,10 +93,16 @@ export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
       !relativePath.endsWith(".pyc")
     );
   });
+  const productionModulePolicy = JSON.parse(
+    await fs.readFile(
+      fromRoot("scripts", "architecture", "production-module-policy.json"),
+      "utf8"
+    )
+  );
   const rustCoreSources = (
     await Promise.all(
-      ["domain-kernel", "ports", "app-core"].map((crate) =>
-        listFiles(fromRoot("crates", crate))
+      productionModulePolicy.modules.map((entry) =>
+        listFiles(fromRoot(...entry.manifestPath.split("/").slice(0, -1)))
       )
     )
   )
@@ -154,10 +160,6 @@ export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
     groupCounts,
     groups,
     openGates: [
-      "D3_JOURNALSTORE_OWNERSHIP",
-      "D4_BRIDGE_DEPENDENCY_GRAPH",
-      "D5_ADAPTER_VIEWMODEL_REVERSE_DEPENDENCY",
-      "D6_CROSS_ADAPTER_INTERNAL_TYPES",
       "GATE_C_M0A06_FORMAL_REVIEW",
       "FORMAL_GATE_D_REVIEW"
     ]

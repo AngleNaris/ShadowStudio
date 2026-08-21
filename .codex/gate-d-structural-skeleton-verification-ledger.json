@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0JBRRKEPT4SY83PVNWKQEST"
+  },
+  "revision": 4,
+  "status": "passed",
+  "requirementsDigest": "sha256:1d6a773ff13f19a00f4aa021ad9904dfae23fad1693f9fb8143d1d1f63ec4e79",
+  "planVersion": 2,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0JEV1FFPK7B15RSXDK6D18H",
+      "criterionId": "01M0JBYK0SZA4QE38RSKGSSSZK",
+      "required": true,
+      "verificationRequirement": "manual",
+      "automated": null,
+      "manual": {
+        "evidenceId": "01M0JEV1FF0S3F8YHGG1NYE3NV",
+        "status": "passed",
+        "summary": "The authoritative architecture, requirements, plan, ADR-017 and CR-2026-005 consistently identify the four crates as zero-IO structural evidence rather than runnable adapters or product capability.",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-21T15:25:41.228Z"
+      }
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0JEV1FF76H4ZFK43ZP6Z17Q",
+      "criterionId": "01M0JBYK0TWJN0C4X1CA7YXQCN",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0JEV1FG3KY0TBTKBNFYRN32",
+        "status": "passed",
+        "summary": "The Cargo-derived production graph contains the Journal owner, Adobe Bridge and two independent adapter boundary nodes; D3-D6 and synthetic forbidden-dependency vectors pass.",
+        "command": "npm run verify:tier1:candidate",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-21T15:25:41.228Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0JEV1FGSEAQ95D6H10Z8K33",
+      "criterionId": "01M0JBYK0VCJYESZKHVTGHV58F",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0JEV1FGZPV3W4HBZV5E4K5E",
+        "status": "passed",
+        "summary": "Rust tests cover asset registration, context compilation, context-bound proposal recording, approval confirmation and JournalStore-mediated state changes.",
+        "command": "cargo test --workspace --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-21T15:25:41.228Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0JEV1FGJ1EXVT7BRGVT5GD7",
+      "criterionId": "01M0JBYK0WW6YH0BT4CTJREXS2",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0JEV1FGD7G1G4DDZGA0J2NF",
+        "status": "passed",
+        "summary": "Domain invariants keep organization virtual and approval-required, while core and architecture guards reject external IO dependencies including the synthetic rusqlite vector.",
+        "command": "cargo test --workspace --locked; npm run verify:core",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-21T15:25:41.228Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0JEV1FG0Q5V83YMBPW32QV8",
+      "criterionId": "01M0JBYK0X545YK1NY1GA7EAT6",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0JEV1FGYH6B5APGTAT148QF",
+        "status": "passed",
+        "summary": "Formatting, all 25 workspace tests, core verification, candidate verification, Gate D readiness, full repository verification and the client production build pass; Gate D remains PRE_FREEZE and NOT_READY with four human gates open.",
+        "command": "npm run verify:all",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-21T15:25:41.228Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0JEV1FGT6M730ATT4CZDESN",
+      "criterionId": "01M0JBYK0YSF0SKFHFGJ5C7X6N",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "01M0JEV1FGFCEAWR1EC82BCFG0",
+        "status": "passed",
+        "summary": "The readiness verifier accepts the current checklist and evidence references while preserving the expected PRE_FREEZE and NOT_READY result.",
+        "command": "npm run verify:gate-d:readiness",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-21T15:25:41.228Z"
+      },
+      "manual": {
+        "evidenceId": "01M0JEV1FG80AD0FHMR01H6KMR",
+        "status": "passed",
+        "summary": "docs/verification/EV-M0A-09-004.md records reproducible commands, the 197-file candidate baseline digest, structural positive and negative evidence, and all remaining human gates.",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-21T15:25:41.228Z"
+      }
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:64b7333e04f5d31bef07fa2bb0514a10a5a3ecfb5649a4ea6e28797f11a83e68",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-21T15:25:41.228Z"
+}

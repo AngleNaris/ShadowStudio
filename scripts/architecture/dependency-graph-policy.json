@@ -33,14 +33,15 @@
       ],
       "journalTargetTags": [
         "JOURNAL",
-        "JOURNAL_STORE_IMPLEMENTATION"
+        "JOURNAL_STORE_IMPLEMENTATION",
+        "JOURNAL_STORE_OWNER_BOUNDARY"
       ],
       "forbiddenEdgeKinds": [
         "DEPENDS_ON",
         "IMPORTS",
         "WRITES"
       ],
-      "journalStoreImplementationTag": "JOURNAL_STORE_IMPLEMENTATION",
+      "journalStoreImplementationTag": "JOURNAL_STORE_OWNER_BOUNDARY",
       "journalOwnerProcessId": "P2"
     },
     "D4": {
@@ -50,7 +51,9 @@
       "forbiddenTargetTags": [
         "LOCAL_DATABASE",
         "DATABASE_RUNTIME",
-        "JOURNAL_STORE_IMPLEMENTATION"
+        "JOURNAL",
+        "JOURNAL_STORE_IMPLEMENTATION",
+        "JOURNAL_STORE_OWNER_BOUNDARY"
       ],
       "edgeKinds": [
         "DEPENDS_ON",

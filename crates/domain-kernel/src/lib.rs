@@ -1,6 +1,14 @@
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
+mod asset;
+
+pub use asset::{
+    ApprovalEvidence, ApprovalId, ApproverId, AssetDescriptor, AssetEvent, AssetId, AssetKind,
+    AssetSourceId, ContextDigest, OrganizationProposal, ProposalId, VirtualCollectionId,
+    VirtualCollectionProposal,
+};
+
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ProjectId(String);
 
@@ -71,12 +79,18 @@ pub enum DomainEvent {
         base_revision: Revision,
         resulting_revision: Revision,
     },
+    Asset(AssetEvent),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DomainError {
     EmptyIdentifier(&'static str),
+    EmptyValue(&'static str),
     SurroundingWhitespace(&'static str),
+    EmptyAssetSelection,
+    EmptyOrganizationProposal,
+    DuplicateAssetSelection,
+    DuplicateVirtualCollection,
     RevisionOverflow,
 }
 
@@ -84,12 +98,21 @@ impl Display for DomainError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::EmptyIdentifier(kind) => write!(formatter, "{kind} identifier must not be empty"),
+            Self::EmptyValue(kind) => write!(formatter, "{kind} must not be empty"),
             Self::SurroundingWhitespace(kind) => {
-                write!(
-                    formatter,
-                    "{kind} identifier must not contain surrounding whitespace"
-                )
+                write!(formatter, "{kind} must not contain surrounding whitespace")
             }
+            Self::EmptyAssetSelection => {
+                formatter.write_str("virtual collection must contain at least one asset")
+            }
+            Self::EmptyOrganizationProposal => {
+                formatter.write_str("organization proposal must contain at least one collection")
+            }
+            Self::DuplicateAssetSelection => {
+                formatter.write_str("organization proposal must not contain duplicate assets")
+            }
+            Self::DuplicateVirtualCollection => formatter
+                .write_str("organization proposal must not contain duplicate collection ids"),
             Self::RevisionOverflow => formatter.write_str("revision overflowed u64"),
         }
     }

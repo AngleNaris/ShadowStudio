@@ -7,17 +7,47 @@
     {
       "packageName": "shadowstudio-domain-kernel",
       "manifestPath": "crates/domain-kernel/Cargo.toml",
-      "role": "DOMAIN_KERNEL"
+      "role": "DOMAIN_KERNEL",
+      "allowedExternalDependencies": []
     },
     {
       "packageName": "shadowstudio-ports",
       "manifestPath": "crates/ports/Cargo.toml",
-      "role": "PORTS"
+      "role": "PORTS",
+      "allowedExternalDependencies": []
     },
     {
       "packageName": "shadowstudio-app-core",
       "manifestPath": "crates/app-core/Cargo.toml",
-      "role": "APP_CORE"
+      "role": "APP_CORE",
+      "allowedExternalDependencies": []
+    },
+    {
+      "packageName": "shadowstudio-journal-boundary",
+      "manifestPath": "crates/journal-boundary/Cargo.toml",
+      "role": "JOURNAL_BOUNDARY",
+      "allowedExternalDependencies": []
+    },
+    {
+      "packageName": "shadowstudio-adobe-bridge-boundary",
+      "manifestPath": "crates/adobe-bridge-boundary/Cargo.toml",
+      "role": "ADOBE_BRIDGE_BOUNDARY",
+      "adapterId": "adobe-bridge",
+      "allowedExternalDependencies": []
+    },
+    {
+      "packageName": "shadowstudio-asset-source-adapter-boundary",
+      "manifestPath": "crates/asset-source-adapter-boundary/Cargo.toml",
+      "role": "ASSET_SOURCE_ADAPTER_BOUNDARY",
+      "adapterId": "asset-source",
+      "allowedExternalDependencies": []
+    },
+    {
+      "packageName": "shadowstudio-agent-runtime-adapter-boundary",
+      "manifestPath": "crates/agent-runtime-adapter-boundary/Cargo.toml",
+      "role": "AGENT_RUNTIME_ADAPTER_BOUNDARY",
+      "adapterId": "agent-runtime",
+      "allowedExternalDependencies": []
     }
   ]
 }

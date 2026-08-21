@@ -7,7 +7,7 @@
   "readinessStatus": "NOT_READY",
   "candidateBaseline": {
     "path": "contracts/baselines/m0a09-candidate-baseline.json",
-    "baselineDigest": "sha256:d9c5f09220a5637cc76d7204fe93e29c596735073e5a30de6ac0e2f58c7ba052",
+    "baselineDigest": "sha256:6dd3c20bc34c08a6e769ed0bfc8832efec53d56afed03aa2052b6b0779b3b35a",
     "sourceDigest": "sha256:d06a03d66f0ae207fd0ee33dcb00542747b007298807212294d96ca79b77402c"
   },
   "gateCReview": {
@@ -34,7 +34,7 @@
         "scripts/verify-core.mjs",
         "docs/verification/EV-M0A-09-002.md"
       ],
-      "detail": "Cargo metadata derives one Domain and one Application node from canonical manifest paths with fixed role mappings and three internal path-dependency edges; the graph passes D1, while role-spoofing and Domain-to-Presentation negative probes are rejected."
+      "detail": "Cargo metadata derives one Domain and one Application node from canonical manifest paths with fixed role mappings and six internal path-dependency edges; the graph passes D1, while role-spoofing, Domain-to-Presentation and unapproved external dependency negative probes are rejected."
     },
     {
       "id": "D2",
@@ -49,43 +49,47 @@
     },
     {
       "id": "D3",
-      "status": "ABSENCE_VERIFIED",
-      "blocker": true,
+      "status": "PASSED",
+      "blocker": false,
       "evidencePaths": [
         "scripts/architecture/dependency-graph-guard.mjs",
-        "docs/verification/EV-M0A-09-002.md"
+        "scripts/architecture/production-module-policy.json",
+        "docs/verification/EV-M0A-09-004.md"
       ],
-      "detail": "JournalStore ownership rules are executable, but the production JournalStore implementation does not exist."
+      "detail": "The Cargo-derived production graph contains one P2 Journal owner boundary and rejects Model Worker Journal writes; no persistence implementation is claimed."
     },
     {
       "id": "D4",
-      "status": "ABSENCE_VERIFIED",
-      "blocker": true,
+      "status": "PASSED",
+      "blocker": false,
       "evidencePaths": [
         "scripts/architecture/dependency-graph-guard.mjs",
-        "docs/verification/EV-M0A-09-002.md"
+        "scripts/architecture/production-module-policy.json",
+        "docs/verification/EV-M0A-09-004.md"
       ],
-      "detail": "Bridge dependency rules are executable, but no production Adobe Bridge graph has been discovered and checked."
+      "detail": "The Cargo-derived Adobe Bridge boundary has no database or Journal dependency and contains no Adobe runtime integration; a synthetic Bridge-to-Journal owner dependency is rejected."
     },
     {
       "id": "D5",
-      "status": "ABSENCE_VERIFIED",
-      "blocker": true,
+      "status": "PASSED",
+      "blocker": false,
       "evidencePaths": [
         "scripts/architecture/dependency-graph-guard.mjs",
-        "docs/verification/EV-M0A-09-002.md"
+        "scripts/architecture/production-module-policy.json",
+        "docs/verification/EV-M0A-09-004.md"
       ],
-      "detail": "Adapter to ViewModel reverse-dependency rules are executable, but no production Adapter graph has been discovered and checked."
+      "detail": "The Cargo-derived Adapter boundaries have no dependency on Presentation or ViewModel contracts."
     },
     {
       "id": "D6",
-      "status": "ABSENCE_VERIFIED",
-      "blocker": true,
+      "status": "PASSED",
+      "blocker": false,
       "evidencePaths": [
         "scripts/architecture/dependency-graph-guard.mjs",
-        "docs/verification/EV-M0A-09-002.md"
+        "scripts/architecture/production-module-policy.json",
+        "docs/verification/EV-M0A-09-004.md"
       ],
-      "detail": "Cross-Adapter internal-type rules are executable, but multiple production Adapter graphs do not exist."
+      "detail": "Three uniquely identified Cargo-derived Adapter boundaries have no cross-Adapter implementation dependency."
     },
     {
       "id": "D7",

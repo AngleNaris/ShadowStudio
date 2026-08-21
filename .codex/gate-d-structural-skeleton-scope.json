@@ -1,0 +1,53 @@
+{
+  "include": [
+    ".codex/**",
+    "README.md",
+    "Agent-Media-Production-Requirements-v0.2.md",
+    "Agent-Media-Production-Overall-Structure-v0.2.md",
+    "Agent-Media-Production-Project-Plan-v0.1.md",
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/domain-kernel/**",
+    "crates/ports/**",
+    "crates/app-core/**",
+    "crates/journal-boundary/**",
+    "crates/adobe-bridge-boundary/**",
+    "crates/asset-source-adapter-boundary/**",
+    "crates/agent-runtime-adapter-boundary/**",
+    "scripts/architecture/dependency-graph-policy.json",
+    "scripts/architecture/production-module-policy.json",
+    "scripts/architecture/production-dependency-graph.mjs",
+    "scripts/generate-tier1-baseline.mjs",
+    "scripts/verify-tier1-candidate.mjs",
+    "contracts/baselines/m0a09-candidate-baseline.json",
+    "contracts/baselines/gate-d-freeze-checklist.json",
+    "docs/decisions/README.md",
+    "docs/decisions/ADR-017.md",
+    "docs/changes/CR-2026-005-Gate-D-Structural-Skeletons.md",
+    "docs/verification/EV-M0A-09-004.md",
+    "verification.md"
+  ],
+  "exclude": [
+    "apps/**",
+    "spikes/**",
+    "fixtures/**",
+    "contracts/contract-manifest.json",
+    "contracts/schemas/**",
+    "contracts/generated/**",
+    "docs/archive/**",
+    "docs/verification/EV-M0A-09-001.md",
+    "docs/verification/EV-M0A-09-002.md",
+    "docs/verification/EV-M0A-09-003.md",
+    "package.json",
+    "package-lock.json"
+  ],
+  "modules": [
+    "gate-d-governance",
+    "asset-domain",
+    "asset-ports",
+    "asset-application",
+    "structural-boundaries",
+    "production-dependency-guards",
+    "verification"
+  ]
+}

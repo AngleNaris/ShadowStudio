@@ -21,6 +21,29 @@ const ROLE_DEFINITIONS = {
     directoryName: "app-core",
     processId: "P2",
     tags: ["APPLICATION"]
+  },
+  JOURNAL_BOUNDARY: {
+    directoryName: "journal-boundary",
+    processId: "P2",
+    tags: ["JOURNAL", "JOURNAL_STORE_OWNER_BOUNDARY"]
+  },
+  ADOBE_BRIDGE_BOUNDARY: {
+    directoryName: "adobe-bridge-boundary",
+    processId: "P4",
+    tags: ["ADAPTER", "ADOBE_BRIDGE"],
+    requiresAdapterId: true
+  },
+  ASSET_SOURCE_ADAPTER_BOUNDARY: {
+    directoryName: "asset-source-adapter-boundary",
+    processId: "P2",
+    tags: ["ADAPTER", "ADAPTER_INTERNAL"],
+    requiresAdapterId: true
+  },
+  AGENT_RUNTIME_ADAPTER_BOUNDARY: {
+    directoryName: "agent-runtime-adapter-boundary",
+    processId: "P2",
+    tags: ["ADAPTER", "ADAPTER_INTERNAL"],
+    requiresAdapterId: true
   }
 };
 
@@ -96,30 +119,66 @@ export function buildProductionDependencyGraph({ metadata, policy }) {
       path.posix.basename(nodeId) === role.directoryName,
       `Production module ${entry.packageName} role ${entry.role} does not match ${nodeId}.`
     );
+    if (role.requiresAdapterId) {
+      assert(
+        typeof entry.adapterId === "string" && entry.adapterId.length > 0,
+        `Production module ${entry.packageName} role ${entry.role} requires adapterId.`
+      );
+    }
+    assert(
+      Array.isArray(entry.allowedExternalDependencies) &&
+        entry.allowedExternalDependencies.every(
+          (dependency) =>
+            typeof dependency === "string" && dependency.length > 0
+        ),
+      `Production module ${entry.packageName} must declare allowedExternalDependencies.`
+    );
+    assert(
+      new Set(entry.allowedExternalDependencies).size ===
+        entry.allowedExternalDependencies.length,
+      `Production module ${entry.packageName} contains duplicate allowed external dependencies.`
+    );
     moduleFacts.push({
       packageName: entry.packageName,
       nodeId,
       processId: role.processId,
-      tags: role.tags
+      tags: role.tags,
+      adapterId: entry.adapterId,
+      allowedExternalDependencies: entry.allowedExternalDependencies
     });
   }
 
   const nodes = moduleFacts
-    .map((entry) => ({
-      id: entry.nodeId,
-      processId: entry.processId,
-      tags: [...entry.tags].sort()
-    }))
+    .map((entry) => {
+      const node = {
+        id: entry.nodeId,
+        processId: entry.processId,
+        tags: [...entry.tags].sort()
+      };
+      if (entry.adapterId) node.adapterId = entry.adapterId;
+      return node;
+    })
     .sort((left, right) => left.id.localeCompare(right.id));
   const nodeByPackage = new Map(
     moduleFacts.map((entry) => [entry.packageName, entry.nodeId])
   );
+  const moduleByPackage = new Map(
+    moduleFacts.map((entry) => [entry.packageName, entry])
+  );
   const edges = [];
   for (const packageEntry of workspacePackages) {
     const from = nodeByPackage.get(packageEntry.name);
+    const module = moduleByPackage.get(packageEntry.name);
     for (const dependency of packageEntry.dependencies ?? []) {
+      if (dependency.kind === "dev") continue;
       const to = nodeByPackage.get(dependency.name);
-      if (!to) continue;
+      if (!to) {
+        assert(
+          module.allowedExternalDependencies.includes(dependency.name),
+          `Production module ${packageEntry.name} has unapproved external dependency ${dependency.name}.`
+        );
+        continue;
+      }
       assert(
         dependency.path,
         `Internal dependency ${packageEntry.name} -> ${dependency.name} must be a path dependency.`

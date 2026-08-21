@@ -4,7 +4,10 @@ import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
 import { inspectClientSource } from "./architecture/client-dependency-guard.mjs";
 import { inspectDependencyGraph } from "./architecture/dependency-graph-guard.mjs";
-import { discoverProductionDependencyGraph } from "./architecture/production-dependency-graph.mjs";
+import {
+  buildProductionDependencyGraph,
+  loadCargoMetadata
+} from "./architecture/production-dependency-graph.mjs";
 import { renderContractBindings } from "./generate-contract-bindings.mjs";
 import { renderTier1CandidateBaseline } from "./generate-tier1-baseline.mjs";
 import { canonicalize, canonicalSha256 } from "./lib/canonical-json.mjs";
@@ -68,6 +71,21 @@ function expectThrow(action, expectedPattern, message) {
     expectedPattern.test(String(thrown.message)),
     `${message}: unexpected error "${thrown.message}".`
   );
+}
+
+function normalizeLegacyDependencyVectorGraph(vector) {
+  const graph = clone(vector.graph);
+  if (vector.vectorId !== "d3-journalstore-owned-by-model-worker") {
+    return graph;
+  }
+  for (const node of graph.nodes) {
+    node.tags = node.tags.map((tag) =>
+      tag === "JOURNAL_STORE_IMPLEMENTATION"
+        ? "JOURNAL_STORE_OWNER_BOUNDARY"
+        : tag
+    );
+  }
+  return graph;
 }
 
 function isRfc3339DateTime(value) {
@@ -1018,7 +1036,7 @@ assert(
 );
 for (const vector of dependencyGraphVectors.positiveVectors) {
   const violations = inspectDependencyGraph({
-    graph: vector.graph,
+    graph: normalizeLegacyDependencyVectorGraph(vector),
     policy: dependencyGraphPolicy
   });
   assert(
@@ -1031,7 +1049,7 @@ for (const vector of dependencyGraphVectors.positiveVectors) {
 const dependencyGuardCoverage = new Set();
 for (const vector of dependencyGraphVectors.negativeVectors) {
   const violations = inspectDependencyGraph({
-    graph: vector.graph,
+    graph: normalizeLegacyDependencyVectorGraph(vector),
     policy: dependencyGraphPolicy
   });
   const actualGuardIds = [...new Set(violations.map((entry) => entry.guardId))];
@@ -1060,10 +1078,40 @@ assert(
     productionModulePolicy.graphVersion === dependencyGraphPolicy.graphVersion,
   "Production module policy lifecycle or version drifted."
 );
-const productionDependencyGraph = discoverProductionDependencyGraph({
+const cargoMetadata = loadCargoMetadata({
   rootDir,
   policy: productionModulePolicy
 });
+const productionDependencyGraph = buildProductionDependencyGraph({
+  metadata: cargoMetadata,
+  policy: productionModulePolicy
+});
+const forbiddenExternalDependencyMetadata = clone(cargoMetadata);
+const journalBoundaryPackage =
+  forbiddenExternalDependencyMetadata.packages.find(
+    (entry) => entry.name === "shadowstudio-journal-boundary"
+  );
+assert(
+  journalBoundaryPackage,
+  "External dependency negative probe could not find the Journal boundary package."
+);
+journalBoundaryPackage.dependencies = [
+  ...(journalBoundaryPackage.dependencies ?? []),
+  {
+    name: "rusqlite",
+    path: null,
+    kind: null
+  }
+];
+expectThrow(
+  () =>
+    buildProductionDependencyGraph({
+      metadata: forbiddenExternalDependencyMetadata,
+      policy: productionModulePolicy
+    }),
+  /unapproved external dependency rusqlite/,
+  "Production dependency graph accepted an unapproved external Cargo dependency"
+);
 const productionDependencyViolations = inspectDependencyGraph({
   graph: productionDependencyGraph,
   policy: dependencyGraphPolicy
@@ -1074,15 +1122,65 @@ assert(
     .map((entry) => `${entry.guardId}:${entry.message}`)
     .join(", ")}`
 );
+const bridgeNode = productionDependencyGraph.nodes.find((node) =>
+  node.tags.includes("ADOBE_BRIDGE")
+);
+const journalOwnerNode = productionDependencyGraph.nodes.find((node) =>
+  node.tags.includes("JOURNAL_STORE_OWNER_BOUNDARY")
+);
+assert(
+  bridgeNode && journalOwnerNode,
+  "D4 Journal dependency negative probe requires Bridge and Journal owner nodes."
+);
+const bridgeJournalDependencyGraph = clone(productionDependencyGraph);
+bridgeJournalDependencyGraph.edges.push({
+  from: bridgeNode.id,
+  to: journalOwnerNode.id,
+  kind: "DEPENDS_ON"
+});
+const bridgeJournalViolations = inspectDependencyGraph({
+  graph: bridgeJournalDependencyGraph,
+  policy: dependencyGraphPolicy
+});
+assert(
+  bridgeJournalViolations.some((entry) => entry.guardId === "D4"),
+  "D4 accepted an Adobe Bridge dependency on the Journal owner boundary."
+);
 const productionDomainNodes = productionDependencyGraph.nodes.filter((node) =>
   node.tags.includes("DOMAIN")
 );
 const productionApplicationNodes = productionDependencyGraph.nodes.filter((node) =>
   node.tags.includes("APPLICATION")
 );
+const productionJournalOwnerNodes = productionDependencyGraph.nodes.filter((node) =>
+  node.tags.includes("JOURNAL_STORE_OWNER_BOUNDARY")
+);
+const productionBridgeNodes = productionDependencyGraph.nodes.filter((node) =>
+  node.tags.includes("ADOBE_BRIDGE")
+);
+const productionAdapterNodes = productionDependencyGraph.nodes.filter((node) =>
+  node.tags.includes("ADAPTER")
+);
+const productionAdapterIds = new Set(
+  productionAdapterNodes.map((node) => node.adapterId).filter(Boolean)
+);
 assert(
   productionDomainNodes.length > 0 && productionApplicationNodes.length > 0,
   "Production dependency graph must contain Domain and Application nodes."
+);
+assert(
+  productionJournalOwnerNodes.length === 1 &&
+    productionJournalOwnerNodes[0].processId === "P2",
+  "D3 requires exactly one P2 Journal owner boundary in the production graph."
+);
+assert(
+  productionBridgeNodes.length > 0,
+  "D4 requires an Adobe Bridge boundary in the production graph."
+);
+assert(
+  productionAdapterNodes.length >= 2 &&
+    productionAdapterIds.size === productionAdapterNodes.length,
+  "D5-D6 require multiple production Adapter boundaries with unique adapterId values."
 );
 
 const generatedBrowserBundle = fromRoot(
@@ -1192,30 +1290,20 @@ const candidateGuardResults = {
       `${clientSourceFiles.length} React source files and package dependencies pass the formal frontend allowlist; Adapter and Bridge negative vectors are rejected.`
   },
   D3: {
-    status: "ABSENCE_VERIFIED",
-    detail:
-      "The generic dependency graph guard enforces P2 JournalStore ownership and rejects Model Worker Journal writes, but the production implementation does not exist yet."
+    status: "PASSED",
+    detail: `${productionJournalOwnerNodes.length} source-derived P2 Journal owner boundary passes ownership and Model Worker write guards; no persistence implementation is claimed.`
   },
   D4: {
-    status: presentBridgeRoots.length === 0 ? "ABSENCE_VERIFIED" : "PARTIAL",
-    detail:
-      presentBridgeRoots.length === 0
-        ? "The generic dependency graph guard rejects Bridge-to-database edges, but the Adobe Bridge production module does not exist yet."
-        : "Adobe Bridge exists; its discovered dependency graph is not wired into the generic guard yet."
+    status: "PASSED",
+    detail: `${productionBridgeNodes.length} source-derived Adobe Bridge boundary passes the database and Journal dependency guard without Adobe runtime code.`
   },
   D5: {
-    status: presentAdapterRoots.length === 0 ? "ABSENCE_VERIFIED" : "PARTIAL",
-    detail:
-      presentAdapterRoots.length === 0
-        ? "The generic dependency graph guard rejects Adapter-to-UI/ViewModel edges, but production Adapter modules do not exist yet."
-        : "Adapter modules exist; their discovered dependency graph is not wired into the generic guard yet."
+    status: "PASSED",
+    detail: `${productionAdapterNodes.length} source-derived Adapter boundaries pass the UI and ViewModel reverse-dependency guard.`
   },
   D6: {
-    status: presentAdapterRoots.length === 0 ? "ABSENCE_VERIFIED" : "PARTIAL",
-    detail:
-      presentAdapterRoots.length === 0
-        ? "The generic dependency graph guard rejects cross-Adapter internal dependencies, but multiple production Adapter modules do not exist yet."
-        : "Adapter modules exist; their discovered cross-Adapter graph is not wired into the generic guard yet."
+    status: "PASSED",
+    detail: `${productionAdapterIds.size} uniquely identified source-derived Adapter boundaries have no cross-Adapter implementation dependency.`
   },
   D7: {
     status: "PASSED",
@@ -1288,7 +1376,7 @@ console.log(
       fixtureCount: fixturePaths.length,
       candidateGuardResults,
       gateDConclusion:
-        "NOT_PASSED: D1 production dependency evidence passes, while D3-D6 production evidence and formal Gate D review/freeze evidence remain."
+        "NOT_PASSED: D1-D10 automated candidate evidence passes; Gate C acceptance, formal Gate D review, approval, and contract freeze remain."
     },
     null,
     2

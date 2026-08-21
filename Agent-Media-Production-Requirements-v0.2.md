@@ -1933,7 +1933,10 @@ S9 通过条件：
 - 完成整体结构、页面地图、状态矩阵和 UI-first 流程。
 - 完成低保真、高保真和 Mock 原型评审。
 - 建立 `contracts/`、错误码目录、权限矩阵、canonicalization 测试向量、Fixture Catalog 和 ADR。
-- 允许实现无外部 IO 的 Rust Domain/Application/Policy 纯逻辑与浏览器契约沙盒；禁止桌面宿主、真实 Adapter、Adobe 插件、数据库和真实模型/API 接入。
+- 允许实现无外部 IO 的 Rust Domain/Application/Policy 纯逻辑、浏览器契约
+  沙盒，以及 ADR-017 定义的 D3-D6 structural boundary；boundary 只提供
+  marker、Port 约束、源码依赖图和架构测试，不构成真实 Adapter。禁止桌面
+  宿主、Adobe 插件、数据库、文件系统、网络和真实模型/API 接入。
 - 冻结 Tier-1：权限矩阵、Command/Event/Error/ViewModel、Task State、Plan 能力无关部分、operation journal 契约和 CapabilityDescriptor 元模型。
 
 ### M0B UI 后技术验证
@@ -2217,6 +2220,20 @@ ADR 的提出、影响分析、评审、批准和跨文档同步规则由项目�
 
 ## 41. 下一步
 
-Gate A 与 M0A-04 已完成；M0A-06 高保真关键页与 M0A-07 Fixture 设计处于评审，M0A-08 已建立 `PRE_FREEZE` 候选契约、97 份 Fixture、真实纯函数 Policy Kernel、Mock Adapter 和依赖受限的浏览器契约沙盒。ADR-016 已确定 Pi Agent Core 为唯一 Agent 引擎，[Pi Agent Core Windows Spike](./docs/spikes/Pi-Agent-Core-Windows-v0.1.md) 已在隔离目录通过工具调用、事件流、取消、幂等和进程清理验证，但不构成生产能力。Premiere、AE 与编辑上下文 Spike 设计继续保留为后置轨道。当前仍不创建桌面宿主、真实 Adapter、Adobe 插件、数据库、真实模型服务或外部 API 接入。
+Gate A 与 M0A-04 已完成；M0A-06 高保真关键页与 M0A-07 Fixture 设计处于评审，
+M0A-08 已建立 `PRE_FREEZE` 候选契约、97 份 Fixture、真实纯函数 Policy
+Kernel、Mock Adapter 和依赖受限的浏览器契约沙盒。ADR-016 已确定 Pi Agent
+Core 为唯一 Agent 引擎，Pi Windows Spike 已通过但不构成生产能力。ADR-017
+进一步允许 D3-D6 零 IO structural boundary 与素材 Domain/Ports/Application
+纯逻辑；素材描述绑定来源 ID，Asset Context 绑定 Projection revision 与 digest，
+虚拟整理提案只能引用该上下文内素材，确认必须携带审批人和匹配 digest 的审批
+证据。D1-D10 自动候选证据已通过。Premiere、AE 与编辑上下文 Spike 设计
+继续保留为后置轨道。当前仍不创建桌面宿主、具备外部 IO 的真实 Adapter、
+Adobe 插件、数据库、真实模型服务或外部 API 接入。
 
-下一步先完成 M0A-09 与 Gate D，再实现 Core Host/Policy/Journal 基础、素材导入与索引、搜索与 Asset Context Package、Pi Agent Core 类型化素材工具、虚拟整理提案、用户确认、Journal 和 Projection 的首个垂直切片。Adobe S1A/S1B、S2A/S2B、S3 与 S9 进入后置能力轨道；Observation 子门禁未通过时不得启动对应 Adobe Mutation。人物身份、自适应采样和 NG 模型仍需数据集 Spike；未经评测不得写成“可靠自动识别”或“全自动剪辑”的发布承诺。
+下一步完成 M0A-06 Gate C 正式接受、Gate D 评审与 Tier-1 冻结，再把现有
+素材 typed facade 接入素材导入/索引、Projection、Pi Agent Core 生产进程和
+UI 真实状态，形成虚拟整理提案、用户确认、Journal 与 Projection 的首个垂直
+切片。Adobe S1A/S1B、S2A/S2B、S3 与 S9 进入后置能力轨道；Observation
+子门禁未通过时不得启动对应 Adobe Mutation。人物身份、自适应采样和 NG 模型
+仍需数据集 Spike；未经评测不得写成“可靠自动识别”或“全自动剪辑”的发布承诺。

@@ -3,6 +3,17 @@
 version = 4
 
 [[package]]
+name = "shadowstudio-adobe-bridge-boundary"
+version = "0.1.0"
+
+[[package]]
+name = "shadowstudio-agent-runtime-adapter-boundary"
+version = "0.1.0"
+dependencies = [
+ "shadowstudio-ports",
+]
+
+[[package]]
 name = "shadowstudio-app-core"
 version = "0.1.0"
 dependencies = [
@@ -11,8 +22,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "shadowstudio-asset-source-adapter-boundary"
+version = "0.1.0"
+dependencies = [
+ "shadowstudio-ports",
+]
+
+[[package]]
 name = "shadowstudio-domain-kernel"
 version = "0.1.0"
+
+[[package]]
+name = "shadowstudio-journal-boundary"
+version = "0.1.0"
+dependencies = [
+ "shadowstudio-ports",
+]
 
 [[package]]
 name = "shadowstudio-ports"

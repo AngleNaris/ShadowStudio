@@ -1,5 +1,13 @@
 use shadowstudio_domain_kernel::{DomainEvent, ProjectId, Revision};
 
+mod asset;
+
+pub use asset::{
+    AssetContextPackage, AssetOrganizationAgent, AssetProjectionQuery, AssetProjectionSlice,
+    AssetSearchQuery, AssetSourcePort, OrganizationProposalQuery, OrganizationProposalState,
+    OrganizationProposalStatus,
+};
+
 pub trait JournalStore {
     type Error;
 

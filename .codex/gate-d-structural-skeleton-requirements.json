@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "goal": "落实用户批准的 Gate D 方案 A：允许 PRE_FREEZE 阶段建立仅用于 D3-D6 真实源码依赖图证据的零 IO 结构骨架，并实现素材 Agent 首个可调用的 Rust Domain、Ports 与 Application 纯逻辑边界。",
+  "confirmedScope": [
+    "更新权威需求、整体结构、项目计划、README、ADR 与变更记录，明确 evidence-only structural skeleton 的含义和限制。",
+    "建立 Journal owner、Adobe Bridge、Asset Source Adapter 和 Agent Runtime Adapter 的零 IO Rust 边界 crate，使 D3-D6 能基于 Cargo 真实源码依赖图验证。",
+    "在 domain-kernel、ports 与 app-core 中增加素材标识、素材描述、虚拟整理提案、类型化查询/Agent Port 和 Journal 命令处理纯逻辑。",
+    "扩展生产模块策略、Cargo 依赖图发现、候选验证与候选基线生成，使 D3-D6 只有在结构节点、依赖方向和负例守卫同时通过时标记 PASSED。",
+    "新增 EV-M0A-09-004，记录结构骨架、依赖图、正反例、素材核心测试和零真实 IO 证据。",
+    "Gate D 继续保持 PRE_FREEZE / NOT_READY，Gate C、正式 Gate D 评审、批准人与 reviewedAt 继续由人工完成。"
+  ],
+  "excludedScope": [
+    "不实现文件系统扫描、素材物理路径访问、文件移动、重命名或删除。",
+    "不实现 SQLite、JournalStore 具体持久化、Projection 数据库或缓存。",
+    "不启动 Pi Agent Core 生产进程，不接真实模型、网络 Provider、API key 或 IPC。",
+    "不实现 Premiere、After Effects、UXP、ExtendScript、CEP 或任何 Adobe 调用。",
+    "不修改 React UI、Mock Fixture 交互或浏览器视觉样式。",
+    "不把结构骨架声明为可运行 Adapter、产品能力、Gate D 冻结或正式评审通过。",
+    "不修改历史 EV-M0A-09-001、EV-M0A-09-002 或 EV-M0A-09-003 的既有结论。"
+  ],
+  "technicalDecisions": [
+    "四个结构边界 crate 使用显式 boundary 命名，并且只包含 marker、协议值类型或对正式 Port 的类型约束，不执行外部 IO。",
+    "D3 使用 P2 Journal owner boundary 证明所有权位置；真实 JournalStore 实现未来仍必须位于 P2，并单独通过实现期验证。",
+    "D4 使用 P4 Adobe Bridge boundary 节点证明 Bridge 依赖图受守卫约束，但不包含 Adobe SDK 或宿主调用。",
+    "D5/D6 使用 asset-source 与 agent-runtime 两个独立 Adapter boundary 节点；两者只依赖 Domain/Ports，不依赖 UI/ViewModel，也不互相依赖。",
+    "素材虚拟整理只产生提案与确认事件，物理文件变更恒为 false，用户批准恒为必需。",
+    "Pi Agent 后续只能实现 AssetOrganizationAgent Port 并通过 typed Application facade 工作，不能直接写 Journal 或领域状态。",
+    "生产依赖图继续由 Cargo metadata 和受控 module policy 确定性派生，不维护手写通过图。"
+  ],
+  "defaults": [
+    "素材持续时间使用整数微秒，不引入 timecode、frame index、ticks 或 fps 到 Domain/Ports/Application。",
+    "本轮测试使用内存 Fake Port，仅用于单元测试，不成为生产 Adapter。",
+    "候选基线 openGates 在 D3-D6 自动证据通过后只保留 Gate C 与正式 Gate D 评审。",
+    "新增代码标识使用 ASCII，文档与代码使用 UTF-8 无 BOM。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标平台保持 Windows 11 x64；Rust workspace 与 Node 验证脚本在当前原生 Windows 环境执行。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围包含 Gate D 结构证据和素材核心纯逻辑边界，不包含真实 IO、UI 接线或运行时装配。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "Rust Core 保持领域与 Journal 权威；Cargo metadata 提供生产图；Pi Agent Core 仍是后续唯一 Agent runtime。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "只定义事件与 Port，不创建数据库、文件索引或 JournalStore 持久化实现。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "本轮为结构和纯逻辑边界，不建立 IO 吞吐或模型延迟承诺。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "保留既有候选契约生命周期、React Mock 客户端和 Pi Spike 隔离边界；新增 Rust API 为向前增量。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "禁止文件系统、网络、数据库、Adobe 与模型依赖；依赖图和负例向量自动阻断越界。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "权威文档明确结构骨架只用于 Gate D D3-D6 源码图证据，不构成真实 Adapter 或产品运行时。",
+      "required": true,
+      "method": "manual"
+    },
+    {
+      "id": "AC-2",
+      "description": "Cargo 真实生产图包含 P2 Journal owner、P4 Adobe Bridge boundary 和两个互不依赖的 Adapter boundary，D3-D6 守卫自动返回 PASSED。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "素材 Domain/Ports/Application API 可以注册素材、编译查询上下文、记录虚拟整理提案并确认提案，且所有状态变更经 JournalStore Port。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "虚拟整理提案恒不产生物理文件变更并恒需用户批准；类型和测试中不存在路径、SQLite、网络、模型或 Adobe 能力。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "cargo fmt、cargo test、verify:core、verify:tier1:candidate 与既有客户端构建通过；Gate D readiness 仍以 Gate C、正式评审、批准和未冻结状态返回 NOT_READY。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-6",
+      "description": "新增 EV-M0A-09-004 记录可复现命令、结果、候选基线摘要和未关闭人工门禁。",
+      "required": true,
+      "method": "hybrid"
+    }
+  ]
+}

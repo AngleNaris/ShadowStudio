@@ -439,7 +439,7 @@ v0.1 的 8 条禁止只有人工评审兜底。本版为每条指定可执行检
 | --- | --- | --- |
 | D1 | Domain 依赖 UI 或具体运行时 | 工作区依赖图检查 |
 | D2 | UI 直接依赖 Adapter | 前端依赖白名单 |
-| D3 | Model Worker 写入 Journal | `JournalStore` 实现仅存在于 P2 crate |
+| D3 | Model Worker 写入 Journal | `JournalStore` owner/实现边界仅存在于 P2 crate |
 | D4 | Adobe Bridge 直接修改本地数据库 | Bridge crate 依赖白名单 |
 | D5 | Adapter 反向控制 UI | Adapter 不得依赖 Contracts 的 ViewModel 子集 |
 | D6 | 不同 Adapter 共享内部实现类型 | 跨 Adapter crate 依赖为空 |
@@ -640,7 +640,11 @@ Actor、Subject、Command ID、Correlation ID、Before/After 摘要、权限结�
 
 ## 9. 目标工程结构
 
-下列目录是目标工程结构。当前已经建立 `contracts/`、`fixtures/`、`docs/` 与 `apps/contract-sandbox/` 候选实现；`crates/`、桌面应用、Worker、Bridge 和真实 Adapter 尚未创建。
+下列目录是目标工程结构。当前已经建立 `contracts/`、`fixtures/`、`docs/`、
+`apps/contract-sandbox/`，以及 7-crate Rust workspace。现有 `domain-kernel`、
+`ports`、`app-core` 和四个 `*-boundary` crate 只提供素材纯逻辑与 Gate D
+源码图证据；桌面应用、Worker、真实 Bridge、持久化和具备外部 IO 的 Adapter
+仍未创建。
 
 ```text
 /
@@ -937,6 +941,9 @@ UI 信息架构、页面地图、左侧资源树、中央工作区视图、右�
 
 - Schema 校验、canonicalization 一致性、权限穷举、依赖守卫 D1 至 D10 全部通过。
 - Mock 与 Real Adapter 的替换边界清楚。
+- D3 至 D6 可由 ADR-017 定义的零 IO 结构骨架提供源码图证据；这只关闭结构
+  守卫，不代表 Journal 持久化、Adobe、模型或真实 Adapter 可用。
+- Gate C 接受、正式 Gate D 评审、批准人与冻结状态仍必须独立完成。
 
 ### Gate E Tier-2 契约冻结（M0B 后）
 
@@ -985,14 +992,15 @@ ADR-008 因 ADR-001 的壳解耦决策，不再阻塞架构，可安全推迟到
 
 ## 15. 真实功能接入顺序
 
-Tier-1 冻结后即可开始素材 Agent 功能实现；Adobe 写能力继续等待对应
-Observation Spike 与 Tier-2 冻结。
+Tier-1 冻结前允许实现无外部 IO 的素材 Domain/Application 纯逻辑和 ADR-017
+结构骨架。Tier-1 冻结后接入素材 IO、Projection、Pi 生产进程与 UI 真实状态；
+Adobe 写能力继续等待对应 Observation Spike 与 Tier-2 冻结。
 
 1. Core Host 装配与基础 IPC。
 2. Project、Settings 与 Permission。
 3. Journal、Projection、Task 与 Audit。
 4. 本地文件、SQLite 与素材索引。
-5. Pi Agent Core Node runtime 与类型化 Command/Query facade。
+5. Pi Agent Core Node runtime 接入已冻结的类型化 Command/Query facade。
 6. 搜索、素材浏览与 Asset Context Package。
 7. 虚拟集合/标签提案、用户确认、Journal 与 Projection 闭环。
 8. ASR、NG、人物、声纹与 Active Speaker 分析 Provider。
@@ -1060,7 +1068,7 @@ Mock Contract Test
 **不交付**：
 
 - 桌面宿主工程。
-- 真实 Adapter。
+- 具备外部 IO 或宿主能力的真实 Adapter；ADR-017 零 IO boundary 不在此列。
 - Adobe 插件。
 - 数据库。
 - 模型。
@@ -1078,7 +1086,15 @@ Gate A 已通过，M0A-04 已获评审接受；M0A-06 高保真关键页、M0A-0
 6. S1A Premiere 与 S2A AE Observation 的 `DESIGN_ONLY / NOT_STARTED` Spike 设计。
 7. Canonical 世界模型、Context Package、关系型批注与 Patch 闭环的 `DESIGN_BASELINE / NOT_IMPLEMENTED` 规范。
 8. Pi Agent Core 0.84.2 Windows 隔离 Spike 的工具调用、事件流、取消、幂等与进程清理证据。
+9. ADR-017 零 IO D3-D6 结构骨架与素材 Domain/Ports/Application 纯逻辑。
 
-下一步评审 M0A-06/M0A-07/M0A-08，并由 M0A-09 补齐 D1-D10 守卫、canonicalization 向量和 Gate D 冻结证据。随后先实现 Rust Core 基础、素材索引、搜索、Asset Context Package 与 Pi 类型化素材工具的首个垂直切片。当前候选契约仍为 `PRE_FREEZE`；Pi Spike 不属于生产能力，真实素材服务、Adobe Adapter、桌面宿主、数据库和模型 Provider 尚未创建。
+M0A-09 已通过 D1-D10 自动候选证据，并建立素材 Domain/Ports/Application
+纯逻辑与 D3-D6 零 IO boundary。下一步完成 M0A-06 Gate C 正式接受、Gate D
+评审与冻结；随后接入素材索引、Projection、Pi 类型化素材工具和 UI 真实状态。
+当前候选契约仍为 `PRE_FREEZE`；Pi Spike 与结构 boundary 不属于外部能力，
+真实素材 IO、Adobe Adapter、桌面宿主、数据库和模型 Provider 尚未创建。
 
-以上属于 M0A 与隔离的 Pi 选型验证。Tier-1 契约冻结前不开始生产功能开发；Gate D 后按第 15 节先交付素材 Agent。Adobe M0B 按 S1A → S1B、S2A → S2B、S3 与 S9 执行，但不再阻塞素材 Agent 首个闭环。
+以上属于 M0A、素材核心纯逻辑与隔离的 Pi 选型验证。Tier-1 契约冻结前不接
+真实 IO、Pi 生产进程或 UI 业务状态；Gate D 后按第 15 节先交付素材 Agent。
+Adobe M0B 按 S1A → S1B、S2A → S2B、S3 与 S9 执行，但不再阻塞素材
+Agent 首个闭环。
