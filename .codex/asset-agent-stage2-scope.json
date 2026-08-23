@@ -1,0 +1,48 @@
+{
+  "include": [
+    ".codex/asset-agent-stage2-*.json",
+    ".codex/asset-agent-stage2-*.md",
+    "Cargo.lock",
+    "crates/agent-runtime-adapter-boundary/**",
+    "services/pi-agent-core/**",
+    "scripts/architecture/production-module-policy.json",
+    "package.json",
+    "apps/client/src/data.ts",
+    "apps/client/src/projection/**",
+    "apps/client/src/main.tsx",
+    "apps/client/src/App.tsx",
+    "apps/client/src/components/AgentPanel.tsx",
+    "apps/client/src/components/InspectorPanel.tsx",
+    "apps/client/src/components/MediaWorkspace.tsx",
+    "apps/client/src/components/ProjectPanel.tsx",
+    "apps/client/src/components/SourceMonitor.tsx",
+    "apps/client/tests/**",
+    "docs/verification/EV-PA0-05-*.md",
+    "verification.md"
+  ],
+  "exclude": [
+    "spikes/**",
+    "crates/domain-kernel/**",
+    "crates/ports/**",
+    "crates/app-core/**",
+    "crates/journal-boundary/**",
+    "crates/asset-source-adapter-boundary/**",
+    "crates/adobe-bridge-boundary/**",
+    "contracts/schemas/**",
+    "contracts/enums/**",
+    "contracts/fixtures/**",
+    "contracts/generated/**",
+    "contracts/baselines/**",
+    "contracts/contract-manifest.json",
+    "fixtures/**",
+    "docs/archive/**"
+  ],
+  "modules": [
+    "pi-agent-production-service",
+    "rust-agent-runtime-adapter",
+    "typed-agent-ipc",
+    "react-projection-provider",
+    "client-projection-readback",
+    "verification"
+  ]
+}

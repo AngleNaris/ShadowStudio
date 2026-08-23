@@ -13,13 +13,14 @@
     "verify:tier1:candidate": "node scripts/verify-tier1-candidate.mjs",
     "verify:gate-d:tests": "node --test scripts/tests/verify-gate-d-readiness.test.mjs",
     "verify:gate-d:readiness": "node scripts/verify-gate-d-readiness.mjs",
+    "verify:pi-agent": "npm --prefix services/pi-agent-core run verify",
     "dev:client": "npm --prefix apps/client run dev",
     "typecheck:client": "npm --prefix apps/client run typecheck",
     "build:client": "npm --prefix apps/client run build",
     "setup:client:browser": "npm --prefix apps/client run test:e2e:install",
     "verify:client:browser": "npm --prefix apps/client run test:e2e",
     "test": "npm run build:contracts && npm run build:sandbox && npm run verify:core && npm run build:baseline && npm run verify:sandbox && npm run verify:tier1:candidate && npm run verify:gate-d:tests",
-    "verify:all": "npm test && npm run verify:gate-d:readiness && npm run build:client"
+    "verify:all": "npm test && npm run verify:gate-d:readiness && npm run verify:pi-agent && npm run build:client"
   },
   "devDependencies": {
     "ajv": "^8.20.0"

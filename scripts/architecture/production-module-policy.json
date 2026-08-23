@@ -53,7 +53,10 @@
       "manifestPath": "crates/agent-runtime-adapter-boundary/Cargo.toml",
       "role": "AGENT_RUNTIME_ADAPTER_BOUNDARY",
       "adapterId": "agent-runtime",
-      "allowedExternalDependencies": []
+      "allowedExternalDependencies": [
+        "serde",
+        "serde_json"
+      ]
     }
   ]
 }

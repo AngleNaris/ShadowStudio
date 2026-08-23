@@ -1,0 +1,222 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  ASSETS,
+  BINS,
+  CHAT_HISTORY,
+  DEFAULT_USER_BINS,
+  EVIDENCE,
+  INITIAL_POSITIONS,
+  SMART_BINS,
+  type Asset,
+  type BinNode,
+  type Evidence,
+} from '../data';
+
+export type ProjectionStatus = 'fixture' | 'loading' | 'host' | 'degraded';
+
+export interface AssetProjectionSnapshot {
+  schemaVersion: 1;
+  revision: number;
+  contextDigest: string;
+  assets: Asset[];
+  bins: BinNode[];
+  smartBins: BinNode[];
+  defaultUserBins: BinNode[];
+  evidence: Record<string, Evidence[]>;
+  chatHistory: string[];
+  initialPositions: Record<string, { x: number; y: number; z: number }>;
+}
+
+interface AssetProjectionContextValue extends AssetProjectionSnapshot {
+  status: ProjectionStatus;
+  error: string | null;
+}
+
+interface ProjectionBridge {
+  read(): Promise<unknown>;
+}
+
+declare global {
+  interface Window {
+    shadowStudio?: {
+      projection?: ProjectionBridge;
+    };
+  }
+}
+
+export const FIXTURE_PROJECTION: AssetProjectionSnapshot = {
+  schemaVersion: 1,
+  revision: 0,
+  contextDigest: 'fixture:asset-projection-v1',
+  assets: ASSETS,
+  bins: BINS,
+  smartBins: SMART_BINS,
+  defaultUserBins: DEFAULT_USER_BINS,
+  evidence: EVIDENCE,
+  chatHistory: CHAT_HISTORY,
+  initialPositions: INITIAL_POSITIONS,
+};
+
+const ProjectionContext = createContext<AssetProjectionContextValue | null>(null);
+const ASSET_TYPES = new Set(['视频', '音频', '图片', '文档']);
+const ASSET_STATUSES = new Set(['已分析', '待分析', '离线']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isAsset(value: unknown): value is Asset {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    ASSET_TYPES.has(String(value.type)) &&
+    typeof value.duration === 'number' &&
+    typeof value.size === 'string' &&
+    typeof value.resolution === 'string' &&
+    isStringArray(value.bins) &&
+    typeof value.ng === 'number' &&
+    isStringArray(value.people) &&
+    typeof value.source === 'string' &&
+    typeof value.updated === 'string' &&
+    ASSET_STATUSES.has(String(value.status)) &&
+    (value.media === undefined || typeof value.media === 'string')
+  );
+}
+
+function isBin(value: unknown): value is BinNode {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.label === 'string' &&
+    isStringArray(value.assetIds)
+  );
+}
+
+function isEvidence(value: unknown): value is Evidence {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.id === 'string' &&
+    typeof value.title === 'string' &&
+    typeof value.detail === 'string' &&
+    ['quality', 'person', 'transcript', 'review'].includes(String(value.lane)) &&
+    ['warn', 'info', 'accent', 'success'].includes(String(value.tone)) &&
+    typeof value.start === 'number' &&
+    typeof value.end === 'number' &&
+    typeof value.confidence === 'number'
+  );
+}
+
+function isEvidenceMap(value: unknown): value is Record<string, Evidence[]> {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (entries) => Array.isArray(entries) && entries.every(isEvidence),
+    )
+  );
+}
+
+function isPositionMap(
+  value: unknown,
+): value is Record<string, { x: number; y: number; z: number }> {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (position) =>
+        isRecord(position) &&
+        typeof position.x === 'number' &&
+        typeof position.y === 'number' &&
+        typeof position.z === 'number',
+    )
+  );
+}
+
+function parseProjectionSnapshot(value: unknown): AssetProjectionSnapshot {
+  if (!isRecord(value)) throw new Error('Projection snapshot must be an object.');
+  if (
+    value.schemaVersion !== 1 ||
+    !Number.isSafeInteger(value.revision) ||
+    Number(value.revision) < 0 ||
+    typeof value.contextDigest !== 'string' ||
+    !Array.isArray(value.assets) ||
+    !value.assets.every(isAsset) ||
+    !Array.isArray(value.bins) ||
+    !value.bins.every(isBin) ||
+    !Array.isArray(value.smartBins) ||
+    !value.smartBins.every(isBin) ||
+    !Array.isArray(value.defaultUserBins) ||
+    !value.defaultUserBins.every(isBin) ||
+    !isEvidenceMap(value.evidence) ||
+    !isStringArray(value.chatHistory) ||
+    !isPositionMap(value.initialPositions)
+  ) {
+    throw new Error('Projection snapshot did not match the client ViewModel contract.');
+  }
+  const assetIds = new Set(value.assets.map((asset) => asset.id));
+  if (assetIds.size !== value.assets.length) {
+    throw new Error('Projection snapshot contains duplicate asset ids.');
+  }
+  return value as unknown as AssetProjectionSnapshot;
+}
+
+export function AssetProjectionProvider({ children }: { children: ReactNode }) {
+  const bridge = window.shadowStudio?.projection;
+  const [snapshot, setSnapshot] = useState(FIXTURE_PROJECTION);
+  const [status, setStatus] = useState<ProjectionStatus>(
+    bridge ? 'loading' : 'fixture',
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!bridge) return;
+    let active = true;
+    setStatus('loading');
+    setError(null);
+    void bridge
+      .read()
+      .then(parseProjectionSnapshot)
+      .then((next) => {
+        if (!active) return;
+        setSnapshot(next);
+        setStatus('host');
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        setStatus('degraded');
+        setError(reason instanceof Error ? reason.message : String(reason));
+      });
+    return () => {
+      active = false;
+    };
+  }, [bridge]);
+
+  const value = useMemo(
+    () => ({ ...snapshot, status, error }),
+    [error, snapshot, status],
+  );
+
+  return (
+    <ProjectionContext.Provider value={value}>
+      {children}
+    </ProjectionContext.Provider>
+  );
+}
+
+export function useAssetProjection() {
+  const context = useContext(ProjectionContext);
+  if (!context) {
+    throw new Error('useAssetProjection must be used within AssetProjectionProvider.');
+  }
+  return context;
+}

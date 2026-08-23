@@ -13,13 +13,8 @@ import {
   Video,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ASSETS,
-  BINS,
-  SMART_BINS,
-  type Asset,
-  type BinNode,
-} from '../data';
+import { type Asset, type BinNode } from '../data';
+import { useAssetProjection } from '../projection/AssetProjectionProvider';
 import { PanelHeader, ToolButton } from './Controls';
 
 interface ProjectPanelProps {
@@ -51,6 +46,7 @@ export default function ProjectPanel({
   userBins,
   onCreateUserBin,
 }: ProjectPanelProps) {
+  const { assets, bins, smartBins } = useAssetProjection();
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState(
     () =>
@@ -67,8 +63,8 @@ export default function ProjectPanel({
   const normalized = search.trim().toLocaleLowerCase();
   const groups = useMemo<TreeGroup[]>(
     () => [
-      { id: 'group-project', label: '项目文件夹', bins: BINS, icon: Folder },
-      { id: 'group-smart', label: '智能素材箱', bins: SMART_BINS, icon: Sparkles },
+      { id: 'group-project', label: '项目文件夹', bins, icon: Folder },
+      { id: 'group-smart', label: '智能素材箱', bins: smartBins, icon: Sparkles },
       {
         id: 'group-user',
         label: '用户自定义素材箱',
@@ -76,7 +72,7 @@ export default function ProjectPanel({
         icon: Library,
       },
     ],
-    [userBins],
+    [bins, smartBins, userBins],
   );
   const visibleGroups = useMemo(
     () =>
@@ -90,7 +86,7 @@ export default function ProjectPanel({
               const binMatches =
                 Boolean(normalized) &&
                 bin.label.toLocaleLowerCase().includes(normalized);
-              const assets = ASSETS.filter((asset) => {
+              const binAssets = assets.filter((asset) => {
                 if (!bin.assetIds.includes(asset.id)) return false;
                 return (
                   !normalized ||
@@ -99,7 +95,7 @@ export default function ProjectPanel({
                   asset.name.toLocaleLowerCase().includes(normalized)
                 );
               });
-              return { ...bin, assets };
+              return { ...bin, assets: binAssets };
             })
             .filter(
               (bin) =>
@@ -116,7 +112,7 @@ export default function ProjectPanel({
             group.label.toLocaleLowerCase().includes(normalized) ||
             group.bins.length > 0,
         ),
-    [groups, normalized],
+    [assets, groups, normalized],
   );
 
   useEffect(() => {
@@ -177,7 +173,7 @@ export default function ProjectPanel({
         <div className="project-root">
           <Folder size={14} />
           <span>纪录片《城与人》</span>
-          <small>{ASSETS.length}</small>
+          <small>{assets.length}</small>
         </div>
 
         {visibleGroups.map((group) => {

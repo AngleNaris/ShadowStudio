@@ -9,7 +9,8 @@ import {
   SkipForward,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ASSETS, EVIDENCE, type Asset } from '../data';
+import { type Asset } from '../data';
+import { useAssetProjection } from '../projection/AssetProjectionProvider';
 import { PanelHeader, ToolButton } from './Controls';
 
 interface SourceMonitorProps {
@@ -57,6 +58,7 @@ export default function SourceMonitor({
   onPositionChange,
   onToast,
 }: SourceMonitorProps) {
+  const { assets, evidence: evidenceByAsset } = useAssetProjection();
   const [playing, setPlaying] = useState(false);
   const [proxy, setProxy] = useState(true);
   const [isScrubbing, setIsScrubbing] = useState(false);
@@ -75,15 +77,18 @@ export default function SourceMonitor({
   const positionRef = useRef(position);
   positionRef.current = position;
 
-  const evidence = useMemo(() => (asset ? EVIDENCE[asset.id] ?? [] : []), [asset]);
+  const evidence = useMemo(
+    () => (asset ? evidenceByAsset[asset.id] ?? [] : []),
+    [asset, evidenceByAsset],
+  );
   const stripAssets = useMemo(
     () =>
       asset
-        ? [asset, ...ASSETS.filter((candidate) => candidate.id !== asset.id && candidate.media)]
+        ? [asset, ...assets.filter((candidate) => candidate.id !== asset.id && candidate.media)]
             .filter((candidate) => candidate.media)
             .slice(0, 5)
         : [],
-    [asset],
+    [asset, assets],
   );
   const marks: SourceMarks = asset
     ? marksByAsset[asset.id] ?? { in: null, out: null, markers: [], notes: [] }

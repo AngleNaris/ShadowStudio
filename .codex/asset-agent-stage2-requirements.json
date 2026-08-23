@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "goal": "完成素材 Agent 纵向切片第二阶段：将 Pi Agent Core 提升为由 Rust 监管的生产子进程，通过类型化 JSONL IPC 接收 Projection 派生的 Asset Context Package 并返回受策略约束的虚拟整理提案，同时让 React 从类型化 Projection Provider 读取业务数据，为后续桌面壳和真实模型 Provider 留出稳定接入点。",
+  "confirmedScope": [
+    "F-1 technical repository_fact：现有 Pi Spike 已验证 Agent loop、类型化工具、事件、幂等、取消和关闭，但仍使用内存素材与 faux Provider，生产 agent-runtime Adapter 只有零 IO 边界标记；本阶段新增独立生产 Pi service 并实现 Rust Adapter。",
+    "F-2 scope repository_fact：Rust app-core 已拥有 Projection 到 AssetContextPackage、AssetOrganizationAgent 安全校验、提案记录与确认的权威链；Pi 只接收序列化上下文并返回虚拟集合提案，不接触路径、SQLite、Journal 或物理文件。",
+    "F-3 acceptance repository_fact：当前 React 客户端仍直接读取 data.ts 静态常量且没有桌面壳；本阶段建立可由未来壳注入的类型化 Projection Provider，并保留确定性浏览器 fallback，不伪造现阶段不存在的 P1-P2 IPC。",
+    "新增 services/pi-agent-core 生产进程包，沿用锁定的 Pi Agent Core 0.84.2，以 JSONL stdio 处理 organize_assets、cancel 和 shutdown。",
+    "扩展 agent-runtime-adapter-boundary，使 Rust 负责子进程启动、请求关联、超时、响应验证、Domain 类型重建、关闭和异常清理，并实现 AssetOrganizationAgent。",
+    "Pi 的 inspect_asset_context 工具只能读取 Rust 随请求提供的 AssetContextPackage；propose_virtual_organization 只能产生 context-bound、virtual-only、requires-approval 的集合提案。",
+    "新增 React Projection Provider 与只读 host bridge facade；App、素材树、素材工作区、源监视器、检查器和 Agent 历史从 Provider 读取当前投影。",
+    "使用 Rust、Node 和 Playwright 自动化测试覆盖真实 Pi loop、跨语言 IPC、安全拒绝、生命周期清理、浏览器 fallback 和 host 注入投影回读。"
+  ],
+  "excludedScope": [
+    "不接入真实云模型 API、本地模型、API key、Credential Manager、网络 Provider 或模型选择 UI。",
+    "不创建 Tauri/Electron 桌面壳、Named Pipe、Windows ACL、Job Object 或 P1-P2 正式 IPC；React host bridge 仅定义只读 facade。",
+    "不修改 Pi Spike 及其既有证据，不把 Spike 目录作为生产依赖。",
+    "不修改 Tier-1 Schema、枚举、Fixture、生成绑定、冻结候选基线或 Gate D 审批元数据。",
+    "不实现 Premiere、After Effects、Adobe capabilityId、外部插件或任何 Adobe 写入。",
+    "不允许 Agent、React 或 Node service 读取任意文件系统路径、访问 SQLite、写 Journal，或移动、重命名、覆盖、删除物理素材。",
+    "不实现用户确认后的虚拟素材箱物化 UI、撤销、完整任务历史或多 Agent 并发调度。"
+  ],
+  "technicalDecisions": [
+    "Pi Agent Core 仍是唯一 Agent 引擎；不实现自研 turn loop、工具调度框架或第二引擎兼容层。",
+    "生产 Pi service 使用独立 package.json 与 lockfile，锁定 @earendil-works/pi-agent-core 和 @earendil-works/pi-ai 0.84.2；默认验证 Provider 为无网络、确定性的 faux Provider，真实 Provider 后续单独治理。",
+    "Rust Adapter 使用 serde 与 serde_json 定义私有、版本化 JSONL wire structs；该协议只服务 P2 内部受控子进程，不修改冻结 Tier-1 契约，也不冒充正式 P1-P2 IPC。",
+    "Rust Adapter 持有并串行化一个长生命周期 Pi 子进程；每个请求校验 protocolVersion、jobId、correlationId、idempotencyKey、结果类型、contextDigest、assetId 集合和虚拟只读不变量。",
+    "请求 idempotencyKey 由 contextDigest、projectionRevision 和查询文本稳定派生；同一上下文重试复用结果，不同 payload 复用键由 Pi host 拒绝。",
+    "超时、协议错误、EOF 或异常退出会使当前子进程失效并被精确终止；后续请求可重新启动新的受管进程。",
+    "React Projection Provider 是 Presentation 层只读数据入口；它优先调用 window.shadowStudio.projection.read()，无 host 时使用现有 deterministic fixture snapshot，读取失败时保留最后可用快照并公开 degraded 状态。",
+    "现有视觉、布局、交互和本地 UI 状态保持不变；本阶段只替换数据来源，不增加新视觉方向或 Adobe 控件。"
+  ],
+  "defaults": [
+    "Pi 请求默认超时 30 秒，测试可通过 Rust config 缩短；同一 Adapter 内请求串行执行。",
+    "生产 Pi host 最多缓存 128 个已完成幂等结果，并在收到 shutdown 后等待活动 Agent run 结束再退出。",
+    "一次 Asset Context Package 继续沿用 app-core 的 200 项上限；Node service 拒绝空上下文、重复 assetId 和超限 payload。",
+    "React host projection 只做结构校验和安全 fallback，不在前端复制 Domain、Policy 或提案安全规则。",
+    "本阶段不启动监听端口；测试只启动任务拥有的短生命周期 Node 子进程并在结束时复核退出。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标为 Windows 11 x64，Rust 必须使用隐藏窗口启动 Node 子进程并验证超时、关闭和精确进程清理。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围限于 Pi production service、Rust AssetOrganizationAgent Adapter、React Projection Provider 和对应自动化验证。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "沿用 Rust 1.97、Node 24、Pi Agent Core 0.84.2、React 18、TypeScript 和现有 Vite/MUI/Playwright 工具链。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "Rust Projection 和 Journal 继续是权威；Pi 只接收有界上下文副本，React 只读取 ViewModel snapshot，本阶段不新增持久化 Schema。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "首个生产 Adapter 以单进程串行请求和 30 秒有界超时换取确定性；并行队列与多模型吞吐后置。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "保持既有 AssetOrganizationAgent trait、app-core 安全校验和 UI 交互不变；冻结 Tier-1 契约与既有 Spike 保持不变。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "Pi 无路径、SQLite、Journal、Shell、Adobe 或物理文件工具；Rust 校验完整响应和 Domain 不变量，React bridge 只读并具备失败降级。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "services/pi-agent-core 使用真实 Pi Agent loop 和类型化工具处理 Rust 提供的 Asset Context Package，返回 context-bound、physicalFileChanges=false、requiresApproval=true 的虚拟集合提案，且无文件系统、SQLite、Shell、Adobe 或网络访问。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "Rust agent-runtime Adapter 实现 AssetOrganizationAgent，完成版本化 JSONL 请求、accepted/result 流、完整 envelope 校验、Domain 类型重建、稳定幂等键、超时失效和后续重启。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "真实跨语言集成测试证明 Projection 派生上下文进入 Pi、提案只引用上下文内素材，并继续通过 app-core request_organization_proposal 的安全校验；contextDigest 或未知 assetId 漂移会被拒绝。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "React 客户端的主要素材与 Agent 视图从类型化 Projection Provider 读取数据；无 host 时保持当前 deterministic UI，有 host 注入时页面显示注入投影，读取失败时进入可识别 degraded 状态且不丢失最后快照。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "Pi cancel、shutdown、EOF、超时和异常退出路径均不会遗留本任务启动的 Node 子进程；测试与最终验证后相关 PID 全部退出且没有新增监听端口。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-6",
+      "description": "冻结 Tier-1 契约、Fixture、生成绑定、候选基线和审批元数据保持不变，严格 Gate D readiness 继续为 READY/FROZEN，Adobe 和物理文件修改能力仍未接入。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-7",
+      "description": "cargo test --workspace --locked、cargo clippy、Pi service verify、client typecheck/build/browser tests、npm run verify:core、严格 readiness、npm run verify:all 和 git diff --check 全部通过。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

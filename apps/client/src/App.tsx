@@ -38,7 +38,8 @@ import MediaWorkspace, {
 } from './components/MediaWorkspace';
 import ProjectPanel from './components/ProjectPanel';
 import SourceMonitor from './components/SourceMonitor';
-import { ASSETS, DEFAULT_USER_BINS, type BinNode } from './data';
+import { type BinNode } from './data';
+import { useAssetProjection } from './projection/AssetProjectionProvider';
 
 type ExecMode = 'plan' | 'ask' | 'full';
 
@@ -104,16 +105,15 @@ function readActiveLayoutName() {
 }
 
 function readSelectedAssetId() {
-  const assetId = window.localStorage.getItem(SELECTED_ASSET_KEY);
-  return ASSETS.some((asset) => asset.id === assetId) ? assetId : 'a2';
+  return window.localStorage.getItem(SELECTED_ASSET_KEY) || 'a2';
 }
 
-function readUserBins(): BinNode[] {
+function readUserBins(defaultUserBins: BinNode[]): BinNode[] {
   try {
     const raw = window.localStorage.getItem(USER_BINS_KEY);
-    if (!raw) return DEFAULT_USER_BINS;
+    if (!raw) return defaultUserBins;
     const value = JSON.parse(raw) as unknown;
-    if (!Array.isArray(value)) return DEFAULT_USER_BINS;
+    if (!Array.isArray(value)) return defaultUserBins;
     return value.flatMap((item) => {
       if (!item || typeof item !== 'object') return [];
       const candidate = item as Partial<BinNode>;
@@ -121,20 +121,23 @@ function readUserBins(): BinNode[] {
         return [];
       }
       const assetIds = Array.isArray(candidate.assetIds)
-        ? candidate.assetIds.filter(
-            (assetId): assetId is string =>
-              typeof assetId === 'string' &&
-              ASSETS.some((asset) => asset.id === assetId),
-          )
+        ? candidate.assetIds.filter((assetId): assetId is string => typeof assetId === 'string')
         : [];
       return [{ id: candidate.id, label: candidate.label, assetIds }];
     });
   } catch {
-    return DEFAULT_USER_BINS;
+    return defaultUserBins;
   }
 }
 
 export default function App() {
+  const {
+    assets,
+    defaultUserBins,
+    revision: projectionRevision,
+    status: projectionStatus,
+    error: projectionError,
+  } = useAssetProjection();
   const [layout, setLayout] = useState<LayoutState>(readLayout);
   const [savedLayouts, setSavedLayouts] = useState<SavedLayout[]>(readSavedLayouts);
   const [activeLayoutName, setActiveLayoutName] = useState(readActiveLayoutName);
@@ -143,7 +146,9 @@ export default function App() {
   );
   const [previewPosition, setPreviewPosition] = useState(0);
   const [execMode, setExecMode] = useState<ExecMode>('ask');
-  const [userBins, setUserBins] = useState<BinNode[]>(readUserBins);
+  const [userBins, setUserBins] = useState<BinNode[]>(() =>
+    readUserBins(defaultUserBins),
+  );
   const [workspaceCommand, setWorkspaceCommand] =
     useState<WorkspaceCommand | null>(null);
   const [agentSettingsRequest, setAgentSettingsRequest] = useState(0);
@@ -173,9 +178,22 @@ export default function App() {
   const execButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const selectedAsset = useMemo(
-    () => ASSETS.find((asset) => asset.id === selectedAssetId) ?? null,
-    [selectedAssetId],
+    () => assets.find((asset) => asset.id === selectedAssetId) ?? null,
+    [assets, selectedAssetId],
   );
+
+  useEffect(() => {
+    const knownAssetIds = new Set(assets.map((asset) => asset.id));
+    setSelectedAssetId((current) =>
+      current && knownAssetIds.has(current) ? current : (assets[0]?.id ?? null),
+    );
+    setUserBins((current) =>
+      current.map((bin) => ({
+        ...bin,
+        assetIds: bin.assetIds.filter((assetId) => knownAssetIds.has(assetId)),
+      })),
+    );
+  }, [assets]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -347,7 +365,11 @@ export default function App() {
   };
 
   return (
-    <div className="desktop-root">
+    <div
+      className="desktop-root"
+      data-projection-status={projectionStatus}
+      data-projection-revision={String(projectionRevision)}
+    >
       <div
         className={`app-shell surface-${appSurface}`}
         style={{
@@ -504,9 +526,17 @@ export default function App() {
         </div>
 
         <footer className="statusbar">
-          <span className="status-segment">
-            <i className="status-dot success" />
-            素材 {ASSETS.length} 项
+          <span
+            className="status-segment"
+            title={projectionError ?? undefined}
+          >
+            <i
+              className={`status-dot ${
+                projectionStatus === 'degraded' ? 'warn' : 'success'
+              }`}
+            />
+            素材 {assets.length} 项
+            {projectionStatus === 'degraded' ? ' · 投影降级' : ''}
           </span>
           <span className="status-segment">
             <i className={`status-dot ${selectedAsset ? 'success' : 'muted'}`} />

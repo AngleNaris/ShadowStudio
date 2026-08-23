@@ -35,7 +35,7 @@ import {
   type PermissionDecision,
   type PolicyActionId,
 } from '../../../../contracts/generated/typescript/client-policy';
-import { CHAT_HISTORY } from '../data';
+import { useAssetProjection } from '../projection/AssetProjectionProvider';
 import { PanelHeader, ToolButton } from './Controls';
 
 type AgentTab = 'chat' | 'tasks' | 'history';
@@ -367,6 +367,7 @@ export default function AgentPanel({
   taskTabRequest,
   onTaskSummaryChange,
 }: AgentPanelProps) {
+  const { chatHistory } = useAssetProjection();
   const [tab, setTab] = useState<AgentTab>('chat');
   const [motion, setMotion] = useState<'stable' | 'leaving' | 'entering'>('stable');
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
@@ -988,7 +989,7 @@ export default function AgentPanel({
 
         {tab === 'history' ? (
             <div className="agent-list history-list" aria-label="对话历史">
-              {CHAT_HISTORY.map((title) => (
+              {chatHistory.map((title) => (
                 <button
                   className="history-row"
                   type="button"

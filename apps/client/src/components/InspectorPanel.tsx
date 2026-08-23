@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
-import { EVIDENCE, type Asset } from '../data';
+import { type Asset } from '../data';
+import { useAssetProjection } from '../projection/AssetProjectionProvider';
 import { formatTimecode } from './SourceMonitor';
 import { PanelHeader, SourceBadge, ToolButton } from './Controls';
 
@@ -19,7 +20,8 @@ export default function InspectorPanel({
   onClose,
   onJump,
 }: InspectorPanelProps) {
-  const evidence = asset ? EVIDENCE[asset.id] ?? [] : [];
+  const { evidence: evidenceByAsset } = useAssetProjection();
+  const evidence = asset ? evidenceByAsset[asset.id] ?? [] : [];
 
   return (
     <section className="panel inspector-panel" aria-label="素材详情与识别结果">
