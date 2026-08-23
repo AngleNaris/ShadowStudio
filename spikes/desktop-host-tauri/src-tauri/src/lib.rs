@@ -1,0 +1,563 @@
+use serde::Serialize;
+use shadowstudio_agent_runtime_adapter_boundary::{PiAgentRuntime, PiAgentRuntimeConfig};
+use shadowstudio_app_core::{
+    AssetCommand, AssetQuery, AssetQueryResult, execute_asset_query, handle_asset_command,
+    refresh_asset_index, request_organization_proposal,
+};
+use shadowstudio_asset_source_adapter_boundary::AuthorizedFileSystemAssetSource;
+use shadowstudio_domain_kernel::{
+    ApprovalEvidence, ApprovalId, ApproverId, AssetAvailability, AssetKind, AssetSourceId,
+    OrganizationProposal, ProjectId, ProposalId,
+};
+use shadowstudio_journal_boundary::SqliteAssetStore;
+use shadowstudio_ports::{
+    AssetProjectionQuery, AssetSearchQuery, JournalStore, OrganizationProposalQuery,
+    OrganizationProposalState, OrganizationProposalStatus,
+};
+use std::collections::{BTreeMap, HashMap};
+use std::env;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use tauri::State;
+
+const DEFAULT_PROJECT_ID: &str = "shadowstudio-spike";
+const DEFAULT_SOURCE_ID: &str = "local-media";
+const MAX_PROJECTION_ITEMS: usize = 200;
+
+#[derive(Clone, Debug)]
+pub struct HostConfig {
+    pub database_path: PathBuf,
+    pub source_root: PathBuf,
+    pub node_program: PathBuf,
+    pub pi_host_script: PathBuf,
+    pub pi_working_directory: PathBuf,
+    pub project_id: String,
+    pub source_id: String,
+}
+
+impl HostConfig {
+    fn from_environment() -> Result<Self, String> {
+        Ok(Self {
+            database_path: required_path("SHADOWSTUDIO_SPIKE_DB")?,
+            source_root: required_path("SHADOWSTUDIO_SPIKE_SOURCE_ROOT")?,
+            node_program: env::var_os("SHADOWSTUDIO_NODE_PROGRAM")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("node")),
+            pi_host_script: required_path("SHADOWSTUDIO_PI_HOST_SCRIPT")?,
+            pi_working_directory: required_path("SHADOWSTUDIO_PI_WORKDIR")?,
+            project_id: env::var("SHADOWSTUDIO_SPIKE_PROJECT_ID")
+                .unwrap_or_else(|_| DEFAULT_PROJECT_ID.to_owned()),
+            source_id: env::var("SHADOWSTUDIO_SPIKE_SOURCE_ID")
+                .unwrap_or_else(|_| DEFAULT_SOURCE_ID.to_owned()),
+        })
+    }
+}
+
+fn required_path(name: &'static str) -> Result<PathBuf, String> {
+    env::var_os(name)
+        .map(PathBuf::from)
+        .ok_or_else(|| format!("{name} is required for the desktop-host spike"))
+}
+
+pub struct HostCore {
+    project_id: ProjectId,
+    source_id: AssetSourceId,
+    source: AuthorizedFileSystemAssetSource,
+    store: SqliteAssetStore,
+    agent: PiAgentRuntime,
+    proposals: HashMap<String, OrganizationProposalState>,
+}
+
+impl HostCore {
+    pub fn open(config: HostConfig) -> Result<Self, String> {
+        let project_id = ProjectId::parse(config.project_id).map_err(display_error)?;
+        let source_id = AssetSourceId::parse(config.source_id).map_err(display_error)?;
+        let source = AuthorizedFileSystemAssetSource::new([(
+            project_id.clone(),
+            source_id.clone(),
+            config.source_root,
+        )])
+        .map_err(display_error)?;
+        let store = SqliteAssetStore::open(config.database_path).map_err(display_error)?;
+        let agent = PiAgentRuntime::new(PiAgentRuntimeConfig::new(
+            config.node_program,
+            config.pi_host_script,
+            config.pi_working_directory,
+        ));
+        Ok(Self {
+            project_id,
+            source_id,
+            source,
+            store,
+            agent,
+            proposals: HashMap::new(),
+        })
+    }
+
+    pub fn refresh(&mut self, limit: usize) -> Result<ProjectionSnapshot, String> {
+        let revision = self
+            .store
+            .current_revision(&self.project_id)
+            .map_err(display_error)?;
+        refresh_asset_index(
+            &self.source,
+            &mut self.store,
+            self.project_id.clone(),
+            self.source_id.clone(),
+            limit,
+            revision,
+        )
+        .map_err(display_error)?;
+        self.projection()
+    }
+
+    pub fn projection(&self) -> Result<ProjectionSnapshot, String> {
+        let slice = self
+            .store
+            .search_assets(
+                &self.project_id,
+                &AssetSearchQuery::new(String::new(), MAX_PROJECTION_ITEMS),
+            )
+            .map_err(display_error)?;
+        let revision = slice.revision().value();
+        let context_digest = slice.context_digest().as_str().to_owned();
+        let assets = slice.into_assets();
+        let asset_ids = assets
+            .iter()
+            .map(|asset| asset.asset_id().as_str().to_owned())
+            .collect::<Vec<_>>();
+        let positions = assets
+            .iter()
+            .enumerate()
+            .map(|(index, asset)| {
+                (
+                    asset.asset_id().as_str().to_owned(),
+                    CanvasPosition {
+                        x: 32.0 + (index % 4) as f64 * 236.0,
+                        y: 32.0 + (index / 4) as f64 * 164.0,
+                        z: index as f64 + 1.0,
+                    },
+                )
+            })
+            .collect();
+        Ok(ProjectionSnapshot {
+            schema_version: 1,
+            revision,
+            context_digest,
+            assets: assets.into_iter().map(AssetView::from).collect(),
+            bins: vec![BinView {
+                id: self.source_id.as_str().to_owned(),
+                label: "本地素材".to_owned(),
+                asset_ids,
+            }],
+            smart_bins: Vec::new(),
+            default_user_bins: Vec::new(),
+            evidence: BTreeMap::new(),
+            chat_history: Vec::new(),
+            initial_positions: positions,
+        })
+    }
+
+    pub fn propose(&mut self, text: String, limit: usize) -> Result<ProposalView, String> {
+        let AssetQueryResult::Context(context) = execute_asset_query(
+            &self.store,
+            AssetQuery::CompileContext {
+                project_id: self.project_id.clone(),
+                text,
+                limit,
+            },
+        )
+        .map_err(display_error)?;
+        let proposal =
+            request_organization_proposal(&self.agent, &context).map_err(display_error)?;
+        let current_revision = self
+            .store
+            .current_revision(&self.project_id)
+            .map_err(display_error)?;
+        handle_asset_command(
+            &mut self.store,
+            &ProposalStateMap {
+                states: &self.proposals,
+            },
+            AssetCommand::RecordOrganizationProposal {
+                project_id: self.project_id.clone(),
+                context,
+                proposal: proposal.clone(),
+                base_revision: current_revision,
+            },
+        )
+        .map_err(display_error)?;
+        self.proposals.insert(
+            proposal.proposal_id().as_str().to_owned(),
+            OrganizationProposalState::new(
+                self.project_id.clone(),
+                proposal.proposal_id().clone(),
+                proposal.context_digest().clone(),
+                OrganizationProposalStatus::Pending,
+            ),
+        );
+        Ok(ProposalView::from(&proposal))
+    }
+
+    pub fn confirm(
+        &mut self,
+        proposal_id: String,
+        approval_id: String,
+        approver_id: String,
+    ) -> Result<ConfirmationView, String> {
+        let proposal_id = ProposalId::parse(proposal_id).map_err(display_error)?;
+        let state = self
+            .proposals
+            .get(proposal_id.as_str())
+            .cloned()
+            .ok_or_else(|| "organization proposal was not found".to_owned())?;
+        let approval = ApprovalEvidence::new(
+            ApprovalId::parse(approval_id).map_err(display_error)?,
+            ApproverId::parse(approver_id).map_err(display_error)?,
+            state.context_digest().clone(),
+        );
+        let current_revision = self
+            .store
+            .current_revision(&self.project_id)
+            .map_err(display_error)?;
+        let resulting_revision = handle_asset_command(
+            &mut self.store,
+            &ProposalStateMap {
+                states: &self.proposals,
+            },
+            AssetCommand::ConfirmOrganizationProposal {
+                project_id: self.project_id.clone(),
+                proposal_id: proposal_id.clone(),
+                approval,
+                base_revision: current_revision,
+            },
+        )
+        .map_err(display_error)?;
+        self.proposals.insert(
+            proposal_id.as_str().to_owned(),
+            OrganizationProposalState::new(
+                self.project_id.clone(),
+                proposal_id.clone(),
+                state.context_digest().clone(),
+                OrganizationProposalStatus::Confirmed,
+            ),
+        );
+        Ok(ConfirmationView {
+            proposal_id: proposal_id.as_str().to_owned(),
+            revision: resulting_revision.value(),
+            status: "CONFIRMED",
+        })
+    }
+
+    pub fn active_pi_process_id(&self) -> Option<u32> {
+        self.agent.active_process_id()
+    }
+}
+
+struct ProposalStateMap<'a> {
+    states: &'a HashMap<String, OrganizationProposalState>,
+}
+
+impl OrganizationProposalQuery for ProposalStateMap<'_> {
+    type Error = String;
+
+    fn organization_proposal_state(
+        &self,
+        _project_id: &ProjectId,
+        proposal_id: &ProposalId,
+    ) -> Result<Option<OrganizationProposalState>, Self::Error> {
+        Ok(self.states.get(proposal_id.as_str()).cloned())
+    }
+}
+
+fn display_error(error: impl std::fmt::Display) -> String {
+    error.to_string()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectionSnapshot {
+    schema_version: u8,
+    revision: u64,
+    context_digest: String,
+    assets: Vec<AssetView>,
+    bins: Vec<BinView>,
+    smart_bins: Vec<BinView>,
+    default_user_bins: Vec<BinView>,
+    evidence: BTreeMap<String, Vec<NeverEvidence>>,
+    chat_history: Vec<String>,
+    initial_positions: BTreeMap<String, CanvasPosition>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AssetView {
+    id: String,
+    name: String,
+    #[serde(rename = "type")]
+    asset_type: &'static str,
+    duration: f64,
+    size: &'static str,
+    resolution: &'static str,
+    bins: Vec<String>,
+    ng: u8,
+    people: Vec<String>,
+    source: String,
+    updated: &'static str,
+    status: &'static str,
+}
+
+impl From<shadowstudio_domain_kernel::AssetDescriptor> for AssetView {
+    fn from(asset: shadowstudio_domain_kernel::AssetDescriptor) -> Self {
+        Self {
+            id: asset.asset_id().as_str().to_owned(),
+            name: asset.display_name().to_owned(),
+            asset_type: match asset.kind() {
+                AssetKind::Video => "视频",
+                AssetKind::Audio => "音频",
+                AssetKind::Image => "图片",
+                AssetKind::Document | AssetKind::Other => "文档",
+            },
+            duration: asset.duration_us().unwrap_or(0) as f64 / 1_000_000.0,
+            size: "未知",
+            resolution: "未知",
+            bins: vec![asset.source_id().as_str().to_owned()],
+            ng: 0,
+            people: Vec::new(),
+            source: asset.source_id().as_str().to_owned(),
+            updated: "刚刚",
+            status: match asset.availability() {
+                AssetAvailability::Online => "待分析",
+                AssetAvailability::Offline => "离线",
+            },
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BinView {
+    id: String,
+    label: String,
+    asset_ids: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct CanvasPosition {
+    x: f64,
+    y: f64,
+    z: f64,
+}
+
+#[derive(Serialize)]
+struct NeverEvidence;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProposalView {
+    proposal_id: String,
+    context_digest: String,
+    physical_file_changes: bool,
+    requires_approval: bool,
+    collections: Vec<CollectionView>,
+}
+
+impl From<&OrganizationProposal> for ProposalView {
+    fn from(proposal: &OrganizationProposal) -> Self {
+        Self {
+            proposal_id: proposal.proposal_id().as_str().to_owned(),
+            context_digest: proposal.context_digest().as_str().to_owned(),
+            physical_file_changes: proposal.physical_file_changes(),
+            requires_approval: proposal.requires_approval(),
+            collections: proposal
+                .collections()
+                .iter()
+                .map(|collection| CollectionView {
+                    id: collection.collection_id().as_str().to_owned(),
+                    label: collection.label().to_owned(),
+                    asset_ids: collection
+                        .asset_ids()
+                        .iter()
+                        .map(|asset_id| asset_id.as_str().to_owned())
+                        .collect(),
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CollectionView {
+    id: String,
+    label: String,
+    asset_ids: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfirmationView {
+    proposal_id: String,
+    revision: u64,
+    status: &'static str,
+}
+
+struct HostState {
+    core: Mutex<Result<HostCore, String>>,
+}
+
+impl HostState {
+    fn from_environment() -> Self {
+        let core = HostConfig::from_environment().and_then(HostCore::open);
+        Self {
+            core: Mutex::new(core),
+        }
+    }
+
+    fn with_core<T>(
+        &self,
+        action: impl FnOnce(&mut HostCore) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let mut state = self
+            .core
+            .lock()
+            .map_err(|_| "desktop host state lock was poisoned".to_owned())?;
+        match state.as_mut() {
+            Ok(core) => action(core),
+            Err(error) => Err(error.clone()),
+        }
+    }
+}
+
+#[tauri::command]
+fn projection_read(state: State<'_, HostState>) -> Result<ProjectionSnapshot, String> {
+    state.with_core(|core| core.projection())
+}
+
+#[tauri::command]
+fn asset_source_refresh(
+    limit: usize,
+    state: State<'_, HostState>,
+) -> Result<ProjectionSnapshot, String> {
+    state.with_core(|core| core.refresh(limit))
+}
+
+#[tauri::command]
+fn asset_organization_propose(
+    query: String,
+    limit: usize,
+    state: State<'_, HostState>,
+) -> Result<ProposalView, String> {
+    state.with_core(|core| core.propose(query, limit))
+}
+
+#[tauri::command]
+fn asset_organization_confirm(
+    proposal_id: String,
+    approval_id: String,
+    approver_id: String,
+    state: State<'_, HostState>,
+) -> Result<ConfirmationView, String> {
+    state.with_core(|core| core.confirm(proposal_id, approval_id, approver_id))
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .manage(HostState::from_environment())
+        .invoke_handler(tauri::generate_handler![
+            projection_read,
+            asset_source_refresh,
+            asset_organization_propose,
+            asset_organization_confirm
+        ])
+        .run(tauri::generate_context!())
+        .expect("failed to run ShadowStudio desktop-host spike");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HostConfig, HostCore};
+    use shadowstudio_domain_kernel::ProjectId;
+    use shadowstudio_journal_boundary::SqliteAssetStore;
+    use shadowstudio_ports::JournalStore;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn real_asset_agent_slice_refreshes_proposes_and_confirms() {
+        let task_dir = task_directory("vertical-slice");
+        let media_root = task_dir.join("media");
+        fs::create_dir_all(&media_root).expect("create media root");
+        fs::write(media_root.join("interview.mp4"), b"video").expect("write video");
+        fs::write(media_root.join("notes.txt"), b"notes").expect("write notes");
+
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("..");
+        let database_path = task_dir.join("project.sqlite3");
+        let mut core = HostCore::open(HostConfig {
+            database_path: database_path.clone(),
+            source_root: media_root,
+            node_program: PathBuf::from("node"),
+            pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
+            pi_working_directory: repo_root.join("services/pi-agent-core"),
+            project_id: "shadowstudio-spike".to_owned(),
+            source_id: "local-media".to_owned(),
+        })
+        .expect("open host core");
+
+        let projection = core.refresh(100).expect("refresh assets");
+        assert_eq!(projection.assets.len(), 2);
+        let proposal = core
+            .propose("interview".to_owned(), 20)
+            .expect("create proposal");
+        assert!(!proposal.physical_file_changes);
+        assert!(proposal.requires_approval);
+        assert_eq!(proposal.collections.len(), 1);
+        assert!(core.active_pi_process_id().is_some());
+
+        let confirmation = core
+            .confirm(
+                proposal.proposal_id,
+                "approval-1".to_owned(),
+                "tester".to_owned(),
+            )
+            .expect("confirm proposal");
+        assert_eq!(confirmation.status, "CONFIRMED");
+
+        drop(core);
+        let store = SqliteAssetStore::open(&database_path).expect("reopen store");
+        assert_eq!(
+            store
+                .current_revision(
+                    &ProjectId::parse("shadowstudio-spike").expect("valid project id")
+                )
+                .expect("read revision")
+                .value(),
+            3
+        );
+        assert_eq!(
+            store
+                .journal_entry_count(
+                    &ProjectId::parse("shadowstudio-spike").expect("valid project id")
+                )
+                .expect("journal count"),
+            3
+        );
+        drop(store);
+        fs::remove_dir_all(&task_dir).expect("remove task directory");
+    }
+
+    fn task_directory(label: &str) -> PathBuf {
+        let suffix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system time")
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "shadowstudio-desktop-host-{label}-{}-{suffix}",
+            std::process::id()
+        ))
+    }
+}

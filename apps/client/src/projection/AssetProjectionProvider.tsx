@@ -39,18 +39,6 @@ interface AssetProjectionContextValue extends AssetProjectionSnapshot {
   error: string | null;
 }
 
-interface ProjectionBridge {
-  read(): Promise<unknown>;
-}
-
-declare global {
-  interface Window {
-    shadowStudio?: {
-      projection?: ProjectionBridge;
-    };
-  }
-}
-
 export const FIXTURE_PROJECTION: AssetProjectionSnapshot = {
   schemaVersion: 1,
   revision: 0,

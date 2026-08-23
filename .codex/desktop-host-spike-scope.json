@@ -1,0 +1,41 @@
+{
+  "include": [
+    ".codex/desktop-host-spike-*.json",
+    ".codex/desktop-host-spike-*.md",
+    "Cargo.lock",
+    "apps/client/package-lock.json",
+    "apps/client/package.json",
+    "apps/client/src/host/**",
+    "apps/client/src/main.tsx",
+    "apps/client/src/projection/AssetProjectionProvider.tsx",
+    "apps/client/tests/**",
+    "docs/decisions/ADR-008.md",
+    "docs/decisions/README.md",
+    "docs/spikes/M0B-04-Desktop-Host-v0.1.md",
+    "docs/verification/EV-M0B-04-*.md",
+    "package.json",
+    "scripts/architecture/production-module-policy.json",
+    "spikes/desktop-host-tauri/**",
+    "verification.md"
+  ],
+  "exclude": [
+    "contracts/baselines/**",
+    "contracts/contract-manifest.json",
+    "contracts/enums/**",
+    "contracts/fixtures/**",
+    "contracts/generated/**",
+    "contracts/schemas/**",
+    "crates/adobe-bridge-boundary/**",
+    "docs/archive/**",
+    "fixtures/**",
+    "spikes/pi-agent-core/**"
+  ],
+  "modules": [
+    "desktop-host-spike",
+    "react-host-bridge",
+    "rust-core-assembly",
+    "tauri-candidate",
+    "electron-comparison",
+    "verification"
+  ]
+}

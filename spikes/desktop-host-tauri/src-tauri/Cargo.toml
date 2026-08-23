@@ -1,0 +1,30 @@
+[package]
+name = "shadowstudio-desktop-host-tauri-spike"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.97"
+publish = false
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2.6.3", features = [] }
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+shadowstudio-agent-runtime-adapter-boundary = { path = "../../../crates/agent-runtime-adapter-boundary" }
+shadowstudio-app-core = { path = "../../../crates/app-core" }
+shadowstudio-asset-source-adapter-boundary = { path = "../../../crates/asset-source-adapter-boundary" }
+shadowstudio-domain-kernel = { path = "../../../crates/domain-kernel" }
+shadowstudio-journal-boundary = { path = "../../../crates/journal-boundary" }
+shadowstudio-ports = { path = "../../../crates/ports" }
+tauri = { version = "2.11.5", features = [] }
+
+[lib]
+name = "shadowstudio_desktop_host_tauri_spike"
+path = "src/lib.rs"
+
+[[bin]]
+name = "shadowstudio-desktop-host-tauri-spike"
+path = "src/main.rs"

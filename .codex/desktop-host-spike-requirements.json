@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "goal": "完成 M0B-04 Windows 桌面宿主最小 Spike：在不引入 Adobe 和物理文件修改的前提下，用可执行证据比较 Tauri 2 与 Electron，并验证推荐的 Tauri 2 候选可以承载现有 React 客户端、装配 Rust 素材索引与 Pi Agent 链路、提供类型化命令和只读 Projection 回读，以及正确回收任务拥有的进程。",
+  "confirmedScope": [
+    "F-1 technical repository_fact：Stage 1 已实现授权目录只读扫描、SQLite WAL Journal/Projection 与 Asset Context 回读；Stage 2 已实现 Rust 监管的 Pi Agent Core 子进程和 React Projection Provider，但仓库尚无桌面宿主，真实 UI 无法调用这些能力。",
+    "F-2 scope repository_fact：ADR-008 与 M0B-04 要求在正式桌面壳前比较 Tauri 2/Electron、内嵌/Sidecar、IPC、ACL、启动、握手、退出和崩溃清理；现有 Rust Core 仍是 Domain、Journal、Projection 和进程生命周期的唯一权威。",
+    "F-3 acceptance repository_fact：现有 React Provider 已定义 window.shadowStudio.projection.read() 只读 facade 和 fixture/degraded fallback，可作为宿主接入点，不需要重做 UI 信息架构。",
+    "在独立 Spike 目录实现 Tauri 2.11.x 候选，复用 apps/client 构建产物和现有 Rust crates，不把 Tauri 提前加入正式 production workspace。",
+    "宿主提供类型化 projection_read、asset_source_refresh、asset_organization_propose 和 asset_organization_confirm 命令；所有目录路径只在 Rust 宿主批准和装配边界内处理，Pi 与 React 不获得物理路径。",
+    "React 增加可替换的 Tauri host bridge；普通浏览器继续使用 deterministic fixture，宿主失败继续保留 last-good/degraded 行为。",
+    "Electron 43.x 作为对照候选，依据官方进程/IPC/安全模型和最小可执行装配成本形成对比记录；若 Tauri 候选通过，不安装或长期维护第二套正式桌面壳。",
+    "用自动化测试覆盖宿主命令序列化、真实扫描到 Projection、Pi 提案、用户批准落 Journal、浏览器 fallback，以及 owned process 退出和测试端口/句柄清理。"
+  ],
+  "excludedScope": [
+    "不修改冻结 Tier-1 Schema、枚举、Fixture、生成绑定、候选基线或 Gate D 审批元数据。",
+    "不启动 Premiere、After Effects、UXP、ExtendScript、CEP 或任何 Adobe Observation/Mutation。",
+    "不接入真实云模型、本地模型、API key、Credential Manager 或网络 Provider；Pi 继续使用确定性无网络 Provider 验证。",
+    "不允许移动、重命名、覆盖、删除或写入用户源素材；素材整理只产生和确认虚拟集合提案。",
+    "不把 Spike 直接声明为正式发布桌面壳，不在本阶段处理安装包、自动更新、签名或生产迁移。",
+    "不同时长期维护 Tauri 与 Electron 两套壳；Electron 只作为有界对照证据。",
+    "不修改当前 UI 视觉方向，不增加与真实宿主接线无关的页面或组件。"
+  ],
+  "technicalDecisions": [
+    "Tauri 2 是本 Spike 的推荐候选，因为现有权威 Core、SQLite、文件扫描和 Pi 生命周期均已位于 Rust；Electron 只作为 ADR-008 对照，不预设最终结论。",
+    "Spike 放在 spikes/desktop-host-tauri，使用独立 package/Cargo 配置并复用 apps/client，不改变正式 workspace 的七层生产依赖图。",
+    "宿主命令只接受项目、source 标识、bounded limit、查询文本、proposal 标识和审批证据；授权根由 Rust 宿主配置或受控选择器绑定，不能由 Agent 任意指定。",
+    "Projection ViewModel 在宿主中从 SQLite Projection 映射为现有 AssetProjectionSnapshot；React 只读取该快照并发 Command，不直接访问 SQLite、文件系统或 Pi。",
+    "提案链保持 compile context -> Pi propose -> Rust validation -> Journal record -> explicit confirm；确认前不改变虚拟集合投影，确认后只更新 ShadowStudio 虚拟组织状态。",
+    "每个测试或预览进程记录并精确回收 PID；不触碰现有 127.0.0.1:18767 预览。"
+  ],
+  "defaults": [
+    "首个 Tauri Spike 使用单窗口、现有 Vite React 前端和 Rust command invoke，不引入 Named Pipe；正式 P1-P2 IPC、ACL 和 Sidecar 形态在 Spike 结论中单独标注。",
+    "Spike 使用任务自有临时媒体目录和 SQLite 数据库完成端到端测试，不扫描用户真实目录。",
+    "UI 首阶段通过已有素材导入/Agent 入口触发宿主命令；不存在宿主时保持当前 fixture 行为。",
+    "Tauri 与 Electron 的版本证据以 2026-08-23 当前 registry 可获取版本为准。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标为 Windows 11 x64，必须在当前 Windows 工具链验证 WebView2、启动、退出和子进程回收。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围限于 M0B-04 宿主 Spike 和素材 Agent 已有能力的最小 UI 贯通，不进入 Adobe 轨道。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "Tauri 2.11.x 为推荐候选，Electron 43.x 为对照；React、Rust Core、SQLite 和 Pi Agent Core 保持既有所有权。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "复用现有 SQLite WAL Journal/Projection；Spike 数据仅位于任务自有临时目录，不迁移生产数据。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "记录冷启动、构建体积和空闲内存的可重复测量，但本阶段不设发布级性能门槛。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "普通浏览器和现有 18767 预览继续工作；Tauri bridge 是兼容新增，失败时回退 fixture/degraded。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "React 与 Pi 不接收路径、数据库或 Shell 权限；宿主命令有界，源文件只读，物理修改恒为禁止。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "形成 Tauri 2 与 Electron 的 M0B-04 对比证据，覆盖启动/握手、退出/崩溃清理、IPC 安全边界、Rust Core 装配、构建体积与维护成本，并给出可回滚的 ADR-008 推荐结论。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-2",
+      "description": "Tauri Spike 可以加载现有 React 客户端，类型化读取真实 SQLite Projection；普通浏览器仍显示 fixture，宿主读回失败时进入 degraded 且保留 last-good 数据。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "受控素材刷新从任务自有授权目录进入 SQLite Journal/Projection，UI 可读回真实素材；不跟随符号链接且不修改源文件。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "UI/宿主可以完成 compile context、Pi 虚拟整理提案、Rust 校验与 Journal 记录；只有显式批准后才记录确认，提案始终 physicalFileChanges=false 且 requiresApproval=true。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "Tauri 窗口退出、命令超时、Pi 异常和测试中断均只清理任务拥有的完整进程树，不影响现有 18767 预览，测试端口和临时目录最终释放。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-6",
+      "description": "Tauri/Rust/Node/React 聚焦测试、cargo fmt、cargo clippy、workspace tests、Playwright、verify:core、strict Gate D、verify:all 和 git diff --check 全部通过。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-7",
+      "description": "冻结 Tier-1 与审批元数据无 diff，且本阶段没有 Adobe 调用、真实模型凭据、网络 Provider 或物理素材修改。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}
