@@ -199,33 +199,30 @@ test('file import refreshes the authorized host projection', async ({ page }) =>
     });
     const hostWindow = window as Window & {
       __shadowHostCalls?: { refresh: number };
-      shadowStudio?: {
-        projection?: { read(): Promise<unknown> };
-        assets?: {
-          refresh(): Promise<unknown>;
-          propose(): Promise<never>;
-          confirm(): Promise<never>;
+      __TAURI__?: {
+        core?: {
+          invoke<T>(
+            command: string,
+            args?: Record<string, unknown>,
+          ): Promise<T>;
         };
       };
     };
     hostWindow.__shadowHostCalls = { refresh: 0 };
-    hostWindow.shadowStudio = {
-      projection: {
-        read: async () => makeSnapshot(50, ['HOST_初始素材.mp4']),
-      },
-      assets: {
-        refresh: async () => {
-          hostWindow.__shadowHostCalls!.refresh += 1;
-          return makeSnapshot(51, [
-            'HOST_初始素材.mp4',
-            'HOST_刷新新增素材.mp4',
-          ]);
-        },
-        propose: async () => {
-          throw new Error('not used');
-        },
-        confirm: async () => {
-          throw new Error('not used');
+    hostWindow.__TAURI__ = {
+      core: {
+        invoke: async <T,>(command: string) => {
+          if (command === 'projection_read') {
+            return makeSnapshot(50, ['HOST_初始素材.mp4']) as T;
+          }
+          if (command === 'asset_source_refresh') {
+            hostWindow.__shadowHostCalls!.refresh += 1;
+            return makeSnapshot(51, [
+              'HOST_初始素材.mp4',
+              'HOST_刷新新增素材.mp4',
+            ]) as T;
+          }
+          throw new Error(`unexpected command: ${command}`);
         },
       },
     };

@@ -151,3 +151,31 @@ Date: 2026-08-23
   Adobe integration or physical source-file mutation is included.
 - All task-owned Pi and Vite processes exited and test port `18768` was
   released. The existing preview on port `18767` was not modified.
+
+## Asset Agent Stage 3 / M0B-04 Desktop Host
+
+Date: 2026-08-23
+
+- Evidence: `docs/verification/EV-M0B-04-001.md`.
+- Task: `local:01M0Q73XWEYRF93J7BC03K4WJY`.
+- Added an isolated Tauri 2 desktop-host candidate around the existing React
+  client and Rust Asset Agent stack.
+- Added typed host commands for Projection readback, authorized source refresh,
+  virtual organization proposal and explicit confirmation.
+- React now refreshes the host Projection from the file-import entry and exposes
+  approval-required virtual organization proposals in the Agent panel.
+- Browser fixture and degraded/last-good behavior remain available without a
+  host.
+- Removed `@tauri-apps/api` from the production client after strict Gate D
+  correctly rejected it; the isolated host installs the existing facade through
+  `window.__TAURI__.core.invoke`.
+- Tauri focused test: 1 passed. Rust workspace: 34 tests passed.
+- Playwright: 8 tests passed, including global Tauri bridge refresh and
+  confirmation only after explicit approval.
+- Tauri release executable: 10,846,720 bytes.
+- Strict readiness remains `READY / FROZEN`, D1-D10 passed, 0 blockers.
+- Launch probe root PID `28160` and seven WebView2 descendants were all
+  terminated; task-owned SQLite/WAL/SHM and media probe files were removed.
+- ADR-008 accepts Tauri 2 as the current baseline and retains Electron 43.x as a
+  fallback. Packaging/updater, Named Pipe ACL, GPU Worker, Adobe debugging,
+  release performance and stronger crash tests remain open production gates.

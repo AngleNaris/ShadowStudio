@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0Q73XWEYRF93J7BC03K4WJY"
+  },
+  "revision": 8,
+  "status": "passed",
+  "requirementsDigest": "sha256:931dbade39526c2bd528788de6f8a0416dd428db620ec447309de37235efd5f8",
+  "planVersion": 3,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0QAGR2RHDTY3XSCGTHDEKH3",
+      "criterionId": "01M0Q8P14Q390CYF52HJ20FEMC",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "01M0QAGR2TVNJ49PMBSM20K17V",
+        "status": "passed",
+        "summary": "M0B-04 records current registry versions, official Tauri/Electron architecture and security evidence, the 10,846,720-byte Tauri release executable, bounded startup cleanup and an accepted ADR-008 with Electron as a reversible fallback.",
+        "command": "npm view @tauri-apps/cli version; npm view @tauri-apps/api version; npm view electron version; npm --prefix spikes/desktop-host-tauri run build",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T12:45:30.000Z"
+      },
+      "manual": {
+        "evidenceId": "01M0QAGR2THN6Q9VGAC9018JZY",
+        "status": "passed",
+        "summary": "繁星确认提交当前更改并继续后续步骤；ADR-008 保留 Electron 回退和明确的生产门禁。",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-23T12:45:30.000Z"
+      }
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0QAGR2VQZ6GHFKNH5CJN3C6",
+      "criterionId": "01M0Q8P14RRQFMGS885K7A5DCF",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0QAGR2VK1PWPTDJB36DWMNG",
+        "status": "passed",
+        "summary": "The isolated Tauri build embeds the existing React production bundle, while Playwright proves the global Tauri invoke bridge, browser fixture fallback, host Projection replacement and degraded last-good behavior.",
+        "command": "npm --prefix spikes/desktop-host-tauri run build; npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T12:45:30.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0QAGR2V0EV38PWWTYKB7VZW",
+      "criterionId": "01M0Q8P14SSCRAXAV8QTNT9P7A",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0QAGR2VTQ23XYRGQCE77TD9",
+        "status": "passed",
+        "summary": "The focused Tauri Rust test scans only a task-owned authorized root into SQLite Journal/Projection, reads back two assets and removes the source/database fixture after completion without physical source mutation.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T12:45:30.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0QAGR2VW6S9P6QHCSNXJJ95",
+      "criterionId": "01M0Q8P14T6HY03G7KCNWJ7W1E",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0QAGR2VD01KMJQBD5275MVX",
+        "status": "passed",
+        "summary": "Rust proves compile context, Pi proposal, Domain validation and confirmation persistence; Playwright observes propose=1/confirm=0 before approval and propose=1/confirm=1 only after the user clicks approval.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked; npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T12:45:30.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0QAGR2V8ZWN1AEC4E6WC6T5",
+      "criterionId": "01M0Q8P14V5TN226G19YYABXQ5",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "01M0QAGR2VK7GQVZJVFZHERVCS",
+        "status": "passed",
+        "summary": "Pi timeout/shutdown tests pass; the release launch probe records root PID 28160 and seven descendants, removes all recorded processes and task-owned SQLite/media data, and final checks show ports 18767-18769 have zero listeners.",
+        "command": "cargo test --workspace --locked; npm run verify:pi-agent; Get-Process -Id 23588,28160; Get-NetTCPConnection -State Listen -LocalPort 18767,18768,18769",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T12:45:30.000Z"
+      },
+      "manual": {
+        "evidenceId": "01M0QAGR2VCWYG7K2JP0ZVSVFJ",
+        "status": "passed",
+        "summary": "繁星确认继续当前 M0B-04 提交；本轮随后执行并复核 exact PID tree 与临时数据清理。",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-23T12:45:30.000Z"
+      }
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0QAGR2VCEQRRDDX4XZXWBQ9",
+      "criterionId": "01M0Q8P14WA1MDZFASHPCGYZ3T",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0QAGR2VTP3R650T8YSENG1Z",
+        "status": "passed",
+        "summary": "Tauri focused fmt/test/clippy/build, client typecheck/build/Playwright, workspace fmt/test/clippy, core verification, strict Gate D, verify:all and diff checks pass.",
+        "command": "cargo fmt --all -- --check; cargo test --workspace --locked; cargo clippy --workspace --all-targets --locked -- -D warnings; npm run verify:client:browser; npm run verify:core; node scripts/verify-gate-d-readiness.mjs --require-ready; npm run verify:all; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T12:45:30.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-7",
+      "legacyId": "AC-7",
+      "checkId": "01M0QAGR2WX8RA785AKW81Q2RY",
+      "criterionId": "01M0Q8P14X4XMRAZ94D1YJ83NY",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0QAGR2WKF9QHPY6PWC7Z1WP",
+        "status": "passed",
+        "summary": "Frozen Tier-1 schemas, enums, fixtures, generated bindings, candidate baseline and approval metadata have no diff; no Adobe call, credential, network Provider or physical source-file mutation was added.",
+        "command": "git diff --name-only -- contracts/baselines contracts/contract-manifest.json contracts/enums contracts/fixtures contracts/generated contracts/schemas crates/adobe-bridge-boundary docs/archive fixtures spikes/pi-agent-core; node scripts/verify-gate-d-readiness.mjs --require-ready",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T12:45:30.000Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:61176d7bb0d53b63b266b799d253fb06d9b46b4d5bebe1de5595da7e4ba61f8c",
+  "lastOperationId": "01M0QAJQQZDWVZGNFK3R7VZ7VP",
+  "updatedAt": "2026-08-23T12:47:26.975Z"
+}

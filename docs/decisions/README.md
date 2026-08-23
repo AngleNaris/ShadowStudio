@@ -11,7 +11,7 @@
 | [ADR-005](./ADR-005.md) | 读写分离与 Query Service ViewModel | `ACCEPTED` | Gate A |
 | [ADR-006](./ADR-006.md) | 纯函数 Policy Kernel 与数据化矩阵 | `ACCEPTED` | Gate A |
 | [ADR-007](./ADR-007.md) | 核心项目采用 Apache-2.0 | `ACCEPTED` | Gate A |
-| [ADR-008](./ADR-008.md) | 桌面壳选型推迟到 Gate E | `PROPOSED` | Gate E |
+| [ADR-008](./ADR-008.md) | Tauri 2 作为当前桌面宿主基线 | `ACCEPTED` | Gate E / M0B-04 |
 | [ADR-009](./ADR-009.md) | 保留完整 V1 UI 基线并分阶段实现 | `ACCEPTED` | Gate A |
 | [ADR-010](./ADR-010.md) | 云 LLM Provider 最小协议推迟到 Gate D | `PROPOSED` | Gate D |
 | [ADR-015](./ADR-015.md) | Canonical 编辑时空世界模型与多模态 Context Package | `ACCEPTED` | Gate D / Gate E |

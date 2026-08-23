@@ -1,5 +1,3 @@
-import { invoke, isTauri } from '@tauri-apps/api/core';
-
 export interface AssetRefreshRequest {
   limit?: number;
 }
@@ -52,6 +50,11 @@ export interface ShadowStudioHostBridge {
 
 declare global {
   interface Window {
+    __TAURI__?: {
+      core?: {
+        invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+      };
+    };
     shadowStudio?: {
       projection?: ShadowStudioHostBridge['projection'];
       assets?: ShadowStudioHostBridge['assets'];
@@ -60,7 +63,8 @@ declare global {
 }
 
 export function installTauriHostBridge() {
-  if (!isTauri() || window.shadowStudio) return;
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke || window.shadowStudio) return;
   window.shadowStudio = {
     projection: {
       read: () => invoke('projection_read'),
