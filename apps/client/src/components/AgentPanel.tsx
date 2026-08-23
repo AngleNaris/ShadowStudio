@@ -35,6 +35,10 @@ import {
   type PermissionDecision,
   type PolicyActionId,
 } from '../../../../contracts/generated/typescript/client-policy';
+import type {
+  OrganizationConfirmationView,
+  OrganizationProposalView,
+} from '../host/tauriBridge';
 import { useAssetProjection } from '../projection/AssetProjectionProvider';
 import { PanelHeader, ToolButton } from './Controls';
 
@@ -54,6 +58,11 @@ interface Message {
   policy?: {
     actionLabel: string;
     decision: PermissionDecision;
+  };
+  proposal?: {
+    view: OrganizationProposalView;
+    status: 'pending' | 'confirming' | 'confirmed';
+    confirmation?: OrganizationConfirmationView;
   };
 }
 
@@ -359,6 +368,16 @@ function policyReply(actionLabel: string, decision: PermissionDecision) {
   return messages[decision];
 }
 
+function proposalReply(proposal: OrganizationProposalView) {
+  const collections = proposal.collections
+    .map(
+      (collection) =>
+        `「${collection.label}」${collection.assetIds.length} 项`,
+    )
+    .join('、');
+  return `已生成 ${proposal.collections.length} 个虚拟素材集合：${collections || '暂无匹配素材'}。不会移动、重命名或改写源文件，批准后只记录 ShadowStudio 内的虚拟整理结果。`;
+}
+
 export default function AgentPanel({
   execMode,
   onExecModeChange,
@@ -372,6 +391,7 @@ export default function AgentPanel({
   const [motion, setMotion] = useState<'stable' | 'leaving' | 'entering'>('stable');
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [input, setInput] = useState('');
+  const [agentRequestPending, setAgentRequestPending] = useState(false);
   const [model, setModel] = useState('studio');
   const [thinking, setThinking] = useState('standard');
   const [selectedTaskId, setSelectedTaskId] = useState<string>(
@@ -629,9 +649,9 @@ export default function AgentPanel({
     setReplayPlaying(true);
   };
 
-  const send = () => {
+  const send = async () => {
     const body = input.trim();
-    if (!body) return;
+    if (!body || agentRequestPending) return;
     const stamp = Date.now();
     setMessages((current) => [
       ...current,
@@ -645,6 +665,50 @@ export default function AgentPanel({
       cloudDataLevel: 'DISABLED',
     }).decision;
     const actionLabel = actionLabels.get(actionId) ?? actionId;
+    const assetBridge = window.shadowStudio?.assets;
+    const canUseOrganizationHost =
+      assetBridge &&
+      (actionId === 'asset.read_analyze' ||
+        actionId === 'domain.confirm_local_metadata') &&
+      decision !== 'DENY';
+
+    if (canUseOrganizationHost) {
+      setAgentRequestPending(true);
+      try {
+        const proposal = await assetBridge.propose({ query: body });
+        if (
+          proposal.physicalFileChanges !== false ||
+          proposal.requiresApproval !== true
+        ) {
+          throw new Error('Host returned an unsafe organization proposal.');
+        }
+        setMessages((current) => [
+          ...current,
+          {
+            id: `a-${stamp}`,
+            author: 'agent',
+            body: proposalReply(proposal),
+            policy: { actionLabel, decision: 'ASK' },
+            proposal: { view: proposal, status: 'pending' },
+          },
+        ]);
+      } catch (reason: unknown) {
+        setMessages((current) => [
+          ...current,
+          {
+            id: `a-${stamp}`,
+            author: 'agent',
+            body: `素材整理提案生成失败：${
+              reason instanceof Error ? reason.message : String(reason)
+            }`,
+          },
+        ]);
+      } finally {
+        setAgentRequestPending(false);
+      }
+      return;
+    }
+
     const conversationVersion = conversationVersionRef.current;
     const replyTimer = window.setTimeout(() => {
       pendingReplyTimersRef.current.delete(replyTimer);
@@ -660,6 +724,64 @@ export default function AgentPanel({
       ]);
     }, 420);
     pendingReplyTimersRef.current.add(replyTimer);
+  };
+
+  const confirmProposal = async (messageId: string, proposalId: string) => {
+    const assetBridge = window.shadowStudio?.assets;
+    if (!assetBridge) {
+      onToast('当前没有可用的桌面宿主');
+      return;
+    }
+    setMessages((current) =>
+      current.map((message) =>
+        message.id === messageId && message.proposal
+          ? {
+              ...message,
+              proposal: { ...message.proposal, status: 'confirming' },
+            }
+          : message,
+      ),
+    );
+    try {
+      const confirmation = await assetBridge.confirm({
+        proposalId,
+        approvalId: `approval-${Date.now()}`,
+        approverId: 'shadowstudio-operator',
+      });
+      if (confirmation.status !== 'CONFIRMED') {
+        throw new Error('Host did not confirm the proposal.');
+      }
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === messageId && message.proposal
+            ? {
+                ...message,
+                body: `${message.body} 已完成显式批准，审计修订 ${confirmation.revision}。`,
+                proposal: {
+                  ...message.proposal,
+                  status: 'confirmed',
+                  confirmation,
+                },
+              }
+            : message,
+        ),
+      );
+      onToast('虚拟素材整理已批准并写入审计');
+    } catch (reason: unknown) {
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === messageId && message.proposal
+            ? {
+                ...message,
+                proposal: { ...message.proposal, status: 'pending' },
+              }
+            : message,
+        ),
+      );
+      onToast(
+        `批准失败：${reason instanceof Error ? reason.message : String(reason)}`,
+      );
+    }
   };
 
   const startNewConversation = () => {
@@ -793,6 +915,35 @@ export default function AgentPanel({
                     ) : null}
                   </div>
                   <div className="message-body">{message.body}</div>
+                  {message.proposal ? (
+                    <div
+                      className="message-body"
+                      data-proposal-status={message.proposal.status}
+                    >
+                      {message.proposal.view.collections.map((collection) => (
+                        <div key={collection.id}>
+                          {collection.label} · {collection.assetIds.length} 项
+                        </div>
+                      ))}
+                      <button
+                        className="dialog-button primary"
+                        type="button"
+                        disabled={message.proposal.status !== 'pending'}
+                        onClick={() =>
+                          void confirmProposal(
+                            message.id,
+                            message.proposal!.view.proposalId,
+                          )
+                        }
+                      >
+                        {message.proposal.status === 'confirmed'
+                          ? '已批准'
+                          : message.proposal.status === 'confirming'
+                            ? '正在批准…'
+                            : '批准虚拟整理'}
+                      </button>
+                    </div>
+                  ) : null}
                 </article>
               ))
             ) : (
@@ -1041,7 +1192,7 @@ export default function AgentPanel({
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
-              send();
+              void send();
             }
           }}
         />
@@ -1063,7 +1214,8 @@ export default function AgentPanel({
             icon={Send}
             active={Boolean(input.trim())}
             compact
-            onClick={send}
+            disabled={agentRequestPending}
+            onClick={() => void send()}
           />
         </div>
       </div>

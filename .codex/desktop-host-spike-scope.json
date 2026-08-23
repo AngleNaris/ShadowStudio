@@ -5,6 +5,8 @@
     "Cargo.lock",
     "apps/client/package-lock.json",
     "apps/client/package.json",
+    "apps/client/src/App.tsx",
+    "apps/client/src/components/AgentPanel.tsx",
     "apps/client/src/host/**",
     "apps/client/src/main.tsx",
     "apps/client/src/projection/AssetProjectionProvider.tsx",

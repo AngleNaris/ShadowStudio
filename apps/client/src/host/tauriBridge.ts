@@ -15,14 +15,38 @@ export interface OrganizationConfirmationRequest {
   approverId: string;
 }
 
+export interface OrganizationCollectionView {
+  id: string;
+  label: string;
+  assetIds: string[];
+}
+
+export interface OrganizationProposalView {
+  proposalId: string;
+  contextDigest: string;
+  physicalFileChanges: false;
+  requiresApproval: true;
+  collections: OrganizationCollectionView[];
+}
+
+export interface OrganizationConfirmationView {
+  proposalId: string;
+  revision: number;
+  status: 'CONFIRMED';
+}
+
 export interface ShadowStudioHostBridge {
   projection: {
     read(): Promise<unknown>;
   };
   assets: {
     refresh(request?: AssetRefreshRequest): Promise<unknown>;
-    propose(request: OrganizationProposalRequest): Promise<unknown>;
-    confirm(request: OrganizationConfirmationRequest): Promise<unknown>;
+    propose(
+      request: OrganizationProposalRequest,
+    ): Promise<OrganizationProposalView>;
+    confirm(
+      request: OrganizationConfirmationRequest,
+    ): Promise<OrganizationConfirmationView>;
   };
 }
 
@@ -47,12 +71,12 @@ export function installTauriHostBridge() {
           limit: request.limit ?? 10_000,
         }),
       propose: (request: OrganizationProposalRequest) =>
-        invoke('asset_organization_propose', {
+        invoke<OrganizationProposalView>('asset_organization_propose', {
           query: request.query,
           limit: request.limit ?? 200,
         }),
       confirm: (request: OrganizationConfirmationRequest) =>
-        invoke('asset_organization_confirm', {
+        invoke<OrganizationConfirmationView>('asset_organization_confirm', {
           proposalId: request.proposalId,
           approvalId: request.approvalId,
           approverId: request.approverId,

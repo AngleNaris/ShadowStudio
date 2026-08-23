@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -37,6 +38,8 @@ export interface AssetProjectionSnapshot {
 interface AssetProjectionContextValue extends AssetProjectionSnapshot {
   status: ProjectionStatus;
   error: string | null;
+  hostAvailable: boolean;
+  refreshFromHost(): Promise<AssetProjectionSnapshot | null>;
 }
 
 export const FIXTURE_PROJECTION: AssetProjectionSnapshot = {
@@ -160,6 +163,7 @@ function parseProjectionSnapshot(value: unknown): AssetProjectionSnapshot {
 
 export function AssetProjectionProvider({ children }: { children: ReactNode }) {
   const bridge = window.shadowStudio?.projection;
+  const assetBridge = window.shadowStudio?.assets;
   const [snapshot, setSnapshot] = useState(FIXTURE_PROJECTION);
   const [status, setStatus] = useState<ProjectionStatus>(
     bridge ? 'loading' : 'fixture',
@@ -189,9 +193,31 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
     };
   }, [bridge]);
 
+  const refreshFromHost = useCallback(async () => {
+    if (!assetBridge) return null;
+    setStatus('loading');
+    setError(null);
+    try {
+      const next = parseProjectionSnapshot(await assetBridge.refresh());
+      setSnapshot(next);
+      setStatus('host');
+      return next;
+    } catch (reason: unknown) {
+      setStatus('degraded');
+      setError(reason instanceof Error ? reason.message : String(reason));
+      throw reason;
+    }
+  }, [assetBridge]);
+
   const value = useMemo(
-    () => ({ ...snapshot, status, error }),
-    [error, snapshot, status],
+    () => ({
+      ...snapshot,
+      status,
+      error,
+      hostAvailable: Boolean(assetBridge),
+      refreshFromHost,
+    }),
+    [assetBridge, error, refreshFromHost, snapshot, status],
   );
 
   return (

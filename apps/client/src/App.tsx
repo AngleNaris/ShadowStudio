@@ -149,6 +149,8 @@ export default function App() {
     revision: projectionRevision,
     status: projectionStatus,
     error: projectionError,
+    hostAvailable,
+    refreshFromHost,
   } = useAssetProjection();
   const [layout, setLayout] = useState<LayoutState>(readLayout);
   const [savedLayouts, setSavedLayouts] = useState<SavedLayout[]>(readSavedLayouts);
@@ -174,6 +176,7 @@ export default function App() {
   const [layoutName, setLayoutName] = useState('');
   const [binDialogOpen, setBinDialogOpen] = useState(false);
   const [binName, setBinName] = useState('');
+  const [assetRefreshPending, setAssetRefreshPending] = useState(false);
   const [toast, setToast] = useState('');
   const [appSurface, setAppSurface] = useState<'open' | 'leaving' | 'closed' | 'entering'>(
     'open',
@@ -262,6 +265,23 @@ export default function App() {
     setBinName(`素材箱 ${userBins.length + 1}`);
     setBinDialogOpen(true);
     closeMenu();
+  };
+
+  const importAssets = async () => {
+    closeMenu();
+    if (!hostAvailable) {
+      importInputRef.current?.click();
+      return;
+    }
+    setAssetRefreshPending(true);
+    try {
+      const next = await refreshFromHost();
+      showToast(`已刷新授权素材源，共 ${next?.assets.length ?? 0} 项`);
+    } catch {
+      showToast('素材刷新失败，已保留上一次可用投影');
+    } finally {
+      setAssetRefreshPending(false);
+    }
   };
 
   const createUserBin = () => {
@@ -623,13 +643,11 @@ export default function App() {
 
       <Menu anchorEl={menu?.anchor ?? null} open={menu?.key === 'file'} onClose={closeMenu}>
         <MenuItem
-          onClick={() => {
-            closeMenu();
-            importInputRef.current?.click();
-          }}
+          disabled={assetRefreshPending}
+          onClick={() => void importAssets()}
         >
           <FolderInput size={14} />
-          导入素材文件夹
+          {assetRefreshPending ? '正在刷新素材…' : '导入素材文件夹'}
         </MenuItem>
         <MenuItem onClick={openBinDialog}>
           <FolderPlus size={14} />

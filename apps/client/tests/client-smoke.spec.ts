@@ -159,6 +159,222 @@ test('projection read failure keeps the fixture and exposes degraded state', asy
   ).toBeVisible();
 });
 
+test('file import refreshes the authorized host projection', async ({ page }) => {
+  await page.addInitScript(() => {
+    const makeSnapshot = (revision: number, names: string[]) => ({
+      schemaVersion: 1,
+      revision,
+      contextDigest: `host:projection:${revision}`,
+      assets: names.map((name, index) => ({
+        id: `host-${index + 1}`,
+        name,
+        type: '视频',
+        duration: 12,
+        size: '未知',
+        resolution: '未知',
+        bins: ['host-bin'],
+        ng: 0,
+        people: [],
+        source: '授权素材源',
+        updated: '刚刚',
+        status: '待分析',
+      })),
+      bins: [
+        {
+          id: 'host-bin',
+          label: '授权素材源',
+          assetIds: names.map((_, index) => `host-${index + 1}`),
+        },
+      ],
+      smartBins: [],
+      defaultUserBins: [],
+      evidence: {},
+      chatHistory: [],
+      initialPositions: Object.fromEntries(
+        names.map((_, index) => [
+          `host-${index + 1}`,
+          { x: 32 + index * 236, y: 32, z: index + 1 },
+        ]),
+      ),
+    });
+    const hostWindow = window as Window & {
+      __shadowHostCalls?: { refresh: number };
+      shadowStudio?: {
+        projection?: { read(): Promise<unknown> };
+        assets?: {
+          refresh(): Promise<unknown>;
+          propose(): Promise<never>;
+          confirm(): Promise<never>;
+        };
+      };
+    };
+    hostWindow.__shadowHostCalls = { refresh: 0 };
+    hostWindow.shadowStudio = {
+      projection: {
+        read: async () => makeSnapshot(50, ['HOST_初始素材.mp4']),
+      },
+      assets: {
+        refresh: async () => {
+          hostWindow.__shadowHostCalls!.refresh += 1;
+          return makeSnapshot(51, [
+            'HOST_初始素材.mp4',
+            'HOST_刷新新增素材.mp4',
+          ]);
+        },
+        propose: async () => {
+          throw new Error('not used');
+        },
+        confirm: async () => {
+          throw new Error('not used');
+        },
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  await page.getByRole('button', { name: '文件', exact: true }).click();
+  await page
+    .getByRole('menuitem', { name: '导入素材文件夹', exact: true })
+    .click();
+
+  const root = page.locator('.desktop-root');
+  await expect(root).toHaveAttribute('data-projection-status', 'host');
+  await expect(root).toHaveAttribute('data-projection-revision', '51');
+  await expect(
+    page.getByRole('contentinfo').getByText('素材 2 项', { exact: true }),
+  ).toBeVisible();
+  await page
+    .locator('.tree-folder-row')
+    .filter({ hasText: '授权素材源' })
+    .click();
+  await expect(
+    page.locator('.tree-file-row').filter({ hasText: 'HOST_刷新新增素材.mp4' }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __shadowHostCalls?: { refresh: number };
+            }
+          ).__shadowHostCalls?.refresh,
+      ),
+    )
+    .toBe(1);
+});
+
+test('Agent proposal requires explicit approval before host confirmation', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const hostWindow = window as Window & {
+      __shadowHostCalls?: { propose: number; confirm: number };
+      shadowStudio?: {
+        projection?: { read(): Promise<unknown> };
+        assets?: {
+          refresh(): Promise<unknown>;
+          propose(request: { query: string }): Promise<unknown>;
+          confirm(request: { proposalId: string }): Promise<unknown>;
+        };
+      };
+    };
+    hostWindow.__shadowHostCalls = { propose: 0, confirm: 0 };
+    hostWindow.shadowStudio = {
+      projection: {
+        read: async () => ({
+          schemaVersion: 1,
+          revision: 7,
+          contextDigest: 'host:projection:7',
+          assets: [],
+          bins: [],
+          smartBins: [],
+          defaultUserBins: [],
+          evidence: {},
+          chatHistory: [],
+          initialPositions: {},
+        }),
+      },
+      assets: {
+        refresh: async () => {
+          throw new Error('not used');
+        },
+        propose: async ({ query }) => {
+          hostWindow.__shadowHostCalls!.propose += 1;
+          if (query !== '按人物整理素材') throw new Error('unexpected query');
+          return {
+            proposalId: 'proposal-ui-1',
+            contextDigest: 'context-ui-1',
+            physicalFileChanges: false,
+            requiresApproval: true,
+            collections: [
+              {
+                id: 'collection-person',
+                label: '人物采访',
+                assetIds: ['host-1', 'host-2'],
+              },
+            ],
+          };
+        },
+        confirm: async ({ proposalId }) => {
+          hostWindow.__shadowHostCalls!.confirm += 1;
+          if (proposalId !== 'proposal-ui-1') {
+            throw new Error('unexpected proposal');
+          }
+          return {
+            proposalId,
+            revision: 8,
+            status: 'CONFIRMED',
+          };
+        },
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  await page.getByRole('textbox', { name: '对话输入' }).fill('按人物整理素材');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+
+  const approve = page.getByRole('button', {
+    name: '批准虚拟整理',
+    exact: true,
+  });
+  await expect(approve).toBeVisible();
+  await expect(page.getByText('人物采访 · 2 项', { exact: true })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __shadowHostCalls?: { propose: number; confirm: number };
+            }
+          ).__shadowHostCalls,
+      ),
+    )
+    .toEqual({ propose: 1, confirm: 0 });
+
+  await approve.click();
+  await expect(
+    page.getByRole('button', { name: '已批准', exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByText(/审计修订 8/)).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __shadowHostCalls?: { propose: number; confirm: number };
+            }
+          ).__shadowHostCalls,
+      ),
+    )
+    .toEqual({ propose: 1, confirm: 1 });
+});
+
 test('Agent tabs and history menu have deterministic keyboard focus', async ({
   page,
 }) => {
