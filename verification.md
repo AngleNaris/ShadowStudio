@@ -78,3 +78,29 @@ Task: `local:01M0JF2ZP0TCSF1P3SJ087FB7N`
   chunk larger than 500 kB; it remains non-blocking and unrelated.
 - No persistent process was started. The existing preview on port 18767
   predates this task and was not modified.
+
+## Final Gate D Freeze
+
+Date: 2026-08-23
+
+- Final evidence: `docs/verification/EV-M0A-09-006.md`.
+- Product approval: `繁星`, reviewed at `2026-08-23T09:50:39Z`.
+- Manifest and checklist: `FROZEN / READY`, `frozen=true`,
+  `gateDPassed=true`.
+- `m0a09-candidate-baseline.json` retains its `PRE_FREEZE` candidate-governance
+  envelope with 198 files; its hash inventory captures the final
+  freeze-compatible source set rather than an archived pre-approval Git tree.
+- Frozen contract source digest:
+  `sha256:0b1333117510c7f506b75bcb59c67cfe4d620aba1ebe0bb06f0f95b86c619b5d`.
+- Candidate baseline digest:
+  `sha256:5f9e7045d094818ecddfae4f871060280e314b99d17a32de0c8613fef05e9329`.
+- `npm run verify:gate-d:tests`: passed, 5 tests.
+- `npm run verify:tier1:candidate`: passed; D1-D10 are `PASSED`.
+- `npm run verify:gate-d:readiness -- --require-ready`: passed, exit 0,
+  `READY / FROZEN`, 0 blockers.
+- `npm run verify:all`: passed, including 25 Rust tests, deterministic
+  generation, cross-language runtime checks, React typecheck and production
+  build.
+- No real Pi process, IPC, SQLite, filesystem scan, Journal persistence,
+  model/network access, Adobe integration or React business-data wiring is
+  claimed by this freeze.

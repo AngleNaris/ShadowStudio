@@ -1,7 +1,7 @@
 // Generated from contracts/. Do not edit.
 "use strict";
 const registry = Object.freeze({
-  "sourceDigest": "sha256:d06a03d66f0ae207fd0ee33dcb00542747b007298807212294d96ca79b77402c",
+  "sourceDigest": "sha256:0b1333117510c7f506b75bcb59c67cfe4d620aba1ebe0bb06f0f95b86c619b5d",
   "schemaVersion": "0.1.0-candidate.1",
   "supportedSchemaKeywords": [
     "$id",

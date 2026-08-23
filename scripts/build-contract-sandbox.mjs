@@ -77,8 +77,18 @@ const [
   readJson("contracts", "enums", "patch-state.json")
 ]);
 
-assert(manifest.lifecycle === "PRE_FREEZE", "Contract manifest must remain PRE_FREEZE.");
-assert(manifest.frozen === false, "Contract manifest must remain unfrozen.");
+const manifestIsPreFreeze =
+  manifest.lifecycle === "PRE_FREEZE" &&
+  manifest.frozen === false &&
+  manifest.gateDPassed === false;
+const manifestIsFrozen =
+  manifest.lifecycle === "FROZEN" &&
+  manifest.frozen === true &&
+  manifest.gateDPassed === true;
+assert(
+  manifestIsPreFreeze || manifestIsFrozen,
+  "Contract manifest lifecycle, frozen, and gateDPassed fields are inconsistent."
+);
 assert(designCatalog.status === "READY_FOR_REVIEW", "M0A-07 catalog is not review-ready.");
 assert(sequenceDesign.status === "READY_FOR_REVIEW", "M0A-07 sequences are not review-ready.");
 assert(sequenceDesign.eventTypesFrozen === false, "Candidate event types cannot be frozen in M0A-08.");

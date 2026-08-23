@@ -45,8 +45,8 @@
       },
       {
         "path": "contracts/contract-manifest.json",
-        "bytes": 513,
-        "sha256": "sha256:a08049d553446af3eb6a0a88e4a337e2eadbf0f2f56b97b88843821a8c63a284"
+        "bytes": 507,
+        "sha256": "sha256:7b4d26186614fecd2340a8285a30df58a2ee9618f95fbe73bc873a665e7b2828"
       },
       {
         "path": "contracts/enums/actor-type.json",
@@ -719,23 +719,23 @@
     "generatedBindings": [
       {
         "path": "apps/contract-sandbox/generated/contract-data.js",
-        "bytes": 45806,
-        "sha256": "sha256:647e542a897ad40e19f68ec48dd4a7f7619b5c7c6e7d2e08a9913f6615f32412"
+        "bytes": 45800,
+        "sha256": "sha256:3570dd5dbfa0caa1ce2c03f15eab3d9d787d9ac3841166b55b131a41361082c1"
       },
       {
         "path": "contracts/generated/bindings-manifest.json",
-        "bytes": 1805,
-        "sha256": "sha256:9d1d2c3f71e23319cdc3541f5bdfba25102f880f349c01a70bf6e3069b76ef9e"
+        "bytes": 1801,
+        "sha256": "sha256:6e30b2a821097d016aa25f91f5cfa8814d92afdee4fcac372734f4067023379a"
       },
       {
         "path": "contracts/generated/python/contract_bindings.py",
         "bytes": 71024,
-        "sha256": "sha256:ec0803a416056d9c7d25aad560c1c461b9a25ceb20788b4eb0d5d5421d3b75e2"
+        "sha256": "sha256:bf5928369ab9469e5ca1fc2e16d7e0c1f640e23c712b3f658d900fb5e43f67ee"
       },
       {
         "path": "contracts/generated/rust/contract_bindings.rs",
         "bytes": 109239,
-        "sha256": "sha256:6db9d7e5d522eb8b367c25ec4308eed4dc95f0c0fb2d75d4b2120187d4fd3daf"
+        "sha256": "sha256:84dc0b16d974148fcd48f21a7d0a60490e84849b75fe92a1003e112e30493fd4"
       },
       {
         "path": "contracts/generated/typescript/client-fixtures.ts",
@@ -750,12 +750,12 @@
       {
         "path": "contracts/generated/typescript/contract-bindings.ts",
         "bytes": 78165,
-        "sha256": "sha256:a75581f8e0ddcf82256dc555fe4667e0956a4123eb3c20d1294e5b394d53a779"
+        "sha256": "sha256:f95e222820e0c8e4308adc2b9e886b0f896d16a5ab06a1de7d1b87b9868db245"
       },
       {
         "path": "contracts/generated/uxp/contract-bindings.js",
         "bytes": 102760,
-        "sha256": "sha256:45d66c9dfa4da01bb4355879186b1ba32b4ac81ca03053adcc4cd0d847db3226"
+        "sha256": "sha256:c8a8ac0c08db4fc25bcda74b404051d959c9e7cd84c3dcd3c7d1536f62847990"
       }
     ],
     "designInputs": [
@@ -923,8 +923,8 @@
       },
       {
         "path": "scripts/build-contract-sandbox.mjs",
-        "bytes": 7757,
-        "sha256": "sha256:36ed0a85a9b065eb03850aeaf2a24f55dc7258ebc6ef216bc533089d42db42eb"
+        "bytes": 7984,
+        "sha256": "sha256:14902ae80f00877277e69a0c532da6f3248e31086db16b9264a32c0f8c8485f0"
       },
       {
         "path": "scripts/codegen/rust-runtime-harness/Cargo.lock",
@@ -983,8 +983,8 @@
       },
       {
         "path": "scripts/tests/verify-gate-d-readiness.test.mjs",
-        "bytes": 3123,
-        "sha256": "sha256:6033b98a4d54e64c33e5202d09e8c7fb4b57fabdb4f13716ff4564596274db34"
+        "bytes": 2935,
+        "sha256": "sha256:45f7bb22b37cfd306b889b4c22daf517fec16a85f6b67c67ae0268dd829ee382"
       },
       {
         "path": "scripts/verify-contract-runtimes.mjs",
@@ -993,8 +993,8 @@
       },
       {
         "path": "scripts/verify-contract-sandbox.mjs",
-        "bytes": 18918,
-        "sha256": "sha256:30c49b8f77b27389f58c804eef97bd265ad250f7e89f97fd5a31c8bbfd66fa57"
+        "bytes": 19059,
+        "sha256": "sha256:4a9394f3fe475c371dca832ecfbb860d65754ec336ba59b283801eb5d70015fa"
       },
       {
         "path": "scripts/verify-core.mjs",
@@ -1003,18 +1003,18 @@
       },
       {
         "path": "scripts/verify-gate-d-readiness.mjs",
-        "bytes": 9660,
-        "sha256": "sha256:00eb2dd0607ba4950f6facb8f7dfabc6a0f260dafb3cb4020a20245794ff6ae9"
+        "bytes": 9715,
+        "sha256": "sha256:b29707c2ac4cc5919a7b343e35582d474dfecdf04768e6fefa3f4bfb3f9bacd8"
       },
       {
         "path": "scripts/verify-tier1-candidate.mjs",
-        "bytes": 46557,
-        "sha256": "sha256:ec722529c788a1fc4e281df6f7edb6511758122566da68e951c4b4a027ca1e23"
+        "bytes": 46791,
+        "sha256": "sha256:2ac63abcc71244aea28604ef38a28ad77c5e621d47714f238c1c856eedd4f122"
       }
     ]
   },
   "openGates": [
     "FORMAL_GATE_D_REVIEW"
   ],
-  "baselineDigest": "sha256:e164f309b7eddaaa36c7fa4bfad4a6d781d5065db7373baf7c7fbc19d1c42b5a"
+  "baselineDigest": "sha256:5f9e7045d094818ecddfae4f871060280e314b99d17a32de0c8613fef05e9329"
 }

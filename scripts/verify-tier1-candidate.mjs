@@ -366,9 +366,18 @@ export async function verifyTier1Candidate(
   const readJson = (...segments) => readJsonFile(fromRoot(...segments));
 
 const manifest = await readJson("contracts", "contract-manifest.json");
-assert(manifest.lifecycle === "PRE_FREEZE", "Tier-1 candidate must remain PRE_FREEZE.");
-assert(manifest.frozen === false, "Tier-1 candidate cannot be frozen in this slice.");
-assert(manifest.gateDPassed === false, "Gate D cannot pass in this candidate slice.");
+const manifestIsPreFreeze =
+  manifest.lifecycle === "PRE_FREEZE" &&
+  manifest.frozen === false &&
+  manifest.gateDPassed === false;
+const manifestIsFrozen =
+  manifest.lifecycle === "FROZEN" &&
+  manifest.frozen === true &&
+  manifest.gateDPassed === true;
+assert(
+  manifestIsPreFreeze || manifestIsFrozen,
+  "Tier-1 manifest lifecycle, frozen, and gateDPassed fields are inconsistent."
+);
 assert(
   manifest.externalCapabilitiesAllowed === false,
   "M0A-09 candidate cannot allow external capabilities."
@@ -1379,8 +1388,9 @@ assert(
     ).reduce((total, count) => total + count, 0),
     fixtureCount: fixturePaths.length,
     candidateGuardResults,
-    gateDConclusion:
-      "NOT_PASSED: D1-D10 automated candidate evidence passes; formal Gate D review, approval, and contract freeze remain."
+    gateDConclusion: manifestIsFrozen
+      ? "PASSED: Gate D is formally approved and the Tier-1 contract set is frozen."
+      : "NOT_PASSED: D1-D10 automated candidate evidence passes; formal Gate D review, approval, and contract freeze remain."
   };
   if (emit) console.log(JSON.stringify(result, null, 2));
   return result;

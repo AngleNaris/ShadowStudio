@@ -3,7 +3,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use unicode_normalization::UnicodeNormalization;
 
-pub const CONTRACT_SOURCE_DIGEST: &str = "sha256:d06a03d66f0ae207fd0ee33dcb00542747b007298807212294d96ca79b77402c";
+pub const CONTRACT_SOURCE_DIGEST: &str = "sha256:0b1333117510c7f506b75bcb59c67cfe4d620aba1ebe0bb06f0f95b86c619b5d";
 pub const CONTRACT_SCHEMA_VERSION: &str = "0.1.0-candidate.1";
 pub const ERROR_CODES: &[&str] = &["ADOBE.PREMIERE.PROJECT_DRIFT", "ADOBE.PREMIERE.UNMAPPED", "ASSET.FILE.OFFLINE", "ASSET.FORMAT.UNSUPPORTED", "AUDIT.UNDO.EXPIRED", "CONTEXT.PACKAGE.PROJECT_DRIFT", "CONTEXT.PROJECTION.HASH_MISMATCH", "CONTEXT.ROOT.UNKNOWN", "IDENTITY.MATCH.CONFLICT", "POLICY.CLOUD.BLOCKED", "POLICY.EXECUTION.APPROVAL_REQUIRED", "REVIEW.ANNOTATION.AMBIGUOUS", "REVIEW.ANNOTATION.ORPHANED", "REVIEW.PATCH.VERIFICATION_FAILED", "SEARCH.INDEX.UNMAPPED", "TASK.EXECUTION.PARTIAL", "TASK.RECOVERY.REQUIRED"];
 pub const SUPPORTED_SCHEMA_KEYWORDS: &[&str] = &["$id", "$ref", "$schema", "additionalProperties", "allOf", "const", "else", "enum", "format", "if", "items", "maxItems", "maximum", "minItems", "minLength", "minimum", "oneOf", "pattern", "properties", "required", "then", "title", "type", "uniqueItems"];

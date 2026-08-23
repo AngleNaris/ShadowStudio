@@ -7,11 +7,23 @@
     "contracts/contract-manifest.json",
     "contracts/baselines/gate-d-freeze-checklist.json",
     "contracts/baselines/m0a09-candidate-baseline.json",
+    "contracts/generated/bindings-manifest.json",
+    "contracts/generated/typescript/contract-bindings.ts",
+    "contracts/generated/typescript/client-policy.ts",
+    "contracts/generated/typescript/client-fixtures.ts",
+    "contracts/generated/rust/contract_bindings.rs",
+    "contracts/generated/python/contract_bindings.py",
+    "contracts/generated/uxp/contract-bindings.js",
+    "apps/contract-sandbox/generated/contract-data.js",
     "docs/ui/high-fidelity/M0A-06-Continuous-Workflow-and-Motion-v0.1.md",
     "docs/verification/EV-M0A-06-001.md",
     "docs/verification/EV-GATE-C-002.md",
     "docs/verification/EV-M0A-09-005.md",
+    "docs/verification/EV-M0A-09-006.md",
+    "scripts/build-contract-sandbox.mjs",
+    "scripts/generate-contract-bindings.mjs",
     "scripts/generate-tier1-baseline.mjs",
+    "scripts/verify-contract-sandbox.mjs",
     "scripts/verify-tier1-candidate.mjs",
     "scripts/verify-gate-d-readiness.mjs",
     "scripts/tests/verify-gate-d-readiness.test.mjs",
@@ -19,12 +31,10 @@
     "verification.md"
   ],
   "exclude": [
-    "apps/**",
     "crates/**",
     "spikes/**",
     "fixtures/**",
     "contracts/schemas/**",
-    "contracts/generated/**",
     "docs/archive/**",
     "package-lock.json"
   ],
@@ -32,6 +42,7 @@
     "gate-c-governance",
     "tier1-candidate-verification",
     "gate-d-readiness",
-    "gate-d-freeze-evidence"
+    "gate-d-freeze-evidence",
+    "gate-d-frozen-build-compatibility"
   ]
 }

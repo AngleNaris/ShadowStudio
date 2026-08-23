@@ -7,8 +7,8 @@ globalThis.ShadowStudioContractData = {
     "canonicalizationVersion": "1",
     "jsonSchemaDraft": "2020-12",
     "enumWireCase": "SCREAMING_SNAKE_CASE",
-    "lifecycle": "PRE_FREEZE",
-    "frozen": false,
+    "lifecycle": "FROZEN",
+    "frozen": true,
     "generatedTargets": [
       "browser",
       "typescript",
@@ -23,7 +23,7 @@ globalThis.ShadowStudioContractData = {
       "M0A-09"
     ],
     "externalCapabilitiesAllowed": false,
-    "gateDPassed": false
+    "gateDPassed": true
   },
   "enums": {
     "permissionDecision": {

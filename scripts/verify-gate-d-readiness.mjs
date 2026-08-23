@@ -290,7 +290,9 @@ export async function inspectGateDReadiness(
   const status = blockers.length === 0 ? "READY" : "NOT_READY";
   if (checklist.readinessStatus !== status) {
     throw new Error(
-      `Gate D freeze checklist declares ${checklist.readinessStatus}, but the computed status is ${status}.`
+      `Gate D freeze checklist declares ${checklist.readinessStatus}, but the computed status is ${status}; blockers: ${JSON.stringify(
+        blockers
+      )}.`
     );
   }
 

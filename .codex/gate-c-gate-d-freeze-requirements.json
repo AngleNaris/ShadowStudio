@@ -1,28 +1,31 @@
 {
   "version": 1,
-  "goal": "接受当前 React UI 交互基线作为 Gate C 产品证据，消除 M0A-06 与后置 Adobe Tier-2 capabilityId 的循环依赖，并形成可供繁星明确批准的 Tier-1 Gate D 冻结候选。",
+  "goal": "在已接受当前 React UI 交互基线并形成 Gate D 冻结候选的基础上，根据繁星的明确批准完成 Tier-1 Gate D 正式冻结，同时保持真实素材 Agent、外部 IO 与 Adobe 后置。",
   "confirmedScope": [
     "把繁星在 2026-08-21 对当前 UI 交互已经大体可用、细节应在真实交互中继续发现的确认，记录为 Gate C 产品接受依据。",
     "调整 M0A-06 与 Gate C 的验收口径：当前 UI 信息架构、连续交互、状态和视觉基线可被接受，具体 capabilityId 绑定由真实素材 Agent 与后置 Adobe 能力阶段分别验证。",
-    "基于当前 197 文件候选基线、D1-D10 自动证据、Rust 素材核心与零 IO 结构边界，生成新的正式 Gate D 评审证据。",
-    "在获得繁星明确的 Gate D 冻结批准后，更新冻结清单、契约 Manifest、候选基线 openGates、项目计划与验证结论，并执行严格 readiness 和完整仓库验证。",
-    "Gate D 完成前继续禁止真实 Pi 生产进程、IPC、SQLite、文件系统、模型网络和 UI 业务状态接线。"
+    "基于当前 198 文件候选基线、D1-D10 自动证据、Rust 素材核心与零 IO 结构边界，生成并保留正式 Gate D 评审证据。",
+    "记录繁星在 2026-08-23 对 Gate D 正式冻结和最小实施范围扩展的明确批准，更新冻结清单、契约 Manifest、项目计划与验证结论，并执行严格 readiness 和完整仓库验证。",
+    "允许为冻结后可重复构建与 CI 验证而修改契约生成器、沙盒构建/验证脚本及其确定性生成物。",
+    "Gate D 完成后仍禁止在本任务中启动真实 Pi 生产进程、IPC、SQLite、文件系统、模型网络、Adobe 或 UI 业务状态接线。"
   ],
   "excludedScope": [
     "本任务不实现素材导入、索引、Projection、JournalStore 持久化或 UI 真实数据接线。",
     "本任务不启动 Pi Agent Core 生产进程，不接模型 Provider、API key 或网络。",
     "本任务不实现 Premiere、After Effects、桌面壳或 Adobe Tier-2 capability。",
     "本任务不修改当前 UI 布局和视觉细节。",
-    "未获得繁星明确批准前，不把 lifecycle、frozen、gateDPassed 或 readinessStatus 切换为冻结通过状态。"
+    "本任务不把 Gate D 冻结解释为真实素材 Agent、外部能力或 Adobe 已经实现。"
   ],
   "technicalDecisions": [
     "Gate C 证明 UI 结构、交互和状态承载能力，不再要求后置 Adobe Tier-2 capabilityId 先被冻结。",
     "素材 Agent 的具体 Command、Policy、Journal 与 Projection 绑定在 Gate D 后的真实纵向切片中验证；Adobe capabilityId 在后置 Adobe 轨道验证。",
     "正式 Gate D 证据必须引用当前候选摘要、D1-D10 结果、Gate C 接受依据和仍未启动真实 IO 的边界。",
-    "按繁星选择的方案 A，verify-tier1-candidate 必须提供无 import 副作用的可复用验证函数，Gate D readiness 必须直接调用该函数一次并把语义失败转为稳定 blocker。"
+    "按繁星选择的方案 A，verify-tier1-candidate 必须提供无 import 副作用的可复用验证函数，Gate D readiness 必须直接调用该函数一次并把语义失败转为稳定 blocker。",
+    "最终冻结只把权威 Manifest、冻结清单和生成绑定切换为 FROZEN / READY；m0a09-candidate-baseline.json 继续作为 PRE_FREEZE 候选快照保留。",
+    "冻结后的 build:contracts、build:sandbox、候选语义验证和 verify:all 必须继续可重复执行，不能保留只接受 PRE_FREEZE 的脚本断言。"
   ],
   "defaults": [
-    "Gate C 与正式 Gate D 评审的记录审批人使用产品负责人名称“繁星”，时间使用实际写入时的 RFC 3339 时间。",
+    "Gate C 与正式 Gate D 评审的记录审批人使用产品负责人名称“繁星”，最终冻结时间使用 2026-08-23 的实际 RFC 3339 时间。",
     "Gate D 冻结只修改治理、契约生命周期和验证证据，不顺带实现真实运行时。",
     "所有新增文档与 JSON 使用 UTF-8 无 BOM。"
   ],
@@ -36,7 +39,7 @@
     {
       "dimension": "core_scope",
       "status": "confirmed",
-      "rationale": "只处理 Gate C 接受、Gate D 正式评审、冻结状态与证据，不实现真实素材 Agent。"
+      "rationale": "只处理 Gate C 接受、Gate D 正式评审、冻结状态、冻结后构建兼容与证据，不实现真实素材 Agent。"
     },
     {
       "dimension": "technical_stack",
@@ -56,7 +59,7 @@
     {
       "dimension": "compatibility",
       "status": "confirmed",
-      "rationale": "冻结当前 Tier-1 候选并保留后续兼容新增路径，不引入破坏性契约变化。"
+      "rationale": "冻结当前 Tier-1 契约，并保留 PRE_FREEZE 候选快照和冻结后可重复构建路径，不引入真实运行时兼容层。"
     },
     {
       "dimension": "security",
@@ -73,7 +76,7 @@
     },
     {
       "id": "AC-2",
-      "description": "新的正式 Gate D 评审证据准确记录重新生成后的当前候选摘要与文件数、D1-D10、25 个 Rust 测试、剩余人工冻结条件及零真实 IO 边界。",
+      "description": "正式 Gate D 评审与冻结证据准确记录重新生成后的当前候选摘要与文件数、D1-D10、25 个 Rust 测试、明确批准、最终冻结状态及零真实 IO 边界。",
       "required": true,
       "method": "hybrid"
     },
@@ -85,7 +88,7 @@
     },
     {
       "id": "AC-4",
-      "description": "繁星最终批准前，Manifest 和冻结清单持续为 PRE_FREEZE / NOT_READY；不得以当前方向确认替代 Gate D 最终批准。",
+      "description": "冻结候选提交在繁星最终批准前保持 PRE_FREEZE / NOT_READY，且最终转换只在 2026-08-23 的明确批准后执行。",
       "required": true,
       "method": "automated"
     },

@@ -27,7 +27,7 @@ test("Tier-1 verifier import has no execution or output side effects", async () 
   assert.equal(stderr, "");
 });
 
-test("readiness invokes candidate semantics exactly once and remains pre-freeze", async () => {
+test("readiness invokes candidate semantics exactly once and reports the frozen state", async () => {
   let calls = 0;
   const candidateResult = {
     status: "PASSED_CANDIDATE_SLICE"
@@ -43,56 +43,49 @@ test("readiness invokes candidate semantics exactly once and remains pre-freeze"
   });
 
   assert.equal(calls, 1);
-  assert.equal(result.status, "NOT_READY");
-  assert.equal(result.lifecycle, "PRE_FREEZE");
-  assert.equal(result.frozen, false);
-  assert.equal(result.gateDPassed, false);
+  assert.equal(result.status, "READY");
+  assert.equal(result.lifecycle, "FROZEN");
+  assert.equal(result.frozen, true);
+  assert.equal(result.gateDPassed, true);
   assert.deepEqual(result.candidateVerification, candidateResult);
-  assert(result.blockers.some(({ code }) => code === "FORMAL_GATE_D_REVIEW_PENDING"));
+  assert.equal(result.blockerCount, 0);
 });
 
 test("resolved non-passing candidate result becomes the stable blocker", async () => {
-  const result = await inspectGateDReadiness(rootDir, {
-    verifyCandidate: async () => ({ status: "FAILED" })
-  });
-
-  assert.equal(result.status, "NOT_READY");
-  assert(
-    result.blockers.some(
-      ({ code, detail }) =>
-        code === "TIER1_CANDIDATE_SEMANTICS_FAILED" &&
-        detail.includes('{"status":"FAILED"}')
-    )
+  await assert.rejects(
+    inspectGateDReadiness(rootDir, {
+      verifyCandidate: async () => ({ status: "FAILED" })
+    }),
+    (error) =>
+      error instanceof Error &&
+      error.message.includes("TIER1_CANDIDATE_SEMANTICS_FAILED") &&
+      error.message.includes('\\"status\\":\\"FAILED\\"')
   );
 });
 
 test("candidate semantic failure becomes a stable readiness blocker", async () => {
-  const result = await inspectGateDReadiness(rootDir, {
-    verifyCandidate: async () => {
-      throw new Error("candidate semantics failed");
-    }
-  });
-
-  assert.equal(result.status, "NOT_READY");
-  assert.equal(result.candidateVerification, null);
-  assert(
-    result.blockers.some(
-      ({ code, detail }) =>
-        code === "TIER1_CANDIDATE_SEMANTICS_FAILED" &&
-        detail === "candidate semantics failed"
-    )
+  await assert.rejects(
+    inspectGateDReadiness(rootDir, {
+      verifyCandidate: async () => {
+        throw new Error("candidate semantics failed");
+      }
+    }),
+    (error) =>
+      error instanceof Error &&
+      error.message.includes("TIER1_CANDIDATE_SEMANTICS_FAILED") &&
+      error.message.includes("candidate semantics failed")
   );
 });
 
-test("--require-ready keeps a NOT_READY result non-zero", async () => {
+test("--require-ready accepts a READY result", async () => {
   const output = [];
   const exitCode = await runGateDReadinessCli({
     args: ["--require-ready"],
-    inspect: async () => ({ status: "NOT_READY" }),
+    inspect: async () => ({ status: "READY" }),
     stdout: (value) => output.push(value),
     stderr: (value) => output.push(value)
   });
 
-  assert.equal(exitCode, 1);
-  assert.deepEqual(JSON.parse(output[0]), { status: "NOT_READY" });
+  assert.equal(exitCode, 0);
+  assert.deepEqual(JSON.parse(output[0]), { status: "READY" });
 });

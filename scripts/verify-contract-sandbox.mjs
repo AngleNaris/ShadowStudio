@@ -194,9 +194,18 @@ for (const catalogScenario of fixtureCatalog.scenarios) {
   );
 }
 
-assert(manifest.lifecycle === "PRE_FREEZE", "Manifest lifecycle drifted.");
-assert(manifest.frozen === false, "Manifest cannot be frozen in M0A-08.");
-assert(manifest.gateDPassed === false, "Gate D cannot be marked passed in M0A-08.");
+const manifestIsPreFreeze =
+  manifest.lifecycle === "PRE_FREEZE" &&
+  manifest.frozen === false &&
+  manifest.gateDPassed === false;
+const manifestIsFrozen =
+  manifest.lifecycle === "FROZEN" &&
+  manifest.frozen === true &&
+  manifest.gateDPassed === true;
+assert(
+  manifestIsPreFreeze || manifestIsFrozen,
+  "Manifest lifecycle, frozen, and gateDPassed fields drifted."
+);
 assert(
   capabilityCatalog.descriptors.every(
     (descriptor) =>

@@ -951,7 +951,8 @@ Command 对应，并明确声明 `TIER_2_PENDING` 或已登记的具体 `capabil
 - Mock 与 Real Adapter 的替换边界清楚。
 - D3 至 D6 可由 ADR-017 定义的零 IO 结构骨架提供源码图证据；这只关闭结构
   守卫，不代表 Journal 持久化、Adobe、模型或真实 Adapter 可用。
-- Gate C 接受、正式 Gate D 评审、批准人与冻结状态仍必须独立完成。
+- Gate C 接受、正式 Gate D 评审、批准人与冻结状态已独立完成并记录于
+  `docs/verification/EV-M0A-09-006.md`；Tier-1 现为 `FROZEN / READY`。
 
 ### Gate E Tier-2 契约冻结（M0B 后）
 
@@ -989,7 +990,7 @@ M0A 必须建立的 ADR：
 | ADR-007 | 核心许可证采用 Apache-2.0 | `ACCEPTED` |
 | ADR-008 | Tauri 2 与 Electron 的最终选择 | `PROPOSED`，推迟到 Gate E |
 | ADR-009 | 保留完整 V1 UI 基线并分阶段实现 | `ACCEPTED` |
-| ADR-010 | 云 LLM Provider 最小统一协议 | `PROPOSED`，推迟到 Gate D |
+| ADR-010 | 云 LLM Provider 最小统一协议 | `PROPOSED`；Gate D 只冻结 Tier-1，云 LLM 接入前另行决策 |
 | ADR-011 | Premiere UXP Observation、最终帧与实际可用写 API | 待 S1A/S1B |
 | ADR-012 | AE Composition Observation、正式渲染、任意脚本与模板脚本审批边界 | 待 S2A/S2B |
 | ADR-013 | 内部标注数据集、评测脚本、阈值与责任人 | 待定 |
@@ -1088,7 +1089,7 @@ Gate A 已通过，M0A-04 已获评审接受；M0A-06 高保真关键页、M0A-0
 
 1. ADR-001 至 ADR-010、ADR-015、ADR-016、V1 范围基线与 CR-2026-001/004。
 2. 页面地图、注册式导航、工作区、检查器和状态槽位规范。
-3. Tier-1 契约对象、目录、版本、生产者与消费者设计，以及 `PRE_FREEZE` 候选 `contracts/` 真源。
+3. Tier-1 契约对象、目录、版本、生产者与消费者设计，以及 `FROZEN` 的 `contracts/` 真源；`m0a09-candidate-baseline.json` 保留 `PRE_FREEZE` 候选治理信封，其哈希清单记录最终冻结兼容源集。
 4. 覆盖完整 V1 页面和非 Happy Path 的可交互高保真 UI。
 5. 15 个固定场景、97 份 Schema 校验 Fixture、Policy Kernel、Mock Adapter 与浏览器契约沙盒。
 6. S1A Premiere 与 S2A AE Observation 的 `DESIGN_ONLY / NOT_STARTED` Spike 设计。
@@ -1096,13 +1097,15 @@ Gate A 已通过，M0A-04 已获评审接受；M0A-06 高保真关键页、M0A-0
 8. Pi Agent Core 0.84.2 Windows 隔离 Spike 的工具调用、事件流、取消、幂等与进程清理证据。
 9. ADR-017 零 IO D3-D6 结构骨架与素材 Domain/Ports/Application 纯逻辑。
 
-M0A-09 已通过 D1-D10 自动候选证据，并建立素材 Domain/Ports/Application
-纯逻辑与 D3-D6 零 IO boundary。下一步完成 M0A-06 Gate C 正式接受、Gate D
-评审与冻结；随后接入素材索引、Projection、Pi 类型化素材工具和 UI 真实状态。
-当前候选契约仍为 `PRE_FREEZE`；Pi Spike 与结构 boundary 不属于外部能力，
-真实素材 IO、Adobe Adapter、桌面宿主、数据库和模型 Provider 尚未创建。
+M0A-09 已通过 D1-D10、正式评审与批准，Tier-1 契约集现为
+`FROZEN / READY`；素材 Domain/Ports/Application 纯逻辑与 D3-D6 零 IO
+boundary 已纳入冻结证据。下一步接入本地素材扫描、持久化索引/Projection、
+Pi 类型化素材工具、Policy/审批、虚拟集合和 UI 真实状态。Pi Spike 与结构
+boundary 不属于外部能力，真实素材 IO、Adobe Adapter、桌面宿主、数据库和
+模型 Provider 尚未创建。
 
-以上属于 M0A、素材核心纯逻辑与隔离的 Pi 选型验证。Tier-1 契约冻结前不接
-真实 IO、Pi 生产进程或 UI 业务状态；Gate D 后按第 15 节先交付素材 Agent。
+以上属于 M0A、素材核心纯逻辑与隔离的 Pi 选型验证。Gate D 已通过，后续按
+第 15 节以独立任务交付素材 Agent；每项真实 IO、Pi 生产进程、持久化和 UI
+业务状态接线仍需单独验证。
 Adobe M0B 按 S1A → S1B、S2A → S2B、S3 与 S9 执行，但不再阻塞素材
 Agent 首个闭环。
