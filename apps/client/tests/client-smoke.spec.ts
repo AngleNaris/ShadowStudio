@@ -28,6 +28,137 @@ test.afterEach(async ({ page }) => {
   expect(pageIssues.get(page) ?? []).toEqual([]);
 });
 
+test('projection provider preserves the deterministic browser fixture', async ({
+  page,
+}) => {
+  const root = page.locator('.desktop-root');
+  await expect(root).toHaveAttribute('data-projection-status', 'fixture');
+  await expect(root).toHaveAttribute('data-projection-revision', '0');
+  await expect(
+    page.getByRole('contentinfo').getByText('素材 18 项', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: '选择素材 A001_C002_侧面采访.mp4',
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test('host projection replaces fixture assets across the client workspace', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const hostWindow = window as Window & {
+      shadowStudio?: {
+        projection?: {
+          read(): Promise<unknown>;
+        };
+      };
+    };
+    hostWindow.shadowStudio = {
+      projection: {
+        read: async () => ({
+          schemaVersion: 1,
+          revision: 42,
+          contextDigest: 'host:projection:42',
+          assets: [
+            {
+              id: 'host-a1',
+              name: 'HOST_真实投影素材.mp4',
+              type: '视频',
+              duration: 240,
+              size: '128 MB',
+              resolution: '1920x1080',
+              bins: ['host-bin'],
+              ng: 0,
+              people: ['人物甲'],
+              source: '宿主索引',
+              updated: '刚刚',
+              status: '已分析',
+            },
+          ],
+          bins: [
+            {
+              id: 'host-bin',
+              label: '宿主素材',
+              assetIds: ['host-a1'],
+            },
+          ],
+          smartBins: [],
+          defaultUserBins: [
+            {
+              id: 'host-user-bin',
+              label: '宿主精选',
+              assetIds: ['host-a1'],
+            },
+          ],
+          evidence: {},
+          chatHistory: ['宿主投影会话'],
+          initialPositions: {
+            'host-a1': { x: 64, y: 52, z: 1 },
+          },
+        }),
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const root = page.locator('.desktop-root');
+  await expect(root).toHaveAttribute('data-projection-status', 'host');
+  await expect(root).toHaveAttribute('data-projection-revision', '42');
+  await expect(
+    page.getByRole('contentinfo').getByText('素材 1 项', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('宿主精选', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: '选择素材 HOST_真实投影素材.mp4',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText('A001_C002_侧面采访.mp4', { exact: true })).toHaveCount(0);
+});
+
+test('projection read failure keeps the fixture and exposes degraded state', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const hostWindow = window as Window & {
+      shadowStudio?: {
+        projection?: {
+          read(): Promise<unknown>;
+        };
+      };
+    };
+    hostWindow.shadowStudio = {
+      projection: {
+        read: async () => {
+          throw new Error('host projection unavailable');
+        },
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const root = page.locator('.desktop-root');
+  await expect(root).toHaveAttribute('data-projection-status', 'degraded');
+  await expect(root).toHaveAttribute('data-projection-revision', '0');
+  await expect(
+    page
+      .getByRole('contentinfo')
+      .getByText('素材 18 项 · 投影降级', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: '选择素材 A001_C002_侧面采访.mp4',
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
 test('Agent tabs and history menu have deterministic keyboard focus', async ({
   page,
 }) => {

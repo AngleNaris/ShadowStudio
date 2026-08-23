@@ -26,12 +26,10 @@ import {
 } from '@mui/material';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ASSETS,
-  BINS,
-  INITIAL_POSITIONS,
   type Asset,
   type AssetType,
 } from '../data';
+import { useAssetProjection } from '../projection/AssetProjectionProvider';
 import { PanelHeader, ToolButton } from './Controls';
 import { TREE_MIME } from './ProjectPanel';
 import { formatTimecode } from './SourceMonitor';
@@ -104,29 +102,48 @@ interface SelectionMarquee {
   height: number;
 }
 
-const DEFAULT_ASSET_IDS = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a13'];
+const FIXTURE_DEFAULT_ASSET_IDS = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a13'];
 const WORKSPACE_KEY = 'shadowstudio.client.media-workspace.v1';
-const KNOWN_ASSET_IDS = new Set(ASSETS.map((asset) => asset.id));
 const MIN_CANVAS_SCALE = 0.45;
 const MAX_CANVAS_SCALE = 2.2;
 const CANVAS_ZOOM_STEP = 0.1;
 const CANVAS_ZOOM_FRAME_STEP = 0.01;
 
-function cloneInitialPositions() {
+function pickDefaultAssetIds(assets: Asset[]) {
+  const knownAssetIds = new Set(assets.map((asset) => asset.id));
+  const preferred = FIXTURE_DEFAULT_ASSET_IDS.filter((id) => knownAssetIds.has(id));
+  const remaining = assets
+    .map((asset) => asset.id)
+    .filter((id) => !preferred.includes(id));
+  return [...preferred, ...remaining].slice(0, 7);
+}
+
+function cloneInitialPositions(
+  initialPositions: Record<string, Position>,
+  assetIds: string[],
+) {
   return Object.fromEntries(
-    Object.entries(INITIAL_POSITIONS).map(([id, value]) => [id, { ...value }]),
+    assetIds.map((id, index) => [
+      id,
+      { ...(initialPositions[id] ?? nextPosition(index)) },
+    ]),
   );
 }
 
-function createDefaultCanvas(): CanvasState {
+function createDefaultCanvas(
+  assets: Asset[],
+  initialPositions: Record<string, Position>,
+): CanvasState {
+  const assetIds = pickDefaultAssetIds(assets);
+  const primaryAssetId = assetIds.includes('a2') ? 'a2' : (assetIds[0] ?? null);
   return {
     id: 'canvas-1',
     label: '素材画布 1',
-    assetIds: DEFAULT_ASSET_IDS,
-    positions: cloneInitialPositions(),
+    assetIds,
+    positions: cloneInitialPositions(initialPositions, assetIds),
     transform: { x: 0, y: 0, scale: 1 },
-    selectedAssetIds: ['a2'],
-    primaryAssetId: 'a2',
+    selectedAssetIds: primaryAssetId ? [primaryAssetId] : [],
+    primaryAssetId,
   };
 }
 
@@ -140,18 +157,23 @@ function sanitizePosition(value: unknown, fallback: Position): Position {
   };
 }
 
-function sanitizeCanvas(value: unknown, index: number): CanvasState | null {
+function sanitizeCanvas(
+  value: unknown,
+  index: number,
+  knownAssetIds: Set<string>,
+  initialPositions: Record<string, Position>,
+): CanvasState | null {
   if (!value || typeof value !== 'object') return null;
   const candidate = value as Partial<CanvasState>;
   const assetIds = Array.isArray(candidate.assetIds)
-    ? [...new Set(candidate.assetIds.filter((id): id is string => KNOWN_ASSET_IDS.has(id)))]
+    ? [...new Set(candidate.assetIds.filter((id): id is string => knownAssetIds.has(id)))]
     : [];
   const positions = Object.fromEntries(
     assetIds.map((id, assetIndex) => [
       id,
       sanitizePosition(
         candidate.positions?.[id],
-        INITIAL_POSITIONS[id] ?? nextPosition(assetIndex),
+        initialPositions[id] ?? nextPosition(assetIndex),
       ),
     ]),
   );
@@ -187,9 +209,13 @@ function sanitizeCanvas(value: unknown, index: number): CanvasState | null {
   };
 }
 
-function readWorkspaceState(): PersistedWorkspaceState {
+function readWorkspaceState(
+  assets: Asset[],
+  initialPositions: Record<string, Position>,
+): PersistedWorkspaceState {
+  const knownAssetIds = new Set(assets.map((asset) => asset.id));
   const fallback: PersistedWorkspaceState = {
-    canvases: [createDefaultCanvas()],
+    canvases: [createDefaultCanvas(assets, initialPositions)],
     activeCanvasId: 'canvas-1',
     closedCanvases: [],
     canvasSequence: 1,
@@ -205,7 +231,9 @@ function readWorkspaceState(): PersistedWorkspaceState {
     const candidate = JSON.parse(raw) as Partial<PersistedWorkspaceState>;
     const canvases = Array.isArray(candidate.canvases)
       ? candidate.canvases
-          .map((canvas, index) => sanitizeCanvas(canvas, index))
+          .map((canvas, index) =>
+            sanitizeCanvas(canvas, index, knownAssetIds, initialPositions),
+          )
           .filter((canvas): canvas is CanvasState => Boolean(canvas))
       : [];
     if (!canvases.length) return fallback;
@@ -218,6 +246,8 @@ function readWorkspaceState(): PersistedWorkspaceState {
           const canvas = sanitizeCanvas(
             (entry as Partial<ClosedCanvas>).canvas,
             canvases.length + index,
+            knownAssetIds,
+            initialPositions,
           );
           if (!canvas) return [];
           const rawIndex = (entry as Partial<ClosedCanvas>).index;
@@ -281,7 +311,14 @@ export default function MediaWorkspace({
   onToast,
   command,
 }: MediaWorkspaceProps) {
-  const [initialWorkspace] = useState(readWorkspaceState);
+  const { assets, bins, initialPositions } = useAssetProjection();
+  const knownAssetIds = useMemo(
+    () => new Set(assets.map((asset) => asset.id)),
+    [assets],
+  );
+  const [initialWorkspace] = useState(() =>
+    readWorkspaceState(assets, initialPositions),
+  );
   const [canvases, setCanvases] = useState<CanvasState[]>(initialWorkspace.canvases);
   const [activeCanvasId, setActiveCanvasId] = useState(initialWorkspace.activeCanvasId);
   const [closedCanvases, setClosedCanvases] = useState<ClosedCanvas[]>(
@@ -368,6 +405,54 @@ export default function MediaWorkspace({
   activeCanvasRef.current = activeCanvas;
 
   useEffect(() => {
+    setCanvases((current) => {
+      const next = current
+        .map((canvas, index) => {
+          const sanitized = sanitizeCanvas(
+            canvas,
+            index,
+            knownAssetIds,
+            initialPositions,
+          );
+          if (
+            sanitized &&
+            canvas.assetIds.length > 0 &&
+            sanitized.assetIds.length === 0 &&
+            assets.length > 0
+          ) {
+            const replacement = createDefaultCanvas(assets, initialPositions);
+            return {
+              ...sanitized,
+              assetIds: replacement.assetIds,
+              positions: replacement.positions,
+              selectedAssetIds: [],
+              primaryAssetId: null,
+            };
+          }
+          return sanitized;
+        })
+        .filter((canvas): canvas is CanvasState => Boolean(canvas));
+      return next.length ? next : [createDefaultCanvas(assets, initialPositions)];
+    });
+    setClosedCanvases((current) =>
+      current.flatMap((entry, index) => {
+        const canvas = sanitizeCanvas(
+          entry.canvas,
+          index,
+          knownAssetIds,
+          initialPositions,
+        );
+        return canvas ? [{ ...entry, canvas }] : [];
+      }),
+    );
+  }, [assets, initialPositions, knownAssetIds]);
+
+  useEffect(() => {
+    if (canvases.some((canvas) => canvas.id === activeCanvasId)) return;
+    setActiveCanvasId(canvases[0]?.id ?? 'canvas-1');
+  }, [activeCanvasId, canvases]);
+
+  useEffect(() => {
     const state: PersistedWorkspaceState = {
       canvases,
       activeCanvasId,
@@ -410,12 +495,12 @@ export default function MediaWorkspace({
 
   const canvasAssets = useMemo(() => {
     const members = new Set(activeCanvas.assetIds);
-    let items = ASSETS.filter((asset) => members.has(asset.id));
+    let items = assets.filter((asset) => members.has(asset.id));
     if (sort === 'name') items = [...items].sort((a, b) => a.name.localeCompare(b.name));
     if (sort === 'type') items = [...items].sort((a, b) => a.type.localeCompare(b.type));
     if (sort === 'duration') items = [...items].sort((a, b) => b.duration - a.duration);
     return items;
-  }, [activeCanvas.assetIds, sort]);
+  }, [activeCanvas.assetIds, assets, sort]);
 
   const visibleAssets = useMemo(() => {
     let items = canvasAssets;
@@ -942,7 +1027,7 @@ export default function MediaWorkspace({
   };
 
   const addAssetIds = (assetIds: string[], clientX?: number, clientY?: number) => {
-    const validAssetIds = [...new Set(assetIds.filter((id) => KNOWN_ASSET_IDS.has(id)))];
+    const validAssetIds = [...new Set(assetIds.filter((id) => knownAssetIds.has(id)))];
     if (!validAssetIds.length) {
       onToast('拖入内容不包含可用素材');
       return;
@@ -995,11 +1080,12 @@ export default function MediaWorkspace({
   const createCanvas = () => {
     const nextSequence = canvasSequence + 1;
     const id = `canvas-${nextSequence}`;
+    const assetIds = pickDefaultAssetIds(assets);
     const canvas: CanvasState = {
       id,
       label: `素材画布 ${nextSequence}`,
-      assetIds: DEFAULT_ASSET_IDS,
-      positions: cloneInitialPositions(),
+      assetIds,
+      positions: cloneInitialPositions(initialPositions, assetIds),
       transform: { x: 0, y: 0, scale: 1 },
       selectedAssetIds: [],
       primaryAssetId: null,
@@ -1317,7 +1403,7 @@ export default function MediaWorkspace({
             if (payload.kind === 'asset') {
               addAssetIds([payload.id], event.clientX, event.clientY);
             } else {
-              const bin = BINS.find((item) => item.id === payload.id);
+              const bin = bins.find((item) => item.id === payload.id);
               addAssetIds(
                 payload.assetIds ?? bin?.assetIds ?? [],
                 event.clientX,
@@ -1326,7 +1412,7 @@ export default function MediaWorkspace({
             }
           } catch {
             const id = event.dataTransfer.getData('text/plain');
-            if (ASSETS.some((asset) => asset.id === id)) {
+            if (assets.some((asset) => asset.id === id)) {
               addAssetIds([id], event.clientX, event.clientY);
             }
           }

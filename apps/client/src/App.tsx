@@ -108,25 +108,37 @@ function readSelectedAssetId() {
   return window.localStorage.getItem(SELECTED_ASSET_KEY) || 'a2';
 }
 
-function readUserBins(defaultUserBins: BinNode[]): BinNode[] {
+interface UserBinState {
+  bins: BinNode[];
+  customized: boolean;
+}
+
+function sanitizeUserBins(value: unknown, fallback: BinNode[]): BinNode[] {
+  if (!Array.isArray(value)) return fallback;
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const candidate = item as Partial<BinNode>;
+    if (typeof candidate.id !== 'string' || typeof candidate.label !== 'string') {
+      return [];
+    }
+    const assetIds = Array.isArray(candidate.assetIds)
+      ? candidate.assetIds.filter((assetId): assetId is string => typeof assetId === 'string')
+      : [];
+    return [{ id: candidate.id, label: candidate.label, assetIds }];
+  });
+}
+
+function readUserBinState(defaultUserBins: BinNode[]): UserBinState {
   try {
     const raw = window.localStorage.getItem(USER_BINS_KEY);
-    if (!raw) return defaultUserBins;
-    const value = JSON.parse(raw) as unknown;
-    if (!Array.isArray(value)) return defaultUserBins;
-    return value.flatMap((item) => {
-      if (!item || typeof item !== 'object') return [];
-      const candidate = item as Partial<BinNode>;
-      if (typeof candidate.id !== 'string' || typeof candidate.label !== 'string') {
-        return [];
-      }
-      const assetIds = Array.isArray(candidate.assetIds)
-        ? candidate.assetIds.filter((assetId): assetId is string => typeof assetId === 'string')
-        : [];
-      return [{ id: candidate.id, label: candidate.label, assetIds }];
-    });
+    if (!raw) return { bins: defaultUserBins, customized: false };
+    const bins = sanitizeUserBins(JSON.parse(raw) as unknown, defaultUserBins);
+    return {
+      bins,
+      customized: JSON.stringify(bins) !== JSON.stringify(defaultUserBins),
+    };
   } catch {
-    return defaultUserBins;
+    return { bins: defaultUserBins, customized: false };
   }
 }
 
@@ -146,9 +158,9 @@ export default function App() {
   );
   const [previewPosition, setPreviewPosition] = useState(0);
   const [execMode, setExecMode] = useState<ExecMode>('ask');
-  const [userBins, setUserBins] = useState<BinNode[]>(() =>
-    readUserBins(defaultUserBins),
-  );
+  const [initialUserBinState] = useState(() => readUserBinState(defaultUserBins));
+  const userBinsCustomizedRef = useRef(initialUserBinState.customized);
+  const [userBins, setUserBins] = useState<BinNode[]>(initialUserBinState.bins);
   const [workspaceCommand, setWorkspaceCommand] =
     useState<WorkspaceCommand | null>(null);
   const [agentSettingsRequest, setAgentSettingsRequest] = useState(0);
@@ -188,12 +200,12 @@ export default function App() {
       current && knownAssetIds.has(current) ? current : (assets[0]?.id ?? null),
     );
     setUserBins((current) =>
-      current.map((bin) => ({
+      (userBinsCustomizedRef.current ? current : defaultUserBins).map((bin) => ({
         ...bin,
         assetIds: bin.assetIds.filter((assetId) => knownAssetIds.has(assetId)),
       })),
     );
-  }, [assets]);
+  }, [assets, defaultUserBins]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -211,7 +223,11 @@ export default function App() {
   }, [activeLayoutName]);
 
   useEffect(() => {
-    window.localStorage.setItem(USER_BINS_KEY, JSON.stringify(userBins));
+    if (userBinsCustomizedRef.current) {
+      window.localStorage.setItem(USER_BINS_KEY, JSON.stringify(userBins));
+    } else {
+      window.localStorage.removeItem(USER_BINS_KEY);
+    }
   }, [userBins]);
 
   useEffect(() => {
@@ -252,6 +268,7 @@ export default function App() {
     const label = binName.trim();
     if (!label) return;
     const id = `user-${Date.now().toString(36)}`;
+    userBinsCustomizedRef.current = true;
     setUserBins((current) => [...current, { id, label, assetIds: [] }]);
     setBinDialogOpen(false);
     setBinName('');

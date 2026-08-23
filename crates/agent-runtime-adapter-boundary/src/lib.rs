@@ -95,10 +95,10 @@ impl PiAgentRuntime {
             .expect("process was initialized")
             .request(&request, self.config.request_timeout)
             .and_then(|response| proposal_from_response(response, context));
-        if result.is_err() {
-            if let Some(mut process) = process_slot.take() {
-                process.terminate();
-            }
+        if result.is_err()
+            && let Some(mut process) = process_slot.take()
+        {
+            process.terminate();
         }
         result
     }

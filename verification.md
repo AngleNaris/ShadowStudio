@@ -125,3 +125,29 @@ Date: 2026-08-23
 - `npm run verify:all`: passed, including client typecheck and production build.
 - No Pi process, Agent IPC, React business-data wiring, Adobe integration,
   source-file mutation or persistent task-owned process is included.
+
+## Asset Agent Stage 2
+
+Date: 2026-08-23
+
+- Evidence: `docs/verification/EV-PA0-05-001.md`.
+- Task: `local:01M0Q4J3W10HDDX4JN52FFXNV7`.
+- Added the production Pi Agent Core service and a Rust-owned, typed JSONL
+  runtime Adapter with idempotency, cancellation, timeout invalidation and
+  exact child cleanup.
+- Added the typed React Projection Provider and migrated the primary asset
+  surfaces to fixture, host and degraded readback states.
+- Persisted canvas and user-bin state now reconciles valid references when a
+  host projection replaces the deterministic fixture.
+- `cargo test --workspace --locked`: passed, 34 tests.
+- `cargo clippy --workspace --all-targets -- -D warnings`: passed.
+- `npm run verify:client:browser`: passed, 6 tests.
+- `npm run verify:core`: passed, 9 production dependency edges and 0
+  violations.
+- Strict readiness remains `READY / FROZEN`, D1-D10 passed, 0 blockers.
+- `npm run verify:all`: passed, including Pi service verification, frozen
+  baseline verification and the client production build.
+- No model credentials, network Provider, desktop shell, formal P1-P2 IPC,
+  Adobe integration or physical source-file mutation is included.
+- All task-owned Pi and Vite processes exited and test port `18768` was
+  released. The existing preview on port `18767` was not modified.

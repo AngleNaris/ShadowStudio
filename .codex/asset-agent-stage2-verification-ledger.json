@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0Q4J3W10HDDX4JN52FFXNV7"
+  },
+  "revision": 3,
+  "status": "passed",
+  "requirementsDigest": "sha256:e6f355c76b6858454a6856a4e47ddb8a3b854e0c50e591e9571bb1c93f0fd11e",
+  "planVersion": 2,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0Q6R17X4TB4194ETAVPXSH8",
+      "criterionId": "01M0Q50TDFXYBB0GNEM8D9F9FR",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0Q6R17YSA8FXRTZRE004Y6T",
+        "status": "passed",
+        "summary": "Pi production service uses the real Agent loop and bounded tools to return context-bound, virtual-only, approval-required proposals without filesystem, SQLite, shell, Adobe or network access.",
+        "command": "npm run verify:pi-agent",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T11:40:26.236Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0Q6R17YJMDH6V5WNDVV0XJZ",
+      "criterionId": "01M0Q50TDG6HF0F54DD76C2BZ9",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0Q6R17YFM0TZ44WVTMPNFZS",
+        "status": "passed",
+        "summary": "Rust Adapter tests pass versioned JSONL IPC, accepted/result correlation, Domain reconstruction, stable idempotency and timeout invalidation with restartable owned process lifecycle.",
+        "command": "cargo test -p shadowstudio-agent-runtime-adapter-boundary",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T11:40:26.236Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0Q6R17Y5V0280C6NG1QH4HE",
+      "criterionId": "01M0Q50TDH7X0GPYWFYYT5RCPS",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0Q6R17YZGD21BCZQDEMW4RR",
+        "status": "passed",
+        "summary": "Real cross-language tests prove Pi receives the bounded Projection context, returns only known asset ids and produces a proposal accepted by the existing app-core safety boundary.",
+        "command": "cargo test -p shadowstudio-agent-runtime-adapter-boundary; npm run verify:core",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T11:40:26.236Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0Q6R17YZ2Q8ECBNPDMG8QYM",
+      "criterionId": "01M0Q50TDJHFBVFY3KDZ12P9Q8",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0Q6R17Y7Q42M06WXY5ZN0FR",
+        "status": "passed",
+        "summary": "Playwright proves deterministic fixture fallback, host-injected asset replacement and degraded last-good readback while existing UI interaction regressions continue to pass.",
+        "command": "npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T11:40:26.236Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0Q6R17YPB178GREPH6S13J3",
+      "criterionId": "01M0Q50TDKPV1SH5BRY7MZ35GR",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "01M0Q6R17YDHYB67E1QTQM3AWR",
+        "status": "passed",
+        "summary": "Pi cancellation, shutdown and timeout cleanup passed; observed Pi and Vite PIDs exited and test port 18768 was released.",
+        "command": "npm run verify:pi-agent; cargo test -p shadowstudio-agent-runtime-adapter-boundary; Get-Process -Id 15628,4252,16704,31588; Get-NetTCPConnection -LocalPort 18768 -State Listen",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T11:40:26.236Z"
+      },
+      "manual": {
+        "evidenceId": "01M0Q6R17YB16W13W0V7FEYN2G",
+        "status": "passed",
+        "summary": "繁星明确确认当前 Stage 2 提交并继续后续步骤；本轮随后完成并复核 owned Pi/Vite PID 全部退出且测试端口已释放。",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-23T11:40:26.236Z"
+      }
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0Q6R17Y77H2VDD7WFN8P8QG",
+      "criterionId": "01M0Q50TDMRF42R7TW5T42FKWE",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0Q6R17Y3MNXTW6S1K1NQQRG",
+        "status": "passed",
+        "summary": "Strict readiness remains READY/FROZEN with D1-D10 passed and zero blockers; frozen Tier-1 groups and the approved candidate baseline have no diff.",
+        "command": "node scripts/verify-gate-d-readiness.mjs --require-ready; npm run verify:all; git diff --name-only",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T11:40:26.236Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-7",
+      "legacyId": "AC-7",
+      "checkId": "01M0Q6R17YNWMEBQPQJ2YHQTYB",
+      "criterionId": "01M0Q50TDNRZF5KAASP7AVW731",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0Q6R17YMY8R4SQTQRQ27QR8",
+        "status": "passed",
+        "summary": "All required Rust, clippy, Pi, client typecheck/build/browser, core, Gate D, full repository and diff checks passed.",
+        "command": "cargo test --workspace --locked; cargo clippy --workspace --all-targets -- -D warnings; npm run verify:pi-agent; npm run typecheck:client; npm run build:client; npm run verify:client:browser; npm run verify:core; npm run verify:gate-d:tests; node scripts/verify-gate-d-readiness.mjs --require-ready; npm run verify:all; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T11:40:26.236Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:b4b6291996d08de59a79b7b281d8a6990b394080d47307d3ba0ed988ebf5d61a",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-23T11:40:26.236Z"
+}
