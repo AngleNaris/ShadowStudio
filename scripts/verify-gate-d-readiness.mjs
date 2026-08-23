@@ -2,7 +2,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
-import { renderTier1CandidateBaseline } from "./generate-tier1-baseline.mjs";
+import {
+  compareTier1CandidateBaseline,
+  renderTier1CandidateBaseline
+} from "./generate-tier1-baseline.mjs";
 import { verifyTier1Candidate } from "./verify-tier1-candidate.mjs";
 
 const scriptPath = fileURLToPath(import.meta.url);
@@ -145,11 +148,24 @@ export async function inspectGateDReadiness(
     );
   }
 
-  if (!sameJson(baseline, renderedBaseline)) {
+  const baselineComparison = compareTier1CandidateBaseline({
+    candidateBaseline: baseline,
+    renderedBaseline,
+    contractFrozen:
+      manifest.lifecycle === "FROZEN" &&
+      manifest.frozen === true &&
+      manifest.gateDPassed === true
+  });
+  if (!baselineComparison.matches) {
     blockers.push(
       blocker(
         "CANDIDATE_BASELINE_DRIFT",
-        "The candidate baseline does not match the current source set.",
+        baselineComparison.mode === "FROZEN_CONTRACT_GROUPS"
+          ? `Frozen candidate groups drifted: ${
+              baselineComparison.driftedGroups.join(", ") ||
+              baselineComparison.reason
+            }.`
+          : "The candidate baseline does not match the current source set.",
         [checklist.candidateBaseline.path]
       )
     );
@@ -302,6 +318,7 @@ export async function inspectGateDReadiness(
     frozen: manifest.frozen,
     gateDPassed: manifest.gateDPassed,
     candidateBaselineDigest: baseline.baselineDigest,
+    candidateBaselineVerificationMode: baselineComparison.mode,
     contractSourceDigest: bindingsManifest.sourceDigest,
     candidateVerification,
     passedChecks: checklist.checks

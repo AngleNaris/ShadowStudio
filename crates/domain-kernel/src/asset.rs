@@ -46,6 +46,12 @@ pub enum AssetKind {
     Other,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AssetAvailability {
+    Online,
+    Offline,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetDescriptor {
     asset_id: AssetId,
@@ -53,6 +59,7 @@ pub struct AssetDescriptor {
     display_name: String,
     kind: AssetKind,
     duration_us: Option<u64>,
+    availability: AssetAvailability,
 }
 
 impl AssetDescriptor {
@@ -62,6 +69,24 @@ impl AssetDescriptor {
         display_name: impl Into<String>,
         kind: AssetKind,
         duration_us: Option<u64>,
+    ) -> Result<Self, DomainError> {
+        Self::new_with_availability(
+            asset_id,
+            source_id,
+            display_name,
+            kind,
+            duration_us,
+            AssetAvailability::Online,
+        )
+    }
+
+    pub fn new_with_availability(
+        asset_id: AssetId,
+        source_id: AssetSourceId,
+        display_name: impl Into<String>,
+        kind: AssetKind,
+        duration_us: Option<u64>,
+        availability: AssetAvailability,
     ) -> Result<Self, DomainError> {
         let display_name = display_name.into();
         if display_name.trim().is_empty() {
@@ -76,6 +101,7 @@ impl AssetDescriptor {
             display_name,
             kind,
             duration_us,
+            availability,
         })
     }
 
@@ -97,6 +123,10 @@ impl AssetDescriptor {
 
     pub const fn duration_us(&self) -> Option<u64> {
         self.duration_us
+    }
+
+    pub const fn availability(&self) -> AssetAvailability {
+        self.availability
     }
 }
 
@@ -251,6 +281,13 @@ impl ApprovalEvidence {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AssetEvent {
+    SourceIndexed {
+        project_id: ProjectId,
+        source_id: AssetSourceId,
+        assets: Vec<AssetDescriptor>,
+        base_revision: Revision,
+        resulting_revision: Revision,
+    },
     Registered {
         project_id: ProjectId,
         asset: AssetDescriptor,

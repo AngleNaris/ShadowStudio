@@ -104,3 +104,24 @@ Date: 2026-08-23
 - No real Pi process, IPC, SQLite, filesystem scan, Journal persistence,
   model/network access, Adobe integration or React business-data wiring is
   claimed by this freeze.
+
+## Asset Agent Stage 1
+
+Date: 2026-08-23
+
+- Evidence: `docs/verification/EV-PA0-04-001.md`.
+- Task: `local:01M0Q1Q6FGPNW7NYQ5TXF7622T`.
+- Implemented a project-scoped authorized read-only filesystem source, stable
+  path-derived Asset IDs, SQLite WAL Journal/Projection persistence, atomic
+  revision updates, offline retention and persisted Asset Context readback.
+- Frozen Tier-1 contract groups and the approved candidate baseline remain
+  unchanged. `build:baseline` verifies the frozen snapshot without rewriting it.
+- `cargo test --workspace --locked`: passed, 32 tests.
+- `cargo clippy --workspace --all-targets -- -D warnings`: passed.
+- `npm run verify:core`: passed, 8 production dependency edges and 0
+  violations.
+- `npm run verify:gate-d:tests`: passed, 7 tests.
+- Strict readiness: `READY / FROZEN`, D1-D10 passed, 0 blockers.
+- `npm run verify:all`: passed, including client typecheck and production build.
+- No Pi process, Agent IPC, React business-data wiring, Adobe integration,
+  source-file mutation or persistent task-owned process is included.

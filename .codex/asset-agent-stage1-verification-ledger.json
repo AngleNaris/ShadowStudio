@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0Q1Q6FGPNW7NYQ5TXF7622T"
+  },
+  "revision": 3,
+  "status": "passed",
+  "requirementsDigest": "sha256:61ed979428eb6da8b9c9c2c255b22848114033e6d9b590166b866f4b66140b19",
+  "planVersion": 2,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01S7BAZ6AYHXE7PTBYPC65KM1C",
+      "criterionId": "01M0Q2P45Y6YPGKZE5EYC5HKH4",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01HP0PT8P5FWSPEMBTNR21SX0Q",
+        "status": "passed",
+        "summary": "Frozen contract groups and the approved candidate baseline remain unchanged while the current Rust implementation passes strict READY/FROZEN readiness and D1-D10.",
+        "command": "node scripts/verify-gate-d-readiness.mjs --require-ready; npm run verify:all",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T10:54:21.941Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01JR2RXNX50KPXS449PNB55G6B",
+      "criterionId": "01M0Q2P45ZNY90X05R1QTFGMX0",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "019D3CYJTS0CWEZRM2C4XKKN80",
+        "status": "passed",
+        "summary": "Filesystem adapter tests prove project-scoped authorization, stable IDs, bounded ordinary-file scanning and media-kind classification; symlink roots and entries are rejected or skipped by implementation.",
+        "command": "cargo test --workspace --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T10:54:21.941Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01EPXPMFNVK0YCEQWRTMDJNW3D",
+      "criterionId": "01M0Q2P460DJ9P4XJ2TECWSSK5",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01NTMN78VTZGCEGFGH3H3TY141",
+        "status": "passed",
+        "summary": "SQLite integration tests prove WAL mode, same-transaction Journal/Projection/revision updates, rollback on projection failure and readback after reopening the database.",
+        "command": "cargo test --workspace --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T10:54:21.941Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "0146SYHPVC6JBB6WMF8EQMYMS7",
+      "criterionId": "01M0Q2P461D1DE1JWB4HQZRHSB",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01853MR7VDYXNTD2QDZVV8BHKT",
+        "status": "passed",
+        "summary": "The real refresh test keeps stable indexed assets, marks missing media OFFLINE and restores the same asset ONLINE when the file reappears.",
+        "command": "cargo test --workspace --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T10:54:21.941Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "0118P2XD9M58WJKGR2GBNJ5BP6",
+      "criterionId": "01M0Q2P462BCRT07GW9ZN5QJ6H",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01WVQR9XAFATSBRGKBE3RHAFTD",
+        "status": "passed",
+        "summary": "App-core refresh executes through AssetSourcePort and JournalStore, while the persisted projection compiles a bounded Asset Context Package with revision and deterministic SHA-256 digest.",
+        "command": "npm run verify:core",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T10:54:21.941Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01A2JQAX9172Y5YEKYJJQ7CA1C",
+      "criterionId": "01M0Q2P4630DB27MF459PK69QF",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01XGXHH4N5ZWKTC8C1RTCQKT3Y",
+        "status": "passed",
+        "summary": "All required Rust, clippy, core, Gate D regression, strict readiness, full repository and diff checks passed.",
+        "command": "cargo test --workspace --locked; cargo clippy --workspace --all-targets -- -D warnings; npm run verify:core; npm run verify:gate-d:tests; node scripts/verify-gate-d-readiness.mjs --require-ready; npm run verify:all; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T10:54:21.941Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-7",
+      "legacyId": "AC-7",
+      "checkId": "01TB4J1X8NSK3NJYYTHTP1GH3B",
+      "criterionId": "01M0Q2P464GMDRWDXCEB6A6H1F",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "011PN53Q2M9YCDM7J155AAVMBS",
+        "status": "passed",
+        "summary": "The scoped diff contains no apps, spikes, Agent runtime, Adobe Bridge, frozen contract or source-media mutation; no task-owned persistent process or port was started.",
+        "command": "git diff --name-only; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-23T10:54:21.941Z"
+      },
+      "manual": {
+        "evidenceId": "018C6GG5VMD0HDRVBDMD5JZK13",
+        "status": "passed",
+        "summary": "繁星明确确认提交当前 Stage 1 成果并继续下一阶段；本阶段边界及无 Adobe、Pi、React 真实接线声明已复核。",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-23T10:54:21.941Z"
+      }
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:b95e163959f7690b0259b45bed0dd8768cd534a321ea57bb0ba812dbb28616d2",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-23T10:54:21.941Z"
+}

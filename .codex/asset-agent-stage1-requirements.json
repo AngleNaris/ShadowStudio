@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "goal": "完成素材 Agent 首个真实纵向切片的第一阶段：保持 Tier-1 契约冻结有效，在 Rust Core 侧实现授权本地目录只读扫描、SQLite WAL Journal 与 Projection 持久化，以及可供后续 Pi 和 React 使用的素材搜索上下文回读。",
+  "confirmedScope": [
+    "F-1 technical repository_fact：现有 Rust 代码只有 Asset Domain、Command/Query Port 和零 IO boundary，缺少文件扫描、JournalStore、Projection 和真实查询实现；本阶段补齐这些 Rust Core 能力。",
+    "F-2 technical repository_fact：Gate D 候选基线当前把 Rust 实现源码纳入 current-source exact match，真实开发会误触发 CANDIDATE_BASELINE_DRIFT；本阶段保留冻结候选不变，并把 FROZEN 状态下的精确冻结范围收紧为契约源、Fixture、生成绑定和设计输入，guard/build 与 Rust 实现改为持续执行 D1-D10 验证。",
+    "F-3 scope repository_fact：Pi Agent Core 的正式接入点是 AssetOrganizationAgent，React 的正式接入点是 Projection/ViewModel；本阶段只提供它们依赖的真实素材索引和查询基础，不提前接入 Pi 进程或 React。",
+    "在 asset-source-adapter-boundary 中实现由 Rust Core 装配的授权目录映射和只读递归扫描，不接受来自 Agent 或 UI 的任意路径。",
+    "在 journal-boundary 中实现 SQLite WAL 存储，使素材索引 Journal 追加、Projection 更新和 revision 推进位于同一事务。",
+    "扩展 Domain、Ports 和 app-core，使一次 bounded refresh 可以扫描素材、持久化索引、保留离线素材并通过 AssetProjectionQuery 编译 Asset Context Package。",
+    "使用自动化测试覆盖授权根、稳定素材 ID、重复刷新、离线标记、事务回滚、重启后查询和上下文 digest。"
+  ],
+  "excludedScope": [
+    "不接入 Pi Agent Core 生产进程、模型 Provider、网络、Agent IPC、进程监督或取消协议。",
+    "不修改 React UI、现有 deterministic Mock、真实媒体播放或 Source Monitor。",
+    "不实现 Premiere、After Effects、Adobe capabilityId、桌面壳或外部插件。",
+    "不移动、重命名、覆盖或删除用户源文件；不跟随目录或文件符号链接。",
+    "不实现 FFprobe、缩略图、ASR、OCR、embedding、内容级去重或完整增量哈希管线。",
+    "不修改 Tier-1 Schema、枚举、Fixture、生成绑定、冻结候选基线或 Gate D 审批元数据。"
+  ],
+  "technicalDecisions": [
+    "Rust Core 继续拥有 Domain、Policy、Journal 和 Projection；文件系统与 SQLite 只通过现有 Port/Adapter 边界接入。",
+    "Gate D 的 PRE_FREEZE 候选文件保持不可变；FROZEN readiness 继续精确校验 contractSources、fixtureFiles、generatedBindings 和 designInputs，guardAndBuildSources 允许实现期演进但必须重新执行候选语义、架构守卫和 D1-D10。",
+    "SQLite 实现放在现有 shadowstudio-journal-boundary crate，使用 rusqlite 的 bundled SQLite；开启 WAL、foreign_keys 和 busy_timeout。",
+    "只读文件扫描实现放在现有 shadowstudio-asset-source-adapter-boundary crate，使用 Rust 标准库遍历并使用 sha2 生成由 sourceId 与规范化相对路径派生的稳定 AssetId。",
+    "授权根在 Adapter 构造时由 Rust Core 绑定为 AssetSourceId 到绝对目录的映射；Domain、Pi 和 React 不接收物理路径。",
+    "本阶段采用 bounded full snapshot refresh；刷新时存在的素材标记 ONLINE，历史存在但本次缺失的素材保留在 Projection 并标记 OFFLINE。",
+    "素材快照 Journal payload 保存重建 Projection 所需的完整字段；Journal append、Projection upsert/offline 标记和 project revision 在同一 SQLite transaction 中完成。",
+    "查询只读取 SQLite Projection，按不区分大小写的 displayName 和稳定 AssetId 排序，并生成与 revision 和结果集绑定的 SHA-256 ContextDigest。"
+  ],
+  "defaults": [
+    "首批识别扩展名覆盖常见视频、音频、图片和文档，其余普通文件归类为 Other；目录和符号链接不作为素材。",
+    "单次扫描 limit 最大 10000，Asset Context Package 继续沿用现有最大 200 项限制。",
+    "SQLite 数据库路径由调用方显式提供；测试使用任务自有临时目录并在结束时精确清理。",
+    "本阶段不创建持续运行进程或监听端口。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标为 Windows 11 x64，本地目录、路径边界和 SQLite 持久化必须在当前原生 Windows 工具链验证。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围限于 Gate D 后冻结语义、授权只读扫描、Journal/Projection 持久化和 Rust 查询回读。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "沿用 Rust 1.97 workspace 和既有 Domain/Ports/Application/Adapter 边界；SQLite 使用 rusqlite bundled，摘要使用 sha2。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "SQLite WAL 是权威文档指定的本地状态目标，Journal 与 Projection 必须同事务提交，缺失素材保留为 OFFLINE。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "首阶段使用有界全量扫描和 SQL 索引查询，不承诺完整增量哈希性能；扫描上限防止无界增长。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "保持既有 AssetDescriptor::new 和 typed facade 调用兼容；不改变冻结 Tier-1 Schema、Fixture 或 UI Mock 契约。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "只扫描 Rust Core 预授权根，不接受任意路径、不跟随符号链接、不修改源文件，数据库仅保存本地索引和 Journal。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "在不修改冻结候选、Tier-1 契约源和审批元数据的前提下，受控 Rust 实现变化后严格 Gate D readiness 仍为 READY，候选语义与 D1-D10 继续执行并通过。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "授权目录扫描只返回根目录内的普通文件，不跟随符号链接，稳定识别素材类型并为同一 sourceId 与相对路径生成稳定 AssetId。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "SQLite WAL 中素材索引 Journal、Projection 和 revision 同事务提交；刷新失败不产生部分提交，重启后仍可查询。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "重复刷新保持在线素材稳定，删除或不可见素材保留索引并标记 OFFLINE，后续重新出现时恢复 ONLINE。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "app-core 可以通过真实 AssetSourcePort 与 AssetIndexStore 完成 refresh，并通过 AssetProjectionQuery 编译带 revision、稳定 digest 和 bounded assets 的 Asset Context Package。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-6",
+      "description": "cargo test --workspace --locked、npm run verify:core、npm run verify:gate-d:tests、严格 readiness、npm run verify:all 和 git diff --check 全部通过。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-7",
+      "description": "本阶段没有 Pi 生产进程、React 真实数据接线、Adobe 调用、源文件修改或遗留持续进程。",
+      "required": true,
+      "method": "hybrid"
+    }
+  ]
+}

@@ -6,7 +6,15 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+rusqlite = { version = "0.40.2", default-features = false, features = ["bundled"] }
+serde_json = "1.0"
+sha2 = "0.11.0"
+shadowstudio-domain-kernel = { path = "../domain-kernel" }
 shadowstudio-ports = { path = "../ports" }
 
 [lib]
 path = "src/lib.rs"
+
+[dev-dependencies]
+shadowstudio-app-core = { path = "../app-core" }
+shadowstudio-asset-source-adapter-boundary = { path = "../asset-source-adapter-boundary" }

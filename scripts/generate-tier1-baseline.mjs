@@ -7,6 +7,12 @@ import { canonicalSha256 } from "./lib/canonical-json.mjs";
 const scriptPath = fileURLToPath(import.meta.url);
 const scriptDir = path.dirname(scriptPath);
 const defaultRootDir = path.resolve(scriptDir, "..");
+export const FROZEN_BASELINE_GROUPS = Object.freeze([
+  "contractSources",
+  "fixtureFiles",
+  "generatedBindings",
+  "designInputs"
+]);
 
 async function exists(target) {
   try {
@@ -47,6 +53,50 @@ async function hashGroup(rootDir, files) {
     (left, right) => toRepoPath(rootDir, left).localeCompare(toRepoPath(rootDir, right))
   );
   return Promise.all(uniqueFiles.map((file) => hashFile(rootDir, file)));
+}
+
+function withoutBaselineDigest(baseline) {
+  const { baselineDigest: _baselineDigest, ...body } = baseline;
+  return body;
+}
+
+export function compareTier1CandidateBaseline({
+  candidateBaseline,
+  renderedBaseline,
+  contractFrozen
+}) {
+  const candidateBody = withoutBaselineDigest(candidateBaseline);
+  const candidateDigest = canonicalSha256(candidateBody).digest;
+  if (candidateBaseline.baselineDigest !== candidateDigest) {
+    return {
+      matches: false,
+      mode: contractFrozen ? "FROZEN_CONTRACT_GROUPS" : "PRE_FREEZE_FULL_SOURCE",
+      driftedGroups: [],
+      reason: "CANDIDATE_BASELINE_DIGEST_INVALID"
+    };
+  }
+
+  if (!contractFrozen) {
+    return {
+      matches:
+        JSON.stringify(candidateBaseline) === JSON.stringify(renderedBaseline),
+      mode: "PRE_FREEZE_FULL_SOURCE",
+      driftedGroups: [],
+      reason: null
+    };
+  }
+
+  const driftedGroups = FROZEN_BASELINE_GROUPS.filter(
+    (group) =>
+      JSON.stringify(candidateBaseline.groups?.[group]) !==
+      JSON.stringify(renderedBaseline.groups?.[group])
+  );
+  return {
+    matches: driftedGroups.length === 0,
+    mode: "FROZEN_CONTRACT_GROUPS",
+    driftedGroups,
+    reason: driftedGroups.length === 0 ? null : "FROZEN_GROUP_DRIFT"
+  };
 }
 
 export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
@@ -169,32 +219,72 @@ export async function renderTier1CandidateBaseline(rootDir = defaultRootDir) {
 }
 
 export async function writeTier1CandidateBaseline(rootDir = defaultRootDir) {
-  const baseline = await renderTier1CandidateBaseline(rootDir);
   const output = path.join(
     rootDir,
     "contracts",
     "baselines",
     "m0a09-candidate-baseline.json"
   );
+  const manifest = JSON.parse(
+    await fs.readFile(
+      path.join(rootDir, "contracts", "contract-manifest.json"),
+      "utf8"
+    )
+  );
+  const renderedBaseline = await renderTier1CandidateBaseline(rootDir);
+  if (
+    manifest.lifecycle === "FROZEN" &&
+    manifest.frozen === true &&
+    manifest.gateDPassed === true
+  ) {
+    const baseline = JSON.parse(await fs.readFile(output, "utf8"));
+    const comparison = compareTier1CandidateBaseline({
+      candidateBaseline: baseline,
+      renderedBaseline,
+      contractFrozen: true
+    });
+    if (!comparison.matches) {
+      throw new Error(
+        `Frozen Tier-1 baseline verification failed: ${
+          comparison.driftedGroups.join(", ") || comparison.reason
+        }.`
+      );
+    }
+    return {
+      baseline,
+      output,
+      written: false,
+      verificationMode: comparison.mode
+    };
+  }
+
   await fs.mkdir(path.dirname(output), { recursive: true });
-  await fs.writeFile(output, `${JSON.stringify(baseline, null, 2)}\n`, "utf8");
+  await fs.writeFile(
+    output,
+    `${JSON.stringify(renderedBaseline, null, 2)}\n`,
+    "utf8"
+  );
   return {
-    baseline,
-    output
+    baseline: renderedBaseline,
+    output,
+    written: true,
+    verificationMode: "PRE_FREEZE_FULL_SOURCE"
   };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === scriptPath) {
-  const { baseline, output } = await writeTier1CandidateBaseline();
+  const { baseline, output, written, verificationMode } =
+    await writeTier1CandidateBaseline();
   console.log(
     JSON.stringify(
       {
-        status: "BASELINED_CANDIDATE",
+        status: written ? "BASELINED_CANDIDATE" : "VERIFIED_FROZEN_BASELINE",
         lifecycle: baseline.lifecycle,
         frozen: baseline.frozen,
         gateDPassed: baseline.gateDPassed,
         baselineDigest: baseline.baselineDigest,
         groupCounts: baseline.groupCounts,
+        verificationMode,
         output: toRepoPath(defaultRootDir, output)
       },
       null,

@@ -1,0 +1,42 @@
+{
+  "include": [
+    ".codex/asset-agent-stage1-*.json",
+    ".codex/asset-agent-stage1-*.md",
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/domain-kernel/**",
+    "crates/ports/**",
+    "crates/app-core/**",
+    "crates/journal-boundary/**",
+    "crates/asset-source-adapter-boundary/**",
+    "scripts/architecture/production-module-policy.json",
+    "scripts/generate-tier1-baseline.mjs",
+    "scripts/verify-tier1-candidate.mjs",
+    "scripts/verify-gate-d-readiness.mjs",
+    "scripts/tests/**",
+    "docs/verification/EV-PA0-04-*.md",
+    "verification.md"
+  ],
+  "exclude": [
+    "apps/**",
+    "spikes/**",
+    "crates/agent-runtime-adapter-boundary/**",
+    "crates/adobe-bridge-boundary/**",
+    "contracts/schemas/**",
+    "contracts/enums/**",
+    "contracts/fixtures/**",
+    "contracts/generated/**",
+    "contracts/baselines/**",
+    "contracts/contract-manifest.json",
+    "fixtures/**",
+    "docs/archive/**"
+  ],
+  "modules": [
+    "gate-d-post-freeze-verification",
+    "asset-domain-and-ports",
+    "authorized-filesystem-source",
+    "sqlite-journal-projection",
+    "asset-application-core",
+    "verification"
+  ]
+}

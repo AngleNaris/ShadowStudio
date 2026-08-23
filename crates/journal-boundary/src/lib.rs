@@ -1,5 +1,971 @@
-use shadowstudio_ports::JournalStore;
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use shadowstudio_domain_kernel::{
+    AssetAvailability, AssetDescriptor, AssetEvent, AssetId, AssetKind, AssetSourceId,
+    ContextDigest, DomainError, DomainEvent, ProjectId, Revision,
+};
+use shadowstudio_ports::{
+    AssetProjectionQuery, AssetProjectionSlice, AssetSearchQuery, JournalStore,
+};
+use std::error::Error;
+use std::fmt::{Display, Formatter};
+use std::path::Path;
+use std::time::Duration;
 
 pub struct JournalOwnerBoundary;
 
 pub fn requires_journal_store_port<T: JournalStore>() {}
+
+#[derive(Debug)]
+pub enum SqliteAssetStoreError {
+    Sqlite(rusqlite::Error),
+    Domain(DomainError),
+    RevisionConflict {
+        expected: Revision,
+        actual: Revision,
+    },
+    EmptyAppend,
+    EventProjectMismatch,
+    EventRevisionMismatch,
+    SourceAssetMismatch {
+        expected: AssetSourceId,
+        actual: AssetSourceId,
+    },
+    SourceSnapshotContainsOffline(AssetId),
+    DuplicateSourceAsset(AssetId),
+    NumericOutOfRange(&'static str),
+    UnknownAssetKind(String),
+    UnknownAvailability(String),
+}
+
+impl Display for SqliteAssetStoreError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Sqlite(error) => Display::fmt(error, formatter),
+            Self::Domain(error) => Display::fmt(error, formatter),
+            Self::RevisionConflict { expected, actual } => write!(
+                formatter,
+                "revision conflict: expected {}, actual {}",
+                expected.value(),
+                actual.value()
+            ),
+            Self::EmptyAppend => formatter.write_str("journal append must contain an event"),
+            Self::EventProjectMismatch => {
+                formatter.write_str("journal event belongs to another project")
+            }
+            Self::EventRevisionMismatch => {
+                formatter.write_str("journal event revision does not match the append")
+            }
+            Self::SourceAssetMismatch { expected, actual } => write!(
+                formatter,
+                "source snapshot expected assets from {}, found {}",
+                expected.as_str(),
+                actual.as_str()
+            ),
+            Self::SourceSnapshotContainsOffline(asset_id) => write!(
+                formatter,
+                "source snapshot contains offline asset {}",
+                asset_id.as_str()
+            ),
+            Self::DuplicateSourceAsset(asset_id) => write!(
+                formatter,
+                "source snapshot contains duplicate asset {}",
+                asset_id.as_str()
+            ),
+            Self::NumericOutOfRange(field) => write!(formatter, "{field} exceeds SQLite i64"),
+            Self::UnknownAssetKind(value) => write!(formatter, "unknown asset kind {value}"),
+            Self::UnknownAvailability(value) => {
+                write!(formatter, "unknown asset availability {value}")
+            }
+        }
+    }
+}
+
+impl Error for SqliteAssetStoreError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Sqlite(error) => Some(error),
+            Self::Domain(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<rusqlite::Error> for SqliteAssetStoreError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Sqlite(error)
+    }
+}
+
+impl From<DomainError> for SqliteAssetStoreError {
+    fn from(error: DomainError) -> Self {
+        Self::Domain(error)
+    }
+}
+
+pub struct SqliteAssetStore {
+    connection: Connection,
+}
+
+impl SqliteAssetStore {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteAssetStoreError> {
+        let connection = Connection::open(path)?;
+        connection.busy_timeout(Duration::from_secs(5))?;
+        connection.pragma_update(None, "foreign_keys", "ON")?;
+        connection.execute_batch(
+            "
+            PRAGMA journal_mode=WAL;
+            PRAGMA synchronous=NORMAL;
+            CREATE TABLE IF NOT EXISTS project_revision (
+                project_id TEXT PRIMARY KEY,
+                revision INTEGER NOT NULL CHECK (revision >= 0)
+            );
+            CREATE TABLE IF NOT EXISTS operation_journal (
+                project_id TEXT NOT NULL,
+                revision INTEGER NOT NULL CHECK (revision > 0),
+                sequence INTEGER NOT NULL CHECK (sequence >= 0),
+                event_type TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                PRIMARY KEY (project_id, revision, sequence)
+            );
+            CREATE TABLE IF NOT EXISTS asset_projection (
+                project_id TEXT NOT NULL,
+                asset_id TEXT NOT NULL,
+                source_id TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                duration_us INTEGER,
+                availability TEXT NOT NULL,
+                revision INTEGER NOT NULL CHECK (revision > 0),
+                PRIMARY KEY (project_id, asset_id)
+            );
+            CREATE INDEX IF NOT EXISTS asset_projection_source
+                ON asset_projection(project_id, source_id);
+            CREATE INDEX IF NOT EXISTS asset_projection_name
+                ON asset_projection(project_id, display_name COLLATE NOCASE, asset_id);
+            ",
+        )?;
+        Ok(Self { connection })
+    }
+
+    pub fn journal_mode(&self) -> Result<String, SqliteAssetStoreError> {
+        self.connection
+            .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+            .map_err(Into::into)
+    }
+
+    pub fn journal_entry_count(
+        &self,
+        project_id: &ProjectId,
+    ) -> Result<u64, SqliteAssetStoreError> {
+        let count = self.connection.query_row(
+            "SELECT COUNT(*) FROM operation_journal WHERE project_id = ?1",
+            [project_id.as_str()],
+            |row| row.get::<_, i64>(0),
+        )?;
+        u64::try_from(count).map_err(|_| SqliteAssetStoreError::NumericOutOfRange("journal count"))
+    }
+
+    fn transaction_revision(
+        transaction: &Transaction<'_>,
+        project_id: &ProjectId,
+    ) -> Result<Revision, SqliteAssetStoreError> {
+        let revision = transaction
+            .query_row(
+                "SELECT revision FROM project_revision WHERE project_id = ?1",
+                [project_id.as_str()],
+                |row| row.get::<_, i64>(0),
+            )
+            .optional()?
+            .unwrap_or(0);
+        Ok(Revision::new(u64::try_from(revision).map_err(|_| {
+            SqliteAssetStoreError::NumericOutOfRange("project revision")
+        })?))
+    }
+
+    fn apply_source_index(
+        transaction: &Transaction<'_>,
+        project_id: &ProjectId,
+        source_id: &AssetSourceId,
+        assets: &[AssetDescriptor],
+        resulting_revision: Revision,
+    ) -> Result<(), SqliteAssetStoreError> {
+        transaction.execute(
+            "
+            UPDATE asset_projection
+            SET availability = 'OFFLINE', revision = ?3
+            WHERE project_id = ?1 AND source_id = ?2
+            ",
+            params![
+                project_id.as_str(),
+                source_id.as_str(),
+                to_i64(resulting_revision.value(), "resulting revision")?
+            ],
+        )?;
+
+        for asset in assets {
+            Self::upsert_asset(transaction, project_id, asset, resulting_revision)?;
+        }
+        Ok(())
+    }
+
+    fn upsert_asset(
+        transaction: &Transaction<'_>,
+        project_id: &ProjectId,
+        asset: &AssetDescriptor,
+        resulting_revision: Revision,
+    ) -> Result<(), SqliteAssetStoreError> {
+        let duration_us = asset
+            .duration_us()
+            .map(|value| to_i64(value, "asset duration"))
+            .transpose()?;
+        transaction.execute(
+            "
+            INSERT INTO asset_projection (
+                project_id, asset_id, source_id, display_name, kind,
+                duration_us, availability, revision
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+            ON CONFLICT(project_id, asset_id) DO UPDATE SET
+                source_id = excluded.source_id,
+                display_name = excluded.display_name,
+                kind = excluded.kind,
+                duration_us = excluded.duration_us,
+                availability = excluded.availability,
+                revision = excluded.revision
+            ",
+            params![
+                project_id.as_str(),
+                asset.asset_id().as_str(),
+                asset.source_id().as_str(),
+                asset.display_name(),
+                asset_kind_wire(asset.kind()),
+                duration_us,
+                availability_wire(asset.availability()),
+                to_i64(resulting_revision.value(), "resulting revision")?
+            ],
+        )?;
+        Ok(())
+    }
+}
+
+impl JournalStore for SqliteAssetStore {
+    type Error = SqliteAssetStoreError;
+
+    fn current_revision(&self, project_id: &ProjectId) -> Result<Revision, Self::Error> {
+        let revision = self
+            .connection
+            .query_row(
+                "SELECT revision FROM project_revision WHERE project_id = ?1",
+                [project_id.as_str()],
+                |row| row.get::<_, i64>(0),
+            )
+            .optional()?
+            .unwrap_or(0);
+        Ok(Revision::new(u64::try_from(revision).map_err(|_| {
+            SqliteAssetStoreError::NumericOutOfRange("project revision")
+        })?))
+    }
+
+    fn append(
+        &mut self,
+        project_id: &ProjectId,
+        expected_revision: Revision,
+        events: &[DomainEvent],
+    ) -> Result<Revision, Self::Error> {
+        if events.is_empty() {
+            return Err(SqliteAssetStoreError::EmptyAppend);
+        }
+        let resulting_revision = expected_revision.next()?;
+        let transaction = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let actual_revision = Self::transaction_revision(&transaction, project_id)?;
+        if actual_revision != expected_revision {
+            return Err(SqliteAssetStoreError::RevisionConflict {
+                expected: expected_revision,
+                actual: actual_revision,
+            });
+        }
+
+        for (sequence, event) in events.iter().enumerate() {
+            validate_event(event, project_id, expected_revision, resulting_revision)?;
+            let (event_type, payload) = event_payload(event)?;
+            transaction.execute(
+                "
+                INSERT INTO operation_journal (
+                    project_id, revision, sequence, event_type, payload
+                ) VALUES (?1, ?2, ?3, ?4, ?5)
+                ",
+                params![
+                    project_id.as_str(),
+                    to_i64(resulting_revision.value(), "resulting revision")?,
+                    to_i64(sequence as u64, "journal sequence")?,
+                    event_type,
+                    payload.to_string()
+                ],
+            )?;
+            if let DomainEvent::Asset(AssetEvent::SourceIndexed {
+                source_id, assets, ..
+            }) = event
+            {
+                Self::apply_source_index(
+                    &transaction,
+                    project_id,
+                    source_id,
+                    assets,
+                    resulting_revision,
+                )?;
+            } else if let DomainEvent::Asset(AssetEvent::Registered { asset, .. }) = event {
+                Self::upsert_asset(&transaction, project_id, asset, resulting_revision)?;
+            }
+        }
+
+        transaction.execute(
+            "
+            INSERT INTO project_revision(project_id, revision)
+            VALUES (?1, ?2)
+            ON CONFLICT(project_id) DO UPDATE SET revision = excluded.revision
+            ",
+            params![
+                project_id.as_str(),
+                to_i64(resulting_revision.value(), "resulting revision")?
+            ],
+        )?;
+        transaction.commit()?;
+        Ok(resulting_revision)
+    }
+}
+
+impl AssetProjectionQuery for SqliteAssetStore {
+    type Error = SqliteAssetStoreError;
+
+    fn search_assets(
+        &self,
+        project_id: &ProjectId,
+        query: &AssetSearchQuery,
+    ) -> Result<AssetProjectionSlice, Self::Error> {
+        let revision = self.current_revision(project_id)?;
+        let pattern = format!("%{}%", escape_like(query.text()));
+        let mut statement = self.connection.prepare(
+            "
+            SELECT asset_id, source_id, display_name, kind, duration_us, availability
+            FROM asset_projection
+            WHERE project_id = ?1
+              AND display_name LIKE ?2 ESCAPE '\\' COLLATE NOCASE
+            ORDER BY
+              CASE availability WHEN 'ONLINE' THEN 0 ELSE 1 END,
+              display_name COLLATE NOCASE,
+              asset_id
+            LIMIT ?3
+            ",
+        )?;
+        let rows = statement.query_map(
+            params![
+                project_id.as_str(),
+                pattern,
+                to_i64(query.limit() as u64, "query limit")?
+            ],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, Option<i64>>(4)?,
+                    row.get::<_, String>(5)?,
+                ))
+            },
+        )?;
+        let mut assets = Vec::new();
+        for row in rows {
+            let (asset_id, source_id, display_name, kind, duration_us, availability) = row?;
+            assets.push(AssetDescriptor::new_with_availability(
+                shadowstudio_domain_kernel::AssetId::parse(asset_id)?,
+                shadowstudio_domain_kernel::AssetSourceId::parse(source_id)?,
+                display_name,
+                parse_asset_kind(&kind)?,
+                duration_us
+                    .map(|value| {
+                        u64::try_from(value)
+                            .map_err(|_| SqliteAssetStoreError::NumericOutOfRange("asset duration"))
+                    })
+                    .transpose()?,
+                parse_availability(&availability)?,
+            )?);
+        }
+        let digest = projection_digest(project_id, revision, &assets)?;
+        Ok(AssetProjectionSlice::new(revision, digest, assets))
+    }
+}
+
+fn validate_event(
+    event: &DomainEvent,
+    project_id: &ProjectId,
+    expected_revision: Revision,
+    resulting_revision: Revision,
+) -> Result<(), SqliteAssetStoreError> {
+    let (event_project, base, result) = match event {
+        DomainEvent::ObservationRecorded {
+            project_id,
+            base_revision,
+            resulting_revision,
+            ..
+        } => (project_id, *base_revision, *resulting_revision),
+        DomainEvent::Asset(event) => match event {
+            AssetEvent::SourceIndexed {
+                project_id,
+                base_revision,
+                resulting_revision,
+                ..
+            }
+            | AssetEvent::Registered {
+                project_id,
+                base_revision,
+                resulting_revision,
+                ..
+            }
+            | AssetEvent::OrganizationProposed {
+                project_id,
+                base_revision,
+                resulting_revision,
+                ..
+            }
+            | AssetEvent::OrganizationConfirmed {
+                project_id,
+                base_revision,
+                resulting_revision,
+                ..
+            } => (project_id, *base_revision, *resulting_revision),
+        },
+    };
+    if event_project != project_id {
+        return Err(SqliteAssetStoreError::EventProjectMismatch);
+    }
+    if base != expected_revision || result != resulting_revision {
+        return Err(SqliteAssetStoreError::EventRevisionMismatch);
+    }
+    if let DomainEvent::Asset(AssetEvent::SourceIndexed {
+        source_id, assets, ..
+    }) = event
+    {
+        validate_source_snapshot(source_id, assets)?;
+    }
+    Ok(())
+}
+
+fn validate_source_snapshot(
+    source_id: &AssetSourceId,
+    assets: &[AssetDescriptor],
+) -> Result<(), SqliteAssetStoreError> {
+    let mut asset_ids = std::collections::HashSet::with_capacity(assets.len());
+    for asset in assets {
+        if asset.source_id() != source_id {
+            return Err(SqliteAssetStoreError::SourceAssetMismatch {
+                expected: source_id.clone(),
+                actual: asset.source_id().clone(),
+            });
+        }
+        if asset.availability() != AssetAvailability::Online {
+            return Err(SqliteAssetStoreError::SourceSnapshotContainsOffline(
+                asset.asset_id().clone(),
+            ));
+        }
+        if !asset_ids.insert(asset.asset_id()) {
+            return Err(SqliteAssetStoreError::DuplicateSourceAsset(
+                asset.asset_id().clone(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn event_payload(event: &DomainEvent) -> Result<(&'static str, Value), SqliteAssetStoreError> {
+    Ok(match event {
+        DomainEvent::ObservationRecorded { observation_id, .. } => (
+            "OBSERVATION_RECORDED",
+            json!({ "observationId": observation_id.as_str() }),
+        ),
+        DomainEvent::Asset(AssetEvent::SourceIndexed {
+            source_id, assets, ..
+        }) => (
+            "ASSET_SOURCE_INDEXED",
+            json!({
+                "sourceId": source_id.as_str(),
+                "assets": assets.iter().map(asset_json).collect::<Result<Vec<_>, _>>()?
+            }),
+        ),
+        DomainEvent::Asset(AssetEvent::Registered { asset, .. }) => {
+            ("ASSET_REGISTERED", asset_json(asset)?)
+        }
+        DomainEvent::Asset(AssetEvent::OrganizationProposed { proposal, .. }) => (
+            "ASSET_ORGANIZATION_PROPOSED",
+            json!({
+                "proposalId": proposal.proposal_id().as_str(),
+                "contextDigest": proposal.context_digest().as_str(),
+                "collections": proposal.collections().iter().map(|collection| json!({
+                    "collectionId": collection.collection_id().as_str(),
+                    "label": collection.label(),
+                    "assetIds": collection.asset_ids().iter().map(|id| id.as_str()).collect::<Vec<_>>()
+                })).collect::<Vec<_>>()
+            }),
+        ),
+        DomainEvent::Asset(AssetEvent::OrganizationConfirmed {
+            proposal_id,
+            approval,
+            ..
+        }) => (
+            "ASSET_ORGANIZATION_CONFIRMED",
+            json!({
+                "proposalId": proposal_id.as_str(),
+                "approvalId": approval.approval_id().as_str(),
+                "approverId": approval.approver_id().as_str(),
+                "contextDigest": approval.context_digest().as_str()
+            }),
+        ),
+    })
+}
+
+fn asset_json(asset: &AssetDescriptor) -> Result<Value, SqliteAssetStoreError> {
+    let duration_us = asset
+        .duration_us()
+        .map(|value| to_i64(value, "asset duration"))
+        .transpose()?;
+    Ok(json!({
+        "assetId": asset.asset_id().as_str(),
+        "sourceId": asset.source_id().as_str(),
+        "displayName": asset.display_name(),
+        "kind": asset_kind_wire(asset.kind()),
+        "durationUs": duration_us,
+        "availability": availability_wire(asset.availability())
+    }))
+}
+
+fn projection_digest(
+    project_id: &ProjectId,
+    revision: Revision,
+    assets: &[AssetDescriptor],
+) -> Result<ContextDigest, SqliteAssetStoreError> {
+    let mut digest = Sha256::new();
+    digest.update(project_id.as_str().as_bytes());
+    digest.update([0]);
+    digest.update(revision.value().to_le_bytes());
+    for asset in assets {
+        digest.update([0]);
+        digest.update(asset.asset_id().as_str().as_bytes());
+        digest.update([0]);
+        digest.update(asset.source_id().as_str().as_bytes());
+        digest.update([0]);
+        digest.update(asset.display_name().as_bytes());
+        digest.update([asset_kind_code(asset.kind())]);
+        digest.update([availability_code(asset.availability())]);
+        digest.update(asset.duration_us().unwrap_or(u64::MAX).to_le_bytes());
+    }
+    Ok(ContextDigest::parse(format!(
+        "sha256:{}",
+        hex_bytes(&digest.finalize())
+    ))?)
+}
+
+fn hex_bytes(bytes: &[u8]) -> String {
+    let mut output = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        use std::fmt::Write;
+        write!(&mut output, "{byte:02x}").expect("writing to String cannot fail");
+    }
+    output
+}
+
+fn asset_kind_wire(kind: AssetKind) -> &'static str {
+    match kind {
+        AssetKind::Video => "VIDEO",
+        AssetKind::Audio => "AUDIO",
+        AssetKind::Image => "IMAGE",
+        AssetKind::Document => "DOCUMENT",
+        AssetKind::Other => "OTHER",
+    }
+}
+
+fn parse_asset_kind(value: &str) -> Result<AssetKind, SqliteAssetStoreError> {
+    match value {
+        "VIDEO" => Ok(AssetKind::Video),
+        "AUDIO" => Ok(AssetKind::Audio),
+        "IMAGE" => Ok(AssetKind::Image),
+        "DOCUMENT" => Ok(AssetKind::Document),
+        "OTHER" => Ok(AssetKind::Other),
+        value => Err(SqliteAssetStoreError::UnknownAssetKind(value.to_owned())),
+    }
+}
+
+fn asset_kind_code(kind: AssetKind) -> u8 {
+    match kind {
+        AssetKind::Video => 1,
+        AssetKind::Audio => 2,
+        AssetKind::Image => 3,
+        AssetKind::Document => 4,
+        AssetKind::Other => 5,
+    }
+}
+
+fn availability_wire(availability: AssetAvailability) -> &'static str {
+    match availability {
+        AssetAvailability::Online => "ONLINE",
+        AssetAvailability::Offline => "OFFLINE",
+    }
+}
+
+fn parse_availability(value: &str) -> Result<AssetAvailability, SqliteAssetStoreError> {
+    match value {
+        "ONLINE" => Ok(AssetAvailability::Online),
+        "OFFLINE" => Ok(AssetAvailability::Offline),
+        value => Err(SqliteAssetStoreError::UnknownAvailability(value.to_owned())),
+    }
+}
+
+fn availability_code(availability: AssetAvailability) -> u8 {
+    match availability {
+        AssetAvailability::Online => 1,
+        AssetAvailability::Offline => 2,
+    }
+}
+
+fn escape_like(value: &str) -> String {
+    value
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+fn to_i64(value: u64, field: &'static str) -> Result<i64, SqliteAssetStoreError> {
+    i64::try_from(value).map_err(|_| SqliteAssetStoreError::NumericOutOfRange(field))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SqliteAssetStore, SqliteAssetStoreError};
+    use shadowstudio_app_core::{
+        AssetQuery, AssetQueryResult, execute_asset_query, refresh_asset_index,
+    };
+    use shadowstudio_asset_source_adapter_boundary::AuthorizedFileSystemAssetSource;
+    use shadowstudio_domain_kernel::{
+        AssetAvailability, AssetDescriptor, AssetEvent, AssetId, AssetKind, AssetSourceId,
+        DomainEvent, ProjectId, Revision,
+    };
+    use shadowstudio_ports::{AssetProjectionQuery, AssetSearchQuery, JournalStore};
+    use std::fs;
+    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock after epoch")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "shadowstudio-sqlite-store-{}-{name}-{nonce}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&path).expect("create test directory");
+        path
+    }
+
+    #[test]
+    fn refresh_persists_projection_and_tracks_offline_recovery() {
+        let task_dir = temp_dir("refresh");
+        let media_root = task_dir.join("media");
+        fs::create_dir(&media_root).expect("create media root");
+        let clip_path = media_root.join("interview.mp4");
+        fs::write(&clip_path, b"video").expect("write video");
+        fs::write(media_root.join("notes.txt"), b"notes").expect("write notes");
+        let database_path = task_dir.join("project.sqlite3");
+        let project_id = ProjectId::parse("project-1").expect("valid project id");
+        let source_id = AssetSourceId::parse("source-1").expect("valid source id");
+        let source = AuthorizedFileSystemAssetSource::new([(
+            project_id.clone(),
+            source_id.clone(),
+            media_root.clone(),
+        )])
+        .expect("authorized source");
+        let mut store = SqliteAssetStore::open(&database_path).expect("open SQLite store");
+
+        assert_eq!(
+            store.journal_mode().expect("journal mode").to_lowercase(),
+            "wal"
+        );
+        assert_eq!(
+            refresh_asset_index(
+                &source,
+                &mut store,
+                project_id.clone(),
+                source_id.clone(),
+                100,
+                Revision::INITIAL,
+            )
+            .expect("initial refresh"),
+            Revision::new(1)
+        );
+        let AssetQueryResult::Context(first_context) = execute_asset_query(
+            &store,
+            AssetQuery::CompileContext {
+                project_id: project_id.clone(),
+                text: "interview".to_owned(),
+                limit: 10,
+            },
+        )
+        .expect("query initial context");
+        assert_eq!(first_context.projection_revision(), Revision::new(1));
+        assert_eq!(first_context.assets().len(), 1);
+        assert_eq!(
+            first_context.assets()[0].availability(),
+            AssetAvailability::Online
+        );
+        let first_digest = first_context.context_digest().clone();
+
+        drop(store);
+        let mut store = SqliteAssetStore::open(&database_path).expect("reopen SQLite store");
+        assert_eq!(
+            store
+                .current_revision(&project_id)
+                .expect("stored revision"),
+            Revision::new(1)
+        );
+        let reopened = store
+            .search_assets(
+                &project_id,
+                &AssetSearchQuery::new("interview".to_owned(), 10),
+            )
+            .expect("query reopened projection");
+        assert_eq!(reopened.context_digest(), &first_digest);
+
+        fs::remove_file(&clip_path).expect("remove source clip");
+        assert_eq!(
+            refresh_asset_index(
+                &source,
+                &mut store,
+                project_id.clone(),
+                source_id.clone(),
+                100,
+                Revision::new(1),
+            )
+            .expect("offline refresh"),
+            Revision::new(2)
+        );
+        let offline = store
+            .search_assets(
+                &project_id,
+                &AssetSearchQuery::new("interview".to_owned(), 10),
+            )
+            .expect("query offline projection");
+        assert_eq!(offline.assets().len(), 1);
+        assert_eq!(
+            offline.assets()[0].availability(),
+            AssetAvailability::Offline
+        );
+
+        fs::write(&clip_path, b"video restored").expect("restore source clip");
+        assert_eq!(
+            refresh_asset_index(
+                &source,
+                &mut store,
+                project_id.clone(),
+                source_id,
+                100,
+                Revision::new(2),
+            )
+            .expect("recovery refresh"),
+            Revision::new(3)
+        );
+        let recovered = store
+            .search_assets(
+                &project_id,
+                &AssetSearchQuery::new("interview".to_owned(), 10),
+            )
+            .expect("query recovered projection");
+        assert_eq!(
+            recovered.assets()[0].availability(),
+            AssetAvailability::Online
+        );
+        assert_eq!(
+            store
+                .journal_entry_count(&project_id)
+                .expect("journal count"),
+            3
+        );
+
+        drop(store);
+        fs::remove_dir_all(task_dir).expect("remove test directory");
+    }
+
+    #[test]
+    fn failed_projection_write_rolls_back_journal_and_revision() {
+        let task_dir = temp_dir("rollback");
+        let database_path = task_dir.join("project.sqlite3");
+        let project_id = ProjectId::parse("project-1").expect("valid project id");
+        let source_id = AssetSourceId::parse("source-1").expect("valid source id");
+        let oversized = AssetDescriptor::new(
+            AssetId::parse("asset-1").expect("valid asset id"),
+            source_id.clone(),
+            "oversized.mp4",
+            AssetKind::Video,
+            Some(u64::MAX),
+        )
+        .expect("valid domain descriptor");
+        let event = DomainEvent::Asset(AssetEvent::SourceIndexed {
+            project_id: project_id.clone(),
+            source_id,
+            assets: vec![oversized],
+            base_revision: Revision::INITIAL,
+            resulting_revision: Revision::new(1),
+        });
+        let mut store = SqliteAssetStore::open(&database_path).expect("open SQLite store");
+
+        assert!(matches!(
+            store.append(&project_id, Revision::INITIAL, &[event]),
+            Err(SqliteAssetStoreError::NumericOutOfRange("asset duration"))
+        ));
+        assert_eq!(
+            store.current_revision(&project_id).expect("revision"),
+            Revision::INITIAL
+        );
+        assert_eq!(
+            store
+                .journal_entry_count(&project_id)
+                .expect("journal count"),
+            0
+        );
+
+        drop(store);
+        fs::remove_dir_all(task_dir).expect("remove test directory");
+    }
+
+    #[test]
+    fn rejects_malformed_source_snapshots_without_committing() {
+        let task_dir = temp_dir("invalid-snapshot");
+        let database_path = task_dir.join("project.sqlite3");
+        let project_id = ProjectId::parse("project-1").expect("valid project id");
+        let source_id = AssetSourceId::parse("source-1").expect("valid source id");
+        let other_source_id = AssetSourceId::parse("source-2").expect("valid source id");
+        let mut store = SqliteAssetStore::open(&database_path).expect("open SQLite store");
+
+        let mismatched_asset = AssetDescriptor::new(
+            AssetId::parse("asset-mismatch").expect("valid asset id"),
+            other_source_id.clone(),
+            "mismatch.mp4",
+            AssetKind::Video,
+            None,
+        )
+        .expect("valid descriptor");
+        let mismatched_event = DomainEvent::Asset(AssetEvent::SourceIndexed {
+            project_id: project_id.clone(),
+            source_id: source_id.clone(),
+            assets: vec![mismatched_asset],
+            base_revision: Revision::INITIAL,
+            resulting_revision: Revision::new(1),
+        });
+        assert!(matches!(
+            store.append(&project_id, Revision::INITIAL, &[mismatched_event]),
+            Err(SqliteAssetStoreError::SourceAssetMismatch { expected, actual })
+                if expected == source_id && actual == other_source_id
+        ));
+
+        let offline_asset = AssetDescriptor::new_with_availability(
+            AssetId::parse("asset-offline").expect("valid asset id"),
+            source_id.clone(),
+            "offline.mp4",
+            AssetKind::Video,
+            None,
+            AssetAvailability::Offline,
+        )
+        .expect("valid descriptor");
+        let offline_event = DomainEvent::Asset(AssetEvent::SourceIndexed {
+            project_id: project_id.clone(),
+            source_id: source_id.clone(),
+            assets: vec![offline_asset],
+            base_revision: Revision::INITIAL,
+            resulting_revision: Revision::new(1),
+        });
+        assert!(matches!(
+            store.append(&project_id, Revision::INITIAL, &[offline_event]),
+            Err(SqliteAssetStoreError::SourceSnapshotContainsOffline(asset_id))
+                if asset_id.as_str() == "asset-offline"
+        ));
+
+        let duplicate_asset = AssetDescriptor::new(
+            AssetId::parse("asset-duplicate").expect("valid asset id"),
+            source_id.clone(),
+            "duplicate.mp4",
+            AssetKind::Video,
+            None,
+        )
+        .expect("valid descriptor");
+        let duplicate_event = DomainEvent::Asset(AssetEvent::SourceIndexed {
+            project_id: project_id.clone(),
+            source_id,
+            assets: vec![duplicate_asset.clone(), duplicate_asset],
+            base_revision: Revision::INITIAL,
+            resulting_revision: Revision::new(1),
+        });
+        assert!(matches!(
+            store.append(&project_id, Revision::INITIAL, &[duplicate_event]),
+            Err(SqliteAssetStoreError::DuplicateSourceAsset(asset_id))
+                if asset_id.as_str() == "asset-duplicate"
+        ));
+        assert_eq!(
+            store.current_revision(&project_id).expect("revision"),
+            Revision::INITIAL
+        );
+        assert_eq!(
+            store
+                .journal_entry_count(&project_id)
+                .expect("journal count"),
+            0
+        );
+
+        drop(store);
+        fs::remove_dir_all(task_dir).expect("remove test directory");
+    }
+
+    #[test]
+    fn registered_asset_updates_the_projection_in_the_same_transaction() {
+        let task_dir = temp_dir("registered");
+        let database_path = task_dir.join("project.sqlite3");
+        let project_id = ProjectId::parse("project-1").expect("valid project id");
+        let asset = AssetDescriptor::new(
+            AssetId::parse("asset-registered").expect("valid asset id"),
+            AssetSourceId::parse("source-1").expect("valid source id"),
+            "registered.mp4",
+            AssetKind::Video,
+            Some(5_000_000),
+        )
+        .expect("valid descriptor");
+        let event = DomainEvent::Asset(AssetEvent::Registered {
+            project_id: project_id.clone(),
+            asset,
+            base_revision: Revision::INITIAL,
+            resulting_revision: Revision::new(1),
+        });
+        let mut store = SqliteAssetStore::open(&database_path).expect("open SQLite store");
+
+        assert_eq!(
+            store
+                .append(&project_id, Revision::INITIAL, &[event])
+                .expect("append registration"),
+            Revision::new(1)
+        );
+        let projection = store
+            .search_assets(
+                &project_id,
+                &AssetSearchQuery::new("registered".to_owned(), 10),
+            )
+            .expect("query registered asset");
+        assert_eq!(projection.revision(), Revision::new(1));
+        assert_eq!(projection.assets().len(), 1);
+        assert_eq!(
+            projection.assets()[0].asset_id().as_str(),
+            "asset-registered"
+        );
+
+        drop(store);
+        fs::remove_dir_all(task_dir).expect("remove test directory");
+    }
+}

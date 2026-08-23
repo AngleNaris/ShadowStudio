@@ -4,9 +4,9 @@ use std::fmt::{Display, Formatter};
 mod asset;
 
 pub use asset::{
-    ApprovalEvidence, ApprovalId, ApproverId, AssetDescriptor, AssetEvent, AssetId, AssetKind,
-    AssetSourceId, ContextDigest, OrganizationProposal, ProposalId, VirtualCollectionId,
-    VirtualCollectionProposal,
+    ApprovalEvidence, ApprovalId, ApproverId, AssetAvailability, AssetDescriptor, AssetEvent,
+    AssetId, AssetKind, AssetSourceId, ContextDigest, OrganizationProposal, ProposalId,
+    VirtualCollectionId, VirtualCollectionProposal,
 };
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]

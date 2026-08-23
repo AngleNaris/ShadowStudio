@@ -9,7 +9,10 @@ import {
   loadCargoMetadata
 } from "./architecture/production-dependency-graph.mjs";
 import { renderContractBindings } from "./generate-contract-bindings.mjs";
-import { renderTier1CandidateBaseline } from "./generate-tier1-baseline.mjs";
+import {
+  compareTier1CandidateBaseline,
+  renderTier1CandidateBaseline
+} from "./generate-tier1-baseline.mjs";
 import { canonicalize, canonicalSha256 } from "./lib/canonical-json.mjs";
 import { createRedactedSerializer } from "./lib/redacted-serialization.mjs";
 import { runContractRuntimeVerification } from "./verify-contract-runtimes.mjs";
@@ -1113,7 +1116,7 @@ assert(
 journalBoundaryPackage.dependencies = [
   ...(journalBoundaryPackage.dependencies ?? []),
   {
-    name: "rusqlite",
+    name: "sqlx",
     path: null,
     kind: null
   }
@@ -1124,7 +1127,7 @@ expectThrow(
       metadata: forbiddenExternalDependencyMetadata,
       policy: productionModulePolicy
     }),
-  /unapproved external dependency rusqlite/,
+  /unapproved external dependency sqlx/,
   "Production dependency graph accepted an unapproved external Cargo dependency"
 );
 const productionDependencyViolations = inspectDependencyGraph({
@@ -1282,9 +1285,18 @@ const candidateBaseline = await readJson(
   "baselines",
   "m0a09-candidate-baseline.json"
 );
+const candidateBaselineComparison = compareTier1CandidateBaseline({
+  candidateBaseline,
+  renderedBaseline: expectedCandidateBaseline,
+  contractFrozen: manifestIsFrozen
+});
 assert(
-  sameJson(candidateBaseline, expectedCandidateBaseline),
-  "M0A-09 candidate baseline drifted from the current source set."
+  candidateBaselineComparison.matches,
+  manifestIsFrozen
+    ? `M0A-09 frozen contract groups drifted: ${candidateBaselineComparison.driftedGroups.join(
+        ", "
+      ) || candidateBaselineComparison.reason}.`
+    : "M0A-09 candidate baseline drifted from the current source set."
 );
 assert(
   candidateBaseline.lifecycle === "PRE_FREEZE" &&
@@ -1306,7 +1318,7 @@ const candidateGuardResults = {
   },
   D3: {
     status: "PASSED",
-    detail: `${productionJournalOwnerNodes.length} source-derived P2 Journal owner boundary passes ownership and Model Worker write guards; no persistence implementation is claimed.`
+    detail: `${productionJournalOwnerNodes.length} source-derived P2 Journal owner passes ownership, allowlisted persistence dependency and Model Worker write guards.`
   },
   D4: {
     status: "PASSED",
@@ -1383,6 +1395,7 @@ assert(
       runtimeVerification.validationVectorCount,
     generatedBindingSourceDigest: renderedBindings.sourceDigest,
     candidateBaselineDigest: candidateBaseline.baselineDigest,
+    candidateBaselineVerificationMode: candidateBaselineComparison.mode,
     candidateBaselineFileCount: Object.values(
       candidateBaseline.groupCounts
     ).reduce((total, count) => total + count, 0),

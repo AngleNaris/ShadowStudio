@@ -1,17 +1,87 @@
 use crate::ApplicationError;
 use shadowstudio_domain_kernel::{
-    ApprovalEvidence, AssetDescriptor, AssetEvent, AssetId, DomainEvent, OrganizationProposal,
-    ProjectId, ProposalId, Revision,
+    ApprovalEvidence, AssetAvailability, AssetDescriptor, AssetEvent, AssetId, AssetSourceId,
+    DomainError, DomainEvent, OrganizationProposal, ProjectId, ProposalId, Revision,
 };
 use shadowstudio_ports::{
     AssetContextPackage, AssetOrganizationAgent, AssetProjectionQuery, AssetSearchQuery,
-    JournalStore, OrganizationProposalQuery, OrganizationProposalStatus,
+    AssetSourcePort, JournalStore, OrganizationProposalQuery, OrganizationProposalStatus,
 };
 use std::collections::HashSet;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
 pub const MAX_ASSET_CONTEXT_ITEMS: usize = 200;
+pub const MAX_ASSET_SCAN_ITEMS: usize = 10_000;
+
+pub fn refresh_asset_index<A, S>(
+    source: &A,
+    store: &mut S,
+    project_id: ProjectId,
+    source_id: AssetSourceId,
+    limit: usize,
+    base_revision: Revision,
+) -> Result<Revision, AssetRefreshError<A::Error, S::Error>>
+where
+    A: AssetSourcePort,
+    S: JournalStore,
+{
+    if limit == 0 || limit > MAX_ASSET_SCAN_ITEMS {
+        return Err(AssetRefreshError::InvalidLimit(limit));
+    }
+    let current_revision = store
+        .current_revision(&project_id)
+        .map_err(AssetRefreshError::Store)?;
+    if current_revision != base_revision {
+        return Err(AssetRefreshError::RevisionConflict {
+            expected: base_revision,
+            actual: current_revision,
+        });
+    }
+
+    let assets = source
+        .inspect_authorized_source(&project_id, &source_id, limit)
+        .map_err(AssetRefreshError::Source)?;
+    if assets.len() > limit {
+        return Err(AssetRefreshError::SourceLimitExceeded {
+            limit,
+            actual: assets.len(),
+        });
+    }
+    let mut asset_ids = HashSet::new();
+    for asset in &assets {
+        if asset.source_id() != &source_id {
+            return Err(AssetRefreshError::SourceMismatch(asset.asset_id().clone()));
+        }
+        if asset.availability() != AssetAvailability::Online {
+            return Err(AssetRefreshError::SourceReturnedOfflineAsset(
+                asset.asset_id().clone(),
+            ));
+        }
+        if !asset_ids.insert(asset.asset_id().clone()) {
+            return Err(AssetRefreshError::DuplicateAsset(asset.asset_id().clone()));
+        }
+    }
+
+    let resulting_revision = base_revision.next().map_err(AssetRefreshError::Domain)?;
+    let event = DomainEvent::Asset(AssetEvent::SourceIndexed {
+        project_id: project_id.clone(),
+        source_id,
+        assets,
+        base_revision,
+        resulting_revision,
+    });
+    let stored_revision = store
+        .append(&project_id, base_revision, std::slice::from_ref(&event))
+        .map_err(AssetRefreshError::Store)?;
+    if stored_revision != resulting_revision {
+        return Err(AssetRefreshError::StoreRevisionMismatch {
+            expected: resulting_revision,
+            actual: stored_revision,
+        });
+    }
+    Ok(stored_revision)
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AssetCommand {
@@ -361,6 +431,83 @@ impl<E: Display> Display for AssetAgentError<E> {
 }
 
 impl<E: Error + 'static> Error for AssetAgentError<E> {}
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum AssetRefreshError<SourceError, StoreError> {
+    InvalidLimit(usize),
+    RevisionConflict {
+        expected: Revision,
+        actual: Revision,
+    },
+    Source(SourceError),
+    Store(StoreError),
+    Domain(DomainError),
+    SourceLimitExceeded {
+        limit: usize,
+        actual: usize,
+    },
+    SourceMismatch(AssetId),
+    SourceReturnedOfflineAsset(AssetId),
+    DuplicateAsset(AssetId),
+    StoreRevisionMismatch {
+        expected: Revision,
+        actual: Revision,
+    },
+}
+
+impl<SourceError: Display, StoreError: Display> Display
+    for AssetRefreshError<SourceError, StoreError>
+{
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidLimit(limit) => write!(
+                formatter,
+                "asset scan limit {limit} must be between 1 and {MAX_ASSET_SCAN_ITEMS}"
+            ),
+            Self::RevisionConflict { expected, actual } => write!(
+                formatter,
+                "revision conflict: expected {}, actual {}",
+                expected.value(),
+                actual.value()
+            ),
+            Self::Source(error) => write!(formatter, "asset source error: {error}"),
+            Self::Store(error) => write!(formatter, "asset index store error: {error}"),
+            Self::Domain(error) => Display::fmt(error, formatter),
+            Self::SourceLimitExceeded { limit, actual } => write!(
+                formatter,
+                "asset source returned {actual} items for limit {limit}"
+            ),
+            Self::SourceMismatch(asset_id) => write!(
+                formatter,
+                "asset {} belongs to another source",
+                asset_id.as_str()
+            ),
+            Self::SourceReturnedOfflineAsset(asset_id) => write!(
+                formatter,
+                "asset source returned offline asset {}",
+                asset_id.as_str()
+            ),
+            Self::DuplicateAsset(asset_id) => {
+                write!(
+                    formatter,
+                    "asset source returned duplicate {}",
+                    asset_id.as_str()
+                )
+            }
+            Self::StoreRevisionMismatch { expected, actual } => write!(
+                formatter,
+                "asset index store returned revision {}, expected {}",
+                actual.value(),
+                expected.value()
+            ),
+        }
+    }
+}
+
+impl<SourceError: Error + 'static, StoreError: Error + 'static> Error
+    for AssetRefreshError<SourceError, StoreError>
+{
+}
 
 #[cfg(test)]
 mod tests {

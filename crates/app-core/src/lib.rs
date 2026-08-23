@@ -7,8 +7,9 @@ mod asset;
 
 pub use asset::{
     AssetAgentError, AssetCommand, AssetCommandError, AssetProposalValidationError, AssetQuery,
-    AssetQueryError, AssetQueryResult, MAX_ASSET_CONTEXT_ITEMS, execute_asset_query,
-    handle_asset_command, request_organization_proposal,
+    AssetQueryError, AssetQueryResult, AssetRefreshError, MAX_ASSET_CONTEXT_ITEMS,
+    MAX_ASSET_SCAN_ITEMS, execute_asset_query, handle_asset_command, refresh_asset_index,
+    request_organization_proposal,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

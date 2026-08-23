@@ -6,6 +6,8 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+sha2 = "0.11.0"
+shadowstudio-domain-kernel = { path = "../domain-kernel" }
 shadowstudio-ports = { path = "../ports" }
 
 [lib]
