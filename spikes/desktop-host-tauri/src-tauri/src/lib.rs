@@ -12,9 +12,9 @@ use shadowstudio_domain_kernel::{
 use shadowstudio_journal_boundary::SqliteAssetStore;
 use shadowstudio_ports::{
     AssetProjectionQuery, AssetSearchQuery, JournalStore, OrganizationProposalQuery,
-    OrganizationProposalState, OrganizationProposalStatus,
+    OrganizationProposalState, VirtualCollectionProjectionQuery,
 };
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::env;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -65,7 +65,6 @@ pub struct HostCore {
     source: AuthorizedFileSystemAssetSource,
     store: SqliteAssetStore,
     agent: PiAgentRuntime,
-    proposals: HashMap<String, OrganizationProposalState>,
 }
 
 impl HostCore {
@@ -90,7 +89,6 @@ impl HostCore {
             source,
             store,
             agent,
-            proposals: HashMap::new(),
         })
     }
 
@@ -122,6 +120,33 @@ impl HostCore {
         let revision = slice.revision().value();
         let context_digest = slice.context_digest().as_str().to_owned();
         let assets = slice.into_assets();
+        let virtual_collections = self
+            .store
+            .confirmed_virtual_collections(&self.project_id)
+            .map_err(display_error)?;
+        let mut virtual_bins_by_asset = BTreeMap::<String, Vec<String>>::new();
+        let default_user_bins = virtual_collections
+            .iter()
+            .map(|collection| {
+                let collection_id = collection.collection_id().as_str().to_owned();
+                let asset_ids = collection
+                    .asset_ids()
+                    .iter()
+                    .map(|asset_id| {
+                        virtual_bins_by_asset
+                            .entry(asset_id.as_str().to_owned())
+                            .or_default()
+                            .push(collection_id.clone());
+                        asset_id.as_str().to_owned()
+                    })
+                    .collect();
+                BinView {
+                    id: collection_id,
+                    label: collection.label().to_owned(),
+                    asset_ids,
+                }
+            })
+            .collect();
         let asset_ids = assets
             .iter()
             .map(|asset| asset.asset_id().as_str().to_owned())
@@ -144,14 +169,22 @@ impl HostCore {
             schema_version: 1,
             revision,
             context_digest,
-            assets: assets.into_iter().map(AssetView::from).collect(),
+            assets: assets
+                .into_iter()
+                .map(|asset| {
+                    let virtual_bins = virtual_bins_by_asset
+                        .remove(asset.asset_id().as_str())
+                        .unwrap_or_default();
+                    AssetView::from_projection(asset, virtual_bins)
+                })
+                .collect(),
             bins: vec![BinView {
                 id: self.source_id.as_str().to_owned(),
                 label: "本地素材".to_owned(),
                 asset_ids,
             }],
             smart_bins: Vec::new(),
-            default_user_bins: Vec::new(),
+            default_user_bins,
             evidence: BTreeMap::new(),
             chat_history: Vec::new(),
             initial_positions: positions,
@@ -176,9 +209,7 @@ impl HostCore {
             .map_err(display_error)?;
         handle_asset_command(
             &mut self.store,
-            &ProposalStateMap {
-                states: &self.proposals,
-            },
+            &StoredProposalQuery { state: None },
             AssetCommand::RecordOrganizationProposal {
                 project_id: self.project_id.clone(),
                 context,
@@ -187,15 +218,6 @@ impl HostCore {
             },
         )
         .map_err(display_error)?;
-        self.proposals.insert(
-            proposal.proposal_id().as_str().to_owned(),
-            OrganizationProposalState::new(
-                self.project_id.clone(),
-                proposal.proposal_id().clone(),
-                proposal.context_digest().clone(),
-                OrganizationProposalStatus::Pending,
-            ),
-        );
         Ok(ProposalView::from(&proposal))
     }
 
@@ -207,9 +229,9 @@ impl HostCore {
     ) -> Result<ConfirmationView, String> {
         let proposal_id = ProposalId::parse(proposal_id).map_err(display_error)?;
         let state = self
-            .proposals
-            .get(proposal_id.as_str())
-            .cloned()
+            .store
+            .organization_proposal_state(&self.project_id, &proposal_id)
+            .map_err(display_error)?
             .ok_or_else(|| "organization proposal was not found".to_owned())?;
         let approval = ApprovalEvidence::new(
             ApprovalId::parse(approval_id).map_err(display_error)?,
@@ -222,9 +244,7 @@ impl HostCore {
             .map_err(display_error)?;
         let resulting_revision = handle_asset_command(
             &mut self.store,
-            &ProposalStateMap {
-                states: &self.proposals,
-            },
+            &StoredProposalQuery { state: Some(state) },
             AssetCommand::ConfirmOrganizationProposal {
                 project_id: self.project_id.clone(),
                 proposal_id: proposal_id.clone(),
@@ -233,15 +253,6 @@ impl HostCore {
             },
         )
         .map_err(display_error)?;
-        self.proposals.insert(
-            proposal_id.as_str().to_owned(),
-            OrganizationProposalState::new(
-                self.project_id.clone(),
-                proposal_id.clone(),
-                state.context_digest().clone(),
-                OrganizationProposalStatus::Confirmed,
-            ),
-        );
         Ok(ConfirmationView {
             proposal_id: proposal_id.as_str().to_owned(),
             revision: resulting_revision.value(),
@@ -254,19 +265,23 @@ impl HostCore {
     }
 }
 
-struct ProposalStateMap<'a> {
-    states: &'a HashMap<String, OrganizationProposalState>,
+struct StoredProposalQuery {
+    state: Option<OrganizationProposalState>,
 }
 
-impl OrganizationProposalQuery for ProposalStateMap<'_> {
+impl OrganizationProposalQuery for StoredProposalQuery {
     type Error = String;
 
     fn organization_proposal_state(
         &self,
-        _project_id: &ProjectId,
+        project_id: &ProjectId,
         proposal_id: &ProposalId,
     ) -> Result<Option<OrganizationProposalState>, Self::Error> {
-        Ok(self.states.get(proposal_id.as_str()).cloned())
+        Ok(self
+            .state
+            .as_ref()
+            .filter(|state| state.project_id() == project_id && state.proposal_id() == proposal_id)
+            .cloned())
     }
 }
 
@@ -307,8 +322,13 @@ struct AssetView {
     status: &'static str,
 }
 
-impl From<shadowstudio_domain_kernel::AssetDescriptor> for AssetView {
-    fn from(asset: shadowstudio_domain_kernel::AssetDescriptor) -> Self {
+impl AssetView {
+    fn from_projection(
+        asset: shadowstudio_domain_kernel::AssetDescriptor,
+        virtual_bins: Vec<String>,
+    ) -> Self {
+        let mut bins = vec![asset.source_id().as_str().to_owned()];
+        bins.extend(virtual_bins);
         Self {
             id: asset.asset_id().as_str().to_owned(),
             name: asset.display_name().to_owned(),
@@ -321,7 +341,7 @@ impl From<shadowstudio_domain_kernel::AssetDescriptor> for AssetView {
             duration: asset.duration_us().unwrap_or(0) as f64 / 1_000_000.0,
             size: "未知",
             resolution: "未知",
-            bins: vec![asset.source_id().as_str().to_owned()],
+            bins,
             ng: 0,
             people: Vec::new(),
             source: asset.source_id().as_str().to_owned(),
@@ -479,7 +499,7 @@ mod tests {
     use super::{HostConfig, HostCore};
     use shadowstudio_domain_kernel::ProjectId;
     use shadowstudio_journal_boundary::SqliteAssetStore;
-    use shadowstudio_ports::JournalStore;
+    use shadowstudio_ports::{JournalStore, OrganizationProposalQuery};
     use std::fs;
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -497,16 +517,16 @@ mod tests {
             .join("..")
             .join("..");
         let database_path = task_dir.join("project.sqlite3");
-        let mut core = HostCore::open(HostConfig {
+        let config = HostConfig {
             database_path: database_path.clone(),
-            source_root: media_root,
+            source_root: media_root.clone(),
             node_program: PathBuf::from("node"),
             pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
             pi_working_directory: repo_root.join("services/pi-agent-core"),
             project_id: "shadowstudio-spike".to_owned(),
             source_id: "local-media".to_owned(),
-        })
-        .expect("open host core");
+        };
+        let mut core = HostCore::open(config.clone()).expect("open host core");
 
         let projection = core.refresh(100).expect("refresh assets");
         assert_eq!(projection.assets.len(), 2);
@@ -517,10 +537,20 @@ mod tests {
         assert!(proposal.requires_approval);
         assert_eq!(proposal.collections.len(), 1);
         assert!(core.active_pi_process_id().is_some());
+        assert!(
+            core.projection()
+                .expect("pending projection")
+                .default_user_bins
+                .is_empty()
+        );
+        let proposal_id = proposal.proposal_id;
+        let collection_id = proposal.collections[0].id.clone();
 
+        drop(core);
+        let mut core = HostCore::open(config.clone()).expect("reopen host after proposal");
         let confirmation = core
             .confirm(
-                proposal.proposal_id,
+                proposal_id.clone(),
                 "approval-1".to_owned(),
                 "tester".to_owned(),
             )
@@ -528,25 +558,56 @@ mod tests {
         assert_eq!(confirmation.status, "CONFIRMED");
 
         drop(core);
+        let core = HostCore::open(config).expect("reopen host after confirmation");
+        let projection = core.projection().expect("read materialized projection");
+        assert_eq!(projection.default_user_bins.len(), 1);
+        assert_eq!(projection.default_user_bins[0].id, collection_id);
+        assert_eq!(projection.default_user_bins[0].asset_ids.len(), 1);
+        let organized_asset_id = &projection.default_user_bins[0].asset_ids[0];
+        let organized_asset = projection
+            .assets
+            .iter()
+            .find(|asset| &asset.id == organized_asset_id)
+            .expect("organized asset");
+        assert!(organized_asset.bins.contains(&collection_id));
+        drop(core);
+
         let store = SqliteAssetStore::open(&database_path).expect("reopen store");
+        let project_id = ProjectId::parse("shadowstudio-spike").expect("valid project id");
         assert_eq!(
             store
-                .current_revision(
-                    &ProjectId::parse("shadowstudio-spike").expect("valid project id")
-                )
+                .current_revision(&project_id)
                 .expect("read revision")
                 .value(),
             3
         );
         assert_eq!(
             store
-                .journal_entry_count(
-                    &ProjectId::parse("shadowstudio-spike").expect("valid project id")
-                )
+                .journal_entry_count(&project_id)
                 .expect("journal count"),
             3
         );
+        assert_eq!(
+            store
+                .organization_proposal_state(
+                    &project_id,
+                    &shadowstudio_domain_kernel::ProposalId::parse(proposal_id)
+                        .expect("valid proposal id")
+                )
+                .expect("query proposal")
+                .expect("proposal exists")
+                .status(),
+            shadowstudio_ports::OrganizationProposalStatus::Confirmed
+        );
         drop(store);
+        assert_eq!(
+            fs::read(media_root.join("interview.mp4")).expect("read source video"),
+            b"video"
+        );
+        assert_eq!(
+            fs::read(media_root.join("notes.txt")).expect("read source notes"),
+            b"notes"
+        );
         fs::remove_dir_all(&task_dir).expect("remove task directory");
     }
 

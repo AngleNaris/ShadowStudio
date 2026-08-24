@@ -1,0 +1,36 @@
+{
+  "include": [
+    ".codex/asset-agent-stage4-*.json",
+    ".codex/asset-agent-stage4-*.md",
+    "Cargo.lock",
+    "apps/client/src/App.tsx",
+    "apps/client/src/components/AgentPanel.tsx",
+    "apps/client/src/host/tauriBridge.ts",
+    "apps/client/src/projection/AssetProjectionProvider.tsx",
+    "apps/client/tests/**",
+    "crates/journal-boundary/src/lib.rs",
+    "crates/ports/src/asset.rs",
+    "crates/ports/src/lib.rs",
+    "docs/verification/EV-PA0-06-001.md",
+    "spikes/desktop-host-tauri/src-tauri/src/lib.rs",
+    "verification.md"
+  ],
+  "exclude": [
+    "contracts/baselines/**",
+    "contracts/contract-manifest.json",
+    "contracts/enums/**",
+    "contracts/fixtures/**",
+    "contracts/generated/**",
+    "contracts/schemas/**",
+    "crates/adobe-bridge-boundary/**",
+    "services/pi-agent-core/**",
+    "spikes/pi-agent-core/**"
+  ],
+  "modules": [
+    "asset-proposal-persistence",
+    "virtual-collection-projection",
+    "desktop-host-readback",
+    "react-projection-refresh",
+    "verification"
+  ]
+}

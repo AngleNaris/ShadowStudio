@@ -142,6 +142,14 @@ function readUserBinState(defaultUserBins: BinNode[]): UserBinState {
   }
 }
 
+function mergeProjectedBins(localBins: BinNode[], projectedBins: BinNode[]) {
+  const projectedIds = new Set(projectedBins.map((bin) => bin.id));
+  return [
+    ...localBins.filter((bin) => !projectedIds.has(bin.id)),
+    ...projectedBins,
+  ];
+}
+
 export default function App() {
   const {
     assets,
@@ -150,6 +158,7 @@ export default function App() {
     status: projectionStatus,
     error: projectionError,
     hostAvailable,
+    hostSnapshotReady,
     refreshFromHost,
   } = useAssetProjection();
   const [layout, setLayout] = useState<LayoutState>(readLayout);
@@ -162,7 +171,9 @@ export default function App() {
   const [execMode, setExecMode] = useState<ExecMode>('ask');
   const [initialUserBinState] = useState(() => readUserBinState(defaultUserBins));
   const userBinsCustomizedRef = useRef(initialUserBinState.customized);
-  const [userBins, setUserBins] = useState<BinNode[]>(initialUserBinState.bins);
+  const [localUserBins, setLocalUserBins] = useState<BinNode[]>(
+    initialUserBinState.customized ? initialUserBinState.bins : [],
+  );
   const [workspaceCommand, setWorkspaceCommand] =
     useState<WorkspaceCommand | null>(null);
   const [agentSettingsRequest, setAgentSettingsRequest] = useState(0);
@@ -196,19 +207,29 @@ export default function App() {
     () => assets.find((asset) => asset.id === selectedAssetId) ?? null,
     [assets, selectedAssetId],
   );
+  const userBins = useMemo(
+    () =>
+      mergeProjectedBins(
+        localUserBins,
+        hostSnapshotReady || !userBinsCustomizedRef.current
+          ? defaultUserBins
+          : [],
+      ),
+    [defaultUserBins, hostSnapshotReady, localUserBins],
+  );
 
   useEffect(() => {
     const knownAssetIds = new Set(assets.map((asset) => asset.id));
     setSelectedAssetId((current) =>
       current && knownAssetIds.has(current) ? current : (assets[0]?.id ?? null),
     );
-    setUserBins((current) =>
-      (userBinsCustomizedRef.current ? current : defaultUserBins).map((bin) => ({
+    setLocalUserBins((current) =>
+      current.map((bin) => ({
         ...bin,
         assetIds: bin.assetIds.filter((assetId) => knownAssetIds.has(assetId)),
       })),
     );
-  }, [assets, defaultUserBins]);
+  }, [assets]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -227,11 +248,11 @@ export default function App() {
 
   useEffect(() => {
     if (userBinsCustomizedRef.current) {
-      window.localStorage.setItem(USER_BINS_KEY, JSON.stringify(userBins));
+      window.localStorage.setItem(USER_BINS_KEY, JSON.stringify(localUserBins));
     } else {
       window.localStorage.removeItem(USER_BINS_KEY);
     }
-  }, [userBins]);
+  }, [localUserBins]);
 
   useEffect(() => {
     if (selectedAssetId) {
@@ -289,7 +310,7 @@ export default function App() {
     if (!label) return;
     const id = `user-${Date.now().toString(36)}`;
     userBinsCustomizedRef.current = true;
-    setUserBins((current) => [...current, { id, label, assetIds: [] }]);
+    setLocalUserBins((current) => [...current, { id, label, assetIds: [] }]);
     setBinDialogOpen(false);
     setBinName('');
     showToast(`已创建用户素材箱「${label}」`);

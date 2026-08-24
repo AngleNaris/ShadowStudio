@@ -5,7 +5,7 @@ mod asset;
 pub use asset::{
     AssetContextPackage, AssetOrganizationAgent, AssetProjectionQuery, AssetProjectionSlice,
     AssetSearchQuery, AssetSourcePort, OrganizationProposalQuery, OrganizationProposalState,
-    OrganizationProposalStatus,
+    OrganizationProposalStatus, VirtualCollectionProjection, VirtualCollectionProjectionQuery,
 };
 
 pub trait JournalStore {

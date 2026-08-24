@@ -61,8 +61,9 @@ interface Message {
   };
   proposal?: {
     view: OrganizationProposalView;
-    status: 'pending' | 'confirming' | 'confirmed';
+    status: 'pending' | 'confirming' | 'confirmed' | 'projection-failed';
     confirmation?: OrganizationConfirmationView;
+    error?: string;
   };
 }
 
@@ -386,7 +387,7 @@ export default function AgentPanel({
   taskTabRequest,
   onTaskSummaryChange,
 }: AgentPanelProps) {
-  const { chatHistory } = useAssetProjection();
+  const { chatHistory, reloadFromHost } = useAssetProjection();
   const [tab, setTab] = useState<AgentTab>('chat');
   const [motion, setMotion] = useState<'stable' | 'leaving' | 'entering'>('stable');
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
@@ -726,6 +727,75 @@ export default function AgentPanel({
     pendingReplyTimersRef.current.add(replyTimer);
   };
 
+  const syncConfirmedProposal = async (
+    messageId: string,
+    confirmation: OrganizationConfirmationView,
+  ) => {
+    setMessages((current) =>
+      current.map((message) =>
+        message.id === messageId && message.proposal
+          ? {
+              ...message,
+              proposal: {
+                ...message.proposal,
+                status: 'confirming',
+                confirmation,
+                error: undefined,
+              },
+            }
+          : message,
+      ),
+    );
+    try {
+      const projection = await reloadFromHost();
+      if (!projection) {
+        throw new Error('桌面宿主没有提供 Projection 读取接口');
+      }
+      if (projection.revision < confirmation.revision) {
+        throw new Error(
+          `Projection 修订 ${projection.revision} 落后于确认修订 ${confirmation.revision}`,
+        );
+      }
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === messageId && message.proposal
+            ? {
+                ...message,
+                body: `${message.body} 已完成显式批准，审计修订 ${confirmation.revision}。`,
+                proposal: {
+                  ...message.proposal,
+                  status: 'confirmed',
+                  confirmation,
+                  error: undefined,
+                },
+              }
+            : message,
+        ),
+      );
+      onToast('虚拟素材整理已批准并回显到素材箱');
+    } catch (reason: unknown) {
+      const error = reason instanceof Error ? reason.message : String(reason);
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === messageId && message.proposal
+            ? {
+                ...message,
+                proposal: {
+                  ...message.proposal,
+                  status: 'projection-failed',
+                  confirmation,
+                  error,
+                },
+              }
+            : message,
+        ),
+      );
+      onToast(
+        `虚拟素材整理已批准，但投影刷新失败：${error}`,
+      );
+    }
+  };
+
   const confirmProposal = async (messageId: string, proposalId: string) => {
     const assetBridge = window.shadowStudio?.assets;
     if (!assetBridge) {
@@ -737,7 +807,11 @@ export default function AgentPanel({
         message.id === messageId && message.proposal
           ? {
               ...message,
-              proposal: { ...message.proposal, status: 'confirming' },
+              proposal: {
+                ...message.proposal,
+                status: 'confirming',
+                error: undefined,
+              },
             }
           : message,
       ),
@@ -751,29 +825,18 @@ export default function AgentPanel({
       if (confirmation.status !== 'CONFIRMED') {
         throw new Error('Host did not confirm the proposal.');
       }
-      setMessages((current) =>
-        current.map((message) =>
-          message.id === messageId && message.proposal
-            ? {
-                ...message,
-                body: `${message.body} 已完成显式批准，审计修订 ${confirmation.revision}。`,
-                proposal: {
-                  ...message.proposal,
-                  status: 'confirmed',
-                  confirmation,
-                },
-              }
-            : message,
-        ),
-      );
-      onToast('虚拟素材整理已批准并写入审计');
+      await syncConfirmedProposal(messageId, confirmation);
     } catch (reason: unknown) {
       setMessages((current) =>
         current.map((message) =>
           message.id === messageId && message.proposal
             ? {
                 ...message,
-                proposal: { ...message.proposal, status: 'pending' },
+                proposal: {
+                  ...message.proposal,
+                  status: 'pending',
+                  error: undefined,
+                },
               }
             : message,
         ),
@@ -925,22 +988,40 @@ export default function AgentPanel({
                           {collection.label} · {collection.assetIds.length} 项
                         </div>
                       ))}
+                      {message.proposal.error ? (
+                        <div>{`Projection 回显失败：${message.proposal.error}`}</div>
+                      ) : null}
                       <button
                         className="dialog-button primary"
                         type="button"
-                        disabled={message.proposal.status !== 'pending'}
-                        onClick={() =>
+                        disabled={
+                          message.proposal.status === 'confirming' ||
+                          message.proposal.status === 'confirmed'
+                        }
+                        onClick={() => {
+                          if (
+                            message.proposal!.status === 'projection-failed' &&
+                            message.proposal!.confirmation
+                          ) {
+                            void syncConfirmedProposal(
+                              message.id,
+                              message.proposal!.confirmation,
+                            );
+                            return;
+                          }
                           void confirmProposal(
                             message.id,
                             message.proposal!.view.proposalId,
-                          )
-                        }
+                          );
+                        }}
                       >
                         {message.proposal.status === 'confirmed'
                           ? '已批准'
                           : message.proposal.status === 'confirming'
-                            ? '正在批准…'
-                            : '批准虚拟整理'}
+                            ? '处理中…'
+                            : message.proposal.status === 'projection-failed'
+                              ? '重试回显'
+                              : '批准虚拟整理'}
                       </button>
                     </div>
                   ) : null}

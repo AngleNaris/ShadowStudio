@@ -2,11 +2,15 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use shadowstudio_domain_kernel::{
-    AssetAvailability, AssetDescriptor, AssetEvent, AssetId, AssetKind, AssetSourceId,
-    ContextDigest, DomainError, DomainEvent, ProjectId, Revision,
+    ApprovalEvidence, ApprovalId, ApproverId, AssetAvailability, AssetDescriptor, AssetEvent,
+    AssetId, AssetKind, AssetSourceId, ContextDigest, DomainError, DomainEvent,
+    OrganizationProposal, ProjectId, ProposalId, Revision, VirtualCollectionId,
+    VirtualCollectionProposal,
 };
 use shadowstudio_ports::{
     AssetProjectionQuery, AssetProjectionSlice, AssetSearchQuery, JournalStore,
+    OrganizationProposalQuery, OrganizationProposalState, OrganizationProposalStatus,
+    VirtualCollectionProjection, VirtualCollectionProjectionQuery,
 };
 use std::error::Error;
 use std::fmt::{Display, Formatter};
@@ -34,9 +38,12 @@ pub enum SqliteAssetStoreError {
     },
     SourceSnapshotContainsOffline(AssetId),
     DuplicateSourceAsset(AssetId),
+    ProposalNotPending(ProposalId),
+    IncompleteProposalConfirmation(ProposalId),
     NumericOutOfRange(&'static str),
     UnknownAssetKind(String),
     UnknownAvailability(String),
+    UnknownProposalStatus(String),
 }
 
 impl Display for SqliteAssetStoreError {
@@ -73,10 +80,23 @@ impl Display for SqliteAssetStoreError {
                 "source snapshot contains duplicate asset {}",
                 asset_id.as_str()
             ),
+            Self::ProposalNotPending(proposal_id) => write!(
+                formatter,
+                "organization proposal {} is missing or not pending",
+                proposal_id.as_str()
+            ),
+            Self::IncompleteProposalConfirmation(proposal_id) => write!(
+                formatter,
+                "organization proposal {} has incomplete confirmation metadata",
+                proposal_id.as_str()
+            ),
             Self::NumericOutOfRange(field) => write!(formatter, "{field} exceeds SQLite i64"),
             Self::UnknownAssetKind(value) => write!(formatter, "unknown asset kind {value}"),
             Self::UnknownAvailability(value) => {
                 write!(formatter, "unknown asset availability {value}")
+            }
+            Self::UnknownProposalStatus(value) => {
+                write!(formatter, "unknown organization proposal status {value}")
             }
         }
     }
@@ -144,6 +164,72 @@ impl SqliteAssetStore {
                 ON asset_projection(project_id, source_id);
             CREATE INDEX IF NOT EXISTS asset_projection_name
                 ON asset_projection(project_id, display_name COLLATE NOCASE, asset_id);
+            CREATE TABLE IF NOT EXISTS organization_proposal (
+                project_id TEXT NOT NULL,
+                proposal_id TEXT NOT NULL,
+                context_digest TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('PENDING', 'CONFIRMED')),
+                proposed_revision INTEGER NOT NULL CHECK (proposed_revision > 0),
+                confirmed_revision INTEGER CHECK (confirmed_revision > 0),
+                approval_id TEXT,
+                approver_id TEXT,
+                PRIMARY KEY (project_id, proposal_id)
+            );
+            CREATE TABLE IF NOT EXISTS organization_proposal_collection (
+                project_id TEXT NOT NULL,
+                proposal_id TEXT NOT NULL,
+                collection_id TEXT NOT NULL,
+                label TEXT NOT NULL,
+                collection_order INTEGER NOT NULL CHECK (collection_order >= 0),
+                PRIMARY KEY (project_id, proposal_id, collection_id),
+                UNIQUE (project_id, proposal_id, collection_order),
+                FOREIGN KEY (project_id, proposal_id)
+                    REFERENCES organization_proposal(project_id, proposal_id)
+                    ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS organization_proposal_membership (
+                project_id TEXT NOT NULL,
+                proposal_id TEXT NOT NULL,
+                collection_id TEXT NOT NULL,
+                asset_id TEXT NOT NULL,
+                asset_order INTEGER NOT NULL CHECK (asset_order >= 0),
+                PRIMARY KEY (project_id, proposal_id, collection_id, asset_id),
+                UNIQUE (project_id, proposal_id, collection_id, asset_order),
+                FOREIGN KEY (project_id, proposal_id, collection_id)
+                    REFERENCES organization_proposal_collection(project_id, proposal_id, collection_id)
+                    ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS virtual_collection_projection (
+                project_id TEXT NOT NULL,
+                collection_id TEXT NOT NULL,
+                proposal_id TEXT NOT NULL,
+                label TEXT NOT NULL,
+                materialized_revision INTEGER NOT NULL CHECK (materialized_revision > 0),
+                collection_order INTEGER NOT NULL CHECK (collection_order >= 0),
+                PRIMARY KEY (project_id, collection_id),
+                UNIQUE (project_id, proposal_id, collection_order),
+                FOREIGN KEY (project_id, proposal_id)
+                    REFERENCES organization_proposal(project_id, proposal_id)
+            );
+            CREATE TABLE IF NOT EXISTS virtual_collection_membership (
+                project_id TEXT NOT NULL,
+                collection_id TEXT NOT NULL,
+                asset_id TEXT NOT NULL,
+                asset_order INTEGER NOT NULL CHECK (asset_order >= 0),
+                PRIMARY KEY (project_id, collection_id, asset_id),
+                UNIQUE (project_id, collection_id, asset_order),
+                FOREIGN KEY (project_id, collection_id)
+                    REFERENCES virtual_collection_projection(project_id, collection_id)
+                    ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS organization_proposal_status
+                ON organization_proposal(project_id, status, proposed_revision, proposal_id);
+            CREATE INDEX IF NOT EXISTS virtual_collection_projection_order
+                ON virtual_collection_projection(
+                    project_id, materialized_revision, collection_order, collection_id
+                );
+            CREATE INDEX IF NOT EXISTS virtual_collection_membership_asset
+                ON virtual_collection_membership(project_id, asset_id, collection_id);
             ",
         )?;
         Ok(Self { connection })
@@ -247,6 +333,125 @@ impl SqliteAssetStore {
         )?;
         Ok(())
     }
+
+    fn persist_organization_proposal(
+        transaction: &Transaction<'_>,
+        project_id: &ProjectId,
+        proposal: &OrganizationProposal,
+        resulting_revision: Revision,
+    ) -> Result<(), SqliteAssetStoreError> {
+        transaction.execute(
+            "
+            INSERT INTO organization_proposal (
+                project_id, proposal_id, context_digest, status, proposed_revision
+            ) VALUES (?1, ?2, ?3, 'PENDING', ?4)
+            ",
+            params![
+                project_id.as_str(),
+                proposal.proposal_id().as_str(),
+                proposal.context_digest().as_str(),
+                to_i64(resulting_revision.value(), "proposal revision")?
+            ],
+        )?;
+        for (collection_order, collection) in proposal.collections().iter().enumerate() {
+            transaction.execute(
+                "
+                INSERT INTO organization_proposal_collection (
+                    project_id, proposal_id, collection_id, label, collection_order
+                ) VALUES (?1, ?2, ?3, ?4, ?5)
+                ",
+                params![
+                    project_id.as_str(),
+                    proposal.proposal_id().as_str(),
+                    collection.collection_id().as_str(),
+                    collection.label(),
+                    to_i64(collection_order as u64, "collection order")?
+                ],
+            )?;
+            for (asset_order, asset_id) in collection.asset_ids().iter().enumerate() {
+                transaction.execute(
+                    "
+                    INSERT INTO organization_proposal_membership (
+                        project_id, proposal_id, collection_id, asset_id, asset_order
+                    ) VALUES (?1, ?2, ?3, ?4, ?5)
+                    ",
+                    params![
+                        project_id.as_str(),
+                        proposal.proposal_id().as_str(),
+                        collection.collection_id().as_str(),
+                        asset_id.as_str(),
+                        to_i64(asset_order as u64, "asset order")?
+                    ],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn materialize_organization_proposal(
+        transaction: &Transaction<'_>,
+        project_id: &ProjectId,
+        proposal_id: &ProposalId,
+        approval: &ApprovalEvidence,
+        resulting_revision: Revision,
+    ) -> Result<(), SqliteAssetStoreError> {
+        let updated = transaction.execute(
+            "
+            UPDATE organization_proposal
+            SET status = 'CONFIRMED',
+                confirmed_revision = ?4,
+                approval_id = ?5,
+                approver_id = ?6
+            WHERE project_id = ?1
+              AND proposal_id = ?2
+              AND context_digest = ?3
+              AND status = 'PENDING'
+            ",
+            params![
+                project_id.as_str(),
+                proposal_id.as_str(),
+                approval.context_digest().as_str(),
+                to_i64(resulting_revision.value(), "confirmation revision")?,
+                approval.approval_id().as_str(),
+                approval.approver_id().as_str()
+            ],
+        )?;
+        if updated != 1 {
+            return Err(SqliteAssetStoreError::ProposalNotPending(
+                proposal_id.clone(),
+            ));
+        }
+
+        transaction.execute(
+            "
+            INSERT INTO virtual_collection_projection (
+                project_id, collection_id, proposal_id, label,
+                materialized_revision, collection_order
+            )
+            SELECT
+                project_id, collection_id, proposal_id, label, ?3, collection_order
+            FROM organization_proposal_collection
+            WHERE project_id = ?1 AND proposal_id = ?2
+            ",
+            params![
+                project_id.as_str(),
+                proposal_id.as_str(),
+                to_i64(resulting_revision.value(), "materialized revision")?
+            ],
+        )?;
+        transaction.execute(
+            "
+            INSERT INTO virtual_collection_membership (
+                project_id, collection_id, asset_id, asset_order
+            )
+            SELECT project_id, collection_id, asset_id, asset_order
+            FROM organization_proposal_membership
+            WHERE project_id = ?1 AND proposal_id = ?2
+            ",
+            params![project_id.as_str(), proposal_id.as_str()],
+        )?;
+        Ok(())
+    }
 }
 
 impl JournalStore for SqliteAssetStore {
@@ -318,6 +523,29 @@ impl JournalStore for SqliteAssetStore {
                 )?;
             } else if let DomainEvent::Asset(AssetEvent::Registered { asset, .. }) = event {
                 Self::upsert_asset(&transaction, project_id, asset, resulting_revision)?;
+            } else if let DomainEvent::Asset(AssetEvent::OrganizationProposed {
+                proposal, ..
+            }) = event
+            {
+                Self::persist_organization_proposal(
+                    &transaction,
+                    project_id,
+                    proposal,
+                    resulting_revision,
+                )?;
+            } else if let DomainEvent::Asset(AssetEvent::OrganizationConfirmed {
+                proposal_id,
+                approval,
+                ..
+            }) = event
+            {
+                Self::materialize_organization_proposal(
+                    &transaction,
+                    project_id,
+                    proposal_id,
+                    approval,
+                    resulting_revision,
+                )?;
             }
         }
 
@@ -396,6 +624,167 @@ impl AssetProjectionQuery for SqliteAssetStore {
         }
         let digest = projection_digest(project_id, revision, &assets)?;
         Ok(AssetProjectionSlice::new(revision, digest, assets))
+    }
+}
+
+impl OrganizationProposalQuery for SqliteAssetStore {
+    type Error = SqliteAssetStoreError;
+
+    fn organization_proposal_state(
+        &self,
+        project_id: &ProjectId,
+        proposal_id: &ProposalId,
+    ) -> Result<Option<OrganizationProposalState>, Self::Error> {
+        let row = self
+            .connection
+            .query_row(
+                "
+                SELECT
+                    context_digest, status, proposed_revision, confirmed_revision,
+                    approval_id, approver_id
+                FROM organization_proposal
+                WHERE project_id = ?1 AND proposal_id = ?2
+                ",
+                params![project_id.as_str(), proposal_id.as_str()],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, Option<i64>>(3)?,
+                        row.get::<_, Option<String>>(4)?,
+                        row.get::<_, Option<String>>(5)?,
+                    ))
+                },
+            )
+            .optional()?;
+        row.map(
+            |(
+                context_digest,
+                status,
+                proposed_revision,
+                confirmed_revision,
+                approval_id,
+                approver_id,
+            )| {
+                let context_digest = ContextDigest::parse(context_digest)?;
+                let status = parse_proposal_status(&status)?;
+                let proposed_revision =
+                    Revision::new(u64::try_from(proposed_revision).map_err(|_| {
+                        SqliteAssetStoreError::NumericOutOfRange("proposal revision")
+                    })?);
+                let confirmed_revision = confirmed_revision
+                    .map(|revision| {
+                        u64::try_from(revision).map(Revision::new).map_err(|_| {
+                            SqliteAssetStoreError::NumericOutOfRange("confirmation revision")
+                        })
+                    })
+                    .transpose()?;
+                let approval = match (approval_id, approver_id) {
+                    (Some(approval_id), Some(approver_id)) => Some(ApprovalEvidence::new(
+                        ApprovalId::parse(approval_id)?,
+                        ApproverId::parse(approver_id)?,
+                        context_digest.clone(),
+                    )),
+                    (None, None) => None,
+                    _ => {
+                        return Err(SqliteAssetStoreError::IncompleteProposalConfirmation(
+                            proposal_id.clone(),
+                        ));
+                    }
+                };
+                if (status == OrganizationProposalStatus::Confirmed)
+                    != (confirmed_revision.is_some() && approval.is_some())
+                {
+                    return Err(SqliteAssetStoreError::IncompleteProposalConfirmation(
+                        proposal_id.clone(),
+                    ));
+                }
+                Ok(OrganizationProposalState::persisted(
+                    project_id.clone(),
+                    proposal_id.clone(),
+                    context_digest,
+                    status,
+                    proposed_revision,
+                    confirmed_revision,
+                    approval,
+                ))
+            },
+        )
+        .transpose()
+    }
+}
+
+impl VirtualCollectionProjectionQuery for SqliteAssetStore {
+    type Error = SqliteAssetStoreError;
+
+    fn confirmed_virtual_collections(
+        &self,
+        project_id: &ProjectId,
+    ) -> Result<Vec<VirtualCollectionProjection>, Self::Error> {
+        let mut statement = self.connection.prepare(
+            "
+            SELECT
+                collection.collection_id,
+                collection.proposal_id,
+                collection.label,
+                collection.materialized_revision
+            FROM virtual_collection_projection AS collection
+            INNER JOIN organization_proposal AS proposal
+                ON proposal.project_id = collection.project_id
+               AND proposal.proposal_id = collection.proposal_id
+               AND proposal.status = 'CONFIRMED'
+            WHERE collection.project_id = ?1
+            ORDER BY
+                collection.materialized_revision,
+                collection.collection_order,
+                collection.collection_id
+            ",
+        )?;
+        let rows = statement.query_map([project_id.as_str()], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, i64>(3)?,
+            ))
+        })?;
+        let metadata = rows.collect::<Result<Vec<_>, _>>()?;
+        drop(statement);
+
+        let mut collections = Vec::with_capacity(metadata.len());
+        for (collection_id, proposal_id, label, materialized_revision) in metadata {
+            let mut membership_statement = self.connection.prepare(
+                "
+                SELECT asset_id
+                FROM virtual_collection_membership
+                WHERE project_id = ?1 AND collection_id = ?2
+                ORDER BY asset_order, asset_id
+                ",
+            )?;
+            let membership_rows = membership_statement
+                .query_map(params![project_id.as_str(), collection_id], |row| {
+                    row.get::<_, String>(0)
+                })?;
+            let asset_ids = membership_rows
+                .collect::<Result<Vec<_>, _>>()?
+                .into_iter()
+                .map(AssetId::parse)
+                .collect::<Result<Vec<_>, _>>()?;
+            let collection = VirtualCollectionProposal::new(
+                VirtualCollectionId::parse(collection_id)?,
+                label,
+                asset_ids,
+            )?;
+            collections.push(VirtualCollectionProjection::new(
+                ProposalId::parse(proposal_id)?,
+                collection,
+                Revision::new(u64::try_from(materialized_revision).map_err(|_| {
+                    SqliteAssetStoreError::NumericOutOfRange("materialized revision")
+                })?),
+            ));
+        }
+        Ok(collections)
     }
 }
 
@@ -622,6 +1011,16 @@ fn parse_availability(value: &str) -> Result<AssetAvailability, SqliteAssetStore
     }
 }
 
+fn parse_proposal_status(value: &str) -> Result<OrganizationProposalStatus, SqliteAssetStoreError> {
+    match value {
+        "PENDING" => Ok(OrganizationProposalStatus::Pending),
+        "CONFIRMED" => Ok(OrganizationProposalStatus::Confirmed),
+        value => Err(SqliteAssetStoreError::UnknownProposalStatus(
+            value.to_owned(),
+        )),
+    }
+}
+
 fn availability_code(availability: AssetAvailability) -> u8 {
     match availability {
         AssetAvailability::Online => 1,
@@ -648,10 +1047,14 @@ mod tests {
     };
     use shadowstudio_asset_source_adapter_boundary::AuthorizedFileSystemAssetSource;
     use shadowstudio_domain_kernel::{
-        AssetAvailability, AssetDescriptor, AssetEvent, AssetId, AssetKind, AssetSourceId,
-        DomainEvent, ProjectId, Revision,
+        ApprovalEvidence, ApprovalId, ApproverId, AssetAvailability, AssetDescriptor, AssetEvent,
+        AssetId, AssetKind, AssetSourceId, ContextDigest, DomainEvent, OrganizationProposal,
+        ProjectId, ProposalId, Revision, VirtualCollectionId, VirtualCollectionProposal,
     };
-    use shadowstudio_ports::{AssetProjectionQuery, AssetSearchQuery, JournalStore};
+    use shadowstudio_ports::{
+        AssetProjectionQuery, AssetSearchQuery, JournalStore, OrganizationProposalQuery,
+        OrganizationProposalStatus, VirtualCollectionProjectionQuery,
+    };
     use std::fs;
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -667,6 +1070,30 @@ mod tests {
         ));
         fs::create_dir_all(&path).expect("create test directory");
         path
+    }
+
+    fn proposal(proposal_id: &str, collection_id: &str, asset_id: &str) -> OrganizationProposal {
+        OrganizationProposal::new(
+            ProposalId::parse(proposal_id).expect("valid proposal id"),
+            ContextDigest::parse(format!("sha256:{proposal_id}")).expect("valid context digest"),
+            vec![
+                VirtualCollectionProposal::new(
+                    VirtualCollectionId::parse(collection_id).expect("valid collection id"),
+                    "Interview selects",
+                    vec![AssetId::parse(asset_id).expect("valid asset id")],
+                )
+                .expect("valid collection"),
+            ],
+        )
+        .expect("valid proposal")
+    }
+
+    fn approval(proposal_id: &str) -> ApprovalEvidence {
+        ApprovalEvidence::new(
+            ApprovalId::parse(format!("approval-{proposal_id}")).expect("valid approval id"),
+            ApproverId::parse("tester").expect("valid approver id"),
+            ContextDigest::parse(format!("sha256:{proposal_id}")).expect("valid context digest"),
+        )
     }
 
     #[test]
@@ -964,6 +1391,228 @@ mod tests {
             projection.assets()[0].asset_id().as_str(),
             "asset-registered"
         );
+
+        drop(store);
+        fs::remove_dir_all(task_dir).expect("remove test directory");
+    }
+
+    #[test]
+    fn proposal_and_confirmed_collections_survive_reopen() {
+        let task_dir = temp_dir("organization-reopen");
+        let database_path = task_dir.join("project.sqlite3");
+        let project_id = ProjectId::parse("project-1").expect("valid project id");
+        let proposal = proposal("proposal-1", "collection-1", "asset-1");
+        let proposal_id = proposal.proposal_id().clone();
+        let proposed = DomainEvent::Asset(AssetEvent::OrganizationProposed {
+            project_id: project_id.clone(),
+            proposal,
+            base_revision: Revision::INITIAL,
+            resulting_revision: Revision::new(1),
+        });
+        let mut store = SqliteAssetStore::open(&database_path).expect("open SQLite store");
+
+        assert_eq!(
+            store
+                .append(&project_id, Revision::INITIAL, &[proposed])
+                .expect("append proposal"),
+            Revision::new(1)
+        );
+        assert!(
+            store
+                .confirmed_virtual_collections(&project_id)
+                .expect("query pending collections")
+                .is_empty()
+        );
+
+        drop(store);
+        let mut store = SqliteAssetStore::open(&database_path).expect("reopen SQLite store");
+        let pending = store
+            .organization_proposal_state(&project_id, &proposal_id)
+            .expect("query pending proposal")
+            .expect("pending proposal exists");
+        assert_eq!(pending.status(), OrganizationProposalStatus::Pending);
+        assert_eq!(pending.context_digest().as_str(), "sha256:proposal-1");
+        assert_eq!(pending.proposed_revision(), Some(Revision::new(1)));
+        assert_eq!(pending.confirmed_revision(), None);
+        assert_eq!(pending.approval(), None);
+
+        let confirmed = DomainEvent::Asset(AssetEvent::OrganizationConfirmed {
+            project_id: project_id.clone(),
+            proposal_id: proposal_id.clone(),
+            approval: approval("proposal-1"),
+            base_revision: Revision::new(1),
+            resulting_revision: Revision::new(2),
+        });
+        assert_eq!(
+            store
+                .append(&project_id, Revision::new(1), &[confirmed])
+                .expect("append confirmation"),
+            Revision::new(2)
+        );
+
+        drop(store);
+        let store = SqliteAssetStore::open(&database_path).expect("reopen confirmed store");
+        let state = store
+            .organization_proposal_state(&project_id, &proposal_id)
+            .expect("query confirmed proposal")
+            .expect("confirmed proposal exists");
+        assert_eq!(state.status(), OrganizationProposalStatus::Confirmed);
+        assert_eq!(state.proposed_revision(), Some(Revision::new(1)));
+        assert_eq!(state.confirmed_revision(), Some(Revision::new(2)));
+        assert_eq!(
+            state
+                .approval()
+                .expect("confirmation approval")
+                .approval_id()
+                .as_str(),
+            "approval-proposal-1"
+        );
+        let approval = state.approval().expect("confirmation approval");
+        assert_eq!(approval.approver_id().as_str(), "tester");
+        assert_eq!(approval.context_digest().as_str(), "sha256:proposal-1");
+        let collections = store
+            .confirmed_virtual_collections(&project_id)
+            .expect("query confirmed collections");
+        assert_eq!(collections.len(), 1);
+        assert_eq!(collections[0].proposal_id(), &proposal_id);
+        assert_eq!(collections[0].collection_id().as_str(), "collection-1");
+        assert_eq!(collections[0].asset_ids()[0].as_str(), "asset-1");
+        assert_eq!(collections[0].materialized_revision(), Revision::new(2));
+
+        drop(store);
+        fs::remove_dir_all(task_dir).expect("remove test directory");
+    }
+
+    #[test]
+    fn pending_projection_rows_are_not_exposed() {
+        let task_dir = temp_dir("pending-projection");
+        let database_path = task_dir.join("project.sqlite3");
+        let project_id = ProjectId::parse("project-1").expect("valid project id");
+        let proposed = DomainEvent::Asset(AssetEvent::OrganizationProposed {
+            project_id: project_id.clone(),
+            proposal: proposal("proposal-1", "collection-1", "asset-1"),
+            base_revision: Revision::INITIAL,
+            resulting_revision: Revision::new(1),
+        });
+        let mut store = SqliteAssetStore::open(&database_path).expect("open SQLite store");
+        store
+            .append(&project_id, Revision::INITIAL, &[proposed])
+            .expect("append proposal");
+
+        store
+            .connection
+            .execute(
+                "
+                INSERT INTO virtual_collection_projection (
+                    project_id, collection_id, proposal_id, label,
+                    materialized_revision, collection_order
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                ",
+                rusqlite::params![
+                    project_id.as_str(),
+                    "collection-1",
+                    "proposal-1",
+                    "Interview selects",
+                    1_i64,
+                    0_i64
+                ],
+            )
+            .expect("insert malformed pending projection");
+
+        assert!(
+            store
+                .confirmed_virtual_collections(&project_id)
+                .expect("query confirmed collections")
+                .is_empty()
+        );
+
+        drop(store);
+        fs::remove_dir_all(task_dir).expect("remove test directory");
+    }
+
+    #[test]
+    fn collection_id_conflict_rolls_back_confirmation_and_projection() {
+        let task_dir = temp_dir("organization-rollback");
+        let database_path = task_dir.join("project.sqlite3");
+        let project_id = ProjectId::parse("project-1").expect("valid project id");
+        let first = proposal("proposal-1", "shared-collection", "asset-1");
+        let second = proposal("proposal-2", "shared-collection", "asset-2");
+        let second_id = second.proposal_id().clone();
+        let mut store = SqliteAssetStore::open(&database_path).expect("open SQLite store");
+
+        store
+            .append(
+                &project_id,
+                Revision::INITIAL,
+                &[DomainEvent::Asset(AssetEvent::OrganizationProposed {
+                    project_id: project_id.clone(),
+                    proposal: first,
+                    base_revision: Revision::INITIAL,
+                    resulting_revision: Revision::new(1),
+                })],
+            )
+            .expect("append first proposal");
+        store
+            .append(
+                &project_id,
+                Revision::new(1),
+                &[DomainEvent::Asset(AssetEvent::OrganizationConfirmed {
+                    project_id: project_id.clone(),
+                    proposal_id: ProposalId::parse("proposal-1").expect("valid proposal id"),
+                    approval: approval("proposal-1"),
+                    base_revision: Revision::new(1),
+                    resulting_revision: Revision::new(2),
+                })],
+            )
+            .expect("confirm first proposal");
+        store
+            .append(
+                &project_id,
+                Revision::new(2),
+                &[DomainEvent::Asset(AssetEvent::OrganizationProposed {
+                    project_id: project_id.clone(),
+                    proposal: second,
+                    base_revision: Revision::new(2),
+                    resulting_revision: Revision::new(3),
+                })],
+            )
+            .expect("append second proposal");
+
+        let result = store.append(
+            &project_id,
+            Revision::new(3),
+            &[DomainEvent::Asset(AssetEvent::OrganizationConfirmed {
+                project_id: project_id.clone(),
+                proposal_id: second_id.clone(),
+                approval: approval("proposal-2"),
+                base_revision: Revision::new(3),
+                resulting_revision: Revision::new(4),
+            })],
+        );
+        assert!(matches!(result, Err(SqliteAssetStoreError::Sqlite(_))));
+        assert_eq!(
+            store.current_revision(&project_id).expect("revision"),
+            Revision::new(3)
+        );
+        assert_eq!(
+            store
+                .journal_entry_count(&project_id)
+                .expect("journal count"),
+            3
+        );
+        assert_eq!(
+            store
+                .organization_proposal_state(&project_id, &second_id)
+                .expect("query second proposal")
+                .expect("second proposal exists")
+                .status(),
+            OrganizationProposalStatus::Pending
+        );
+        let collections = store
+            .confirmed_virtual_collections(&project_id)
+            .expect("query confirmed collections");
+        assert_eq!(collections.len(), 1);
+        assert_eq!(collections[0].proposal_id().as_str(), "proposal-1");
 
         drop(store);
         fs::remove_dir_all(task_dir).expect("remove test directory");

@@ -179,3 +179,32 @@ Date: 2026-08-23
 - ADR-008 accepts Tauri 2 as the current baseline and retains Electron 43.x as a
   fallback. Packaging/updater, Named Pipe ACL, GPU Worker, Adobe debugging,
   release performance and stronger crash tests remain open production gates.
+
+## Asset Agent Stage 4
+
+Date: 2026-08-24
+
+- Evidence: `docs/verification/EV-PA0-06-001.md`.
+- Task: `local:01M0RJJPQ7GG0M4QDV6E5KA2ZX`.
+- SQLite now persists complete organization proposals, memberships, status,
+  revisions and approval metadata, then materializes only confirmed virtual
+  collections in the same transaction as Journal and revision updates.
+- The Tauri host uses SQLite instead of an in-memory proposal map and recovers
+  Pending proposals and confirmed collections across restart.
+- Confirmed collections populate `defaultUserBins` and corresponding
+  `AssetView.bins`; Pending rows are excluded even when malformed Projection
+  data exists.
+- React refreshes `projection.read()` after confirmation, rejects stale reads,
+  keeps last-good host bins during degraded states and supports readback retry
+  without duplicate confirmation.
+- Rust workspace: 37 tests passed. Tauri focused test: 1 passed. Playwright:
+  9 tests passed.
+- Workspace and Tauri fmt/clippy, client typecheck/build, `verify:core`, strict
+  Gate D, `verify:all` and `git diff --check` passed.
+- Strict readiness remains `READY / FROZEN`, D1-D10 passed, 0 blockers; frozen
+  contract and Pi protocol surfaces have no diff.
+- Source media bytes remain unchanged. All task-owned Pi, Vite and browser
+  processes exited and test port `18768` was released.
+- Multi-writer read-snapshot consistency and low-level Journal membership
+  validation remain explicit follow-up hardening, not blockers for the current
+  single-host app-core path.

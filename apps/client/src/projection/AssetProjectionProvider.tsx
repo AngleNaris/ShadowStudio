@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -39,6 +40,8 @@ interface AssetProjectionContextValue extends AssetProjectionSnapshot {
   status: ProjectionStatus;
   error: string | null;
   hostAvailable: boolean;
+  hostSnapshotReady: boolean;
+  reloadFromHost(): Promise<AssetProjectionSnapshot | null>;
   refreshFromHost(): Promise<AssetProjectionSnapshot | null>;
 }
 
@@ -169,45 +172,72 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
     bridge ? 'loading' : 'fixture',
   );
   const [error, setError] = useState<string | null>(null);
+  const [hostSnapshotReady, setHostSnapshotReady] = useState(false);
+  const snapshotRef = useRef(FIXTURE_PROJECTION);
+  const hostSnapshotReadyRef = useRef(false);
+  const requestGenerationRef = useRef(0);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    if (!bridge) return;
-    let active = true;
-    setStatus('loading');
-    setError(null);
-    void bridge
-      .read()
-      .then(parseProjectionSnapshot)
-      .then((next) => {
-        if (!active) return;
-        setSnapshot(next);
-        setStatus('host');
-      })
-      .catch((reason: unknown) => {
-        if (!active) return;
-        setStatus('degraded');
-        setError(reason instanceof Error ? reason.message : String(reason));
-      });
+    mountedRef.current = true;
     return () => {
-      active = false;
+      mountedRef.current = false;
+      requestGenerationRef.current += 1;
     };
-  }, [bridge]);
+  }, []);
 
-  const refreshFromHost = useCallback(async () => {
-    if (!assetBridge) return null;
+  const loadProjection = useCallback(async (load: () => Promise<unknown>) => {
+    const requestGeneration = ++requestGenerationRef.current;
     setStatus('loading');
     setError(null);
     try {
-      const next = parseProjectionSnapshot(await assetBridge.refresh());
+      const next = parseProjectionSnapshot(await load());
+      if (
+        !mountedRef.current ||
+        requestGeneration !== requestGenerationRef.current
+      ) {
+        return hostSnapshotReadyRef.current ? snapshotRef.current : null;
+      }
+      if (
+        hostSnapshotReadyRef.current &&
+        next.revision < snapshotRef.current.revision
+      ) {
+        setStatus('host');
+        return snapshotRef.current;
+      }
+      snapshotRef.current = next;
+      hostSnapshotReadyRef.current = true;
       setSnapshot(next);
+      setHostSnapshotReady(true);
       setStatus('host');
       return next;
     } catch (reason: unknown) {
+      if (
+        !mountedRef.current ||
+        requestGeneration !== requestGenerationRef.current
+      ) {
+        return hostSnapshotReadyRef.current ? snapshotRef.current : null;
+      }
       setStatus('degraded');
       setError(reason instanceof Error ? reason.message : String(reason));
       throw reason;
     }
-  }, [assetBridge]);
+  }, []);
+
+  useEffect(() => {
+    if (!bridge) return;
+    void loadProjection(() => bridge.read()).catch(() => undefined);
+  }, [bridge, loadProjection]);
+
+  const reloadFromHost = useCallback(async () => {
+    if (!bridge) return null;
+    return loadProjection(() => bridge.read());
+  }, [bridge, loadProjection]);
+
+  const refreshFromHost = useCallback(async () => {
+    if (!assetBridge) return null;
+    return loadProjection(() => assetBridge.refresh());
+  }, [assetBridge, loadProjection]);
 
   const value = useMemo(
     () => ({
@@ -215,9 +245,19 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
       status,
       error,
       hostAvailable: Boolean(assetBridge),
+      hostSnapshotReady,
+      reloadFromHost,
       refreshFromHost,
     }),
-    [assetBridge, error, refreshFromHost, snapshot, status],
+    [
+      assetBridge,
+      error,
+      hostSnapshotReady,
+      refreshFromHost,
+      reloadFromHost,
+      snapshot,
+      status,
+    ],
   );
 
   return (

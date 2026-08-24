@@ -1,6 +1,6 @@
 use shadowstudio_domain_kernel::{
-    AssetDescriptor, AssetSourceId, ContextDigest, OrganizationProposal, ProjectId, ProposalId,
-    Revision,
+    ApprovalEvidence, AssetDescriptor, AssetSourceId, ContextDigest, OrganizationProposal,
+    ProjectId, ProposalId, Revision, VirtualCollectionId, VirtualCollectionProposal,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -119,6 +119,9 @@ pub struct OrganizationProposalState {
     proposal_id: ProposalId,
     context_digest: ContextDigest,
     status: OrganizationProposalStatus,
+    proposed_revision: Option<Revision>,
+    confirmed_revision: Option<Revision>,
+    approval: Option<ApprovalEvidence>,
 }
 
 impl OrganizationProposalState {
@@ -133,6 +136,29 @@ impl OrganizationProposalState {
             proposal_id,
             context_digest,
             status,
+            proposed_revision: None,
+            confirmed_revision: None,
+            approval: None,
+        }
+    }
+
+    pub fn persisted(
+        project_id: ProjectId,
+        proposal_id: ProposalId,
+        context_digest: ContextDigest,
+        status: OrganizationProposalStatus,
+        proposed_revision: Revision,
+        confirmed_revision: Option<Revision>,
+        approval: Option<ApprovalEvidence>,
+    ) -> Self {
+        Self {
+            project_id,
+            proposal_id,
+            context_digest,
+            status,
+            proposed_revision: Some(proposed_revision),
+            confirmed_revision,
+            approval,
         }
     }
 
@@ -150,6 +176,59 @@ impl OrganizationProposalState {
 
     pub const fn status(&self) -> OrganizationProposalStatus {
         self.status
+    }
+
+    pub const fn proposed_revision(&self) -> Option<Revision> {
+        self.proposed_revision
+    }
+
+    pub const fn confirmed_revision(&self) -> Option<Revision> {
+        self.confirmed_revision
+    }
+
+    pub fn approval(&self) -> Option<&ApprovalEvidence> {
+        self.approval.as_ref()
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VirtualCollectionProjection {
+    proposal_id: ProposalId,
+    collection: VirtualCollectionProposal,
+    materialized_revision: Revision,
+}
+
+impl VirtualCollectionProjection {
+    pub fn new(
+        proposal_id: ProposalId,
+        collection: VirtualCollectionProposal,
+        materialized_revision: Revision,
+    ) -> Self {
+        Self {
+            proposal_id,
+            collection,
+            materialized_revision,
+        }
+    }
+
+    pub fn proposal_id(&self) -> &ProposalId {
+        &self.proposal_id
+    }
+
+    pub fn collection_id(&self) -> &VirtualCollectionId {
+        self.collection.collection_id()
+    }
+
+    pub fn label(&self) -> &str {
+        self.collection.label()
+    }
+
+    pub fn asset_ids(&self) -> &[shadowstudio_domain_kernel::AssetId] {
+        self.collection.asset_ids()
+    }
+
+    pub const fn materialized_revision(&self) -> Revision {
+        self.materialized_revision
     }
 }
 
@@ -182,6 +261,15 @@ pub trait OrganizationProposalQuery {
         project_id: &ProjectId,
         proposal_id: &ProposalId,
     ) -> Result<Option<OrganizationProposalState>, Self::Error>;
+}
+
+pub trait VirtualCollectionProjectionQuery {
+    type Error;
+
+    fn confirmed_virtual_collections(
+        &self,
+        project_id: &ProjectId,
+    ) -> Result<Vec<VirtualCollectionProjection>, Self::Error>;
 }
 
 pub trait AssetOrganizationAgent {

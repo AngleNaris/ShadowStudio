@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0RJJPQ7GG0M4QDV6E5KA2ZX"
+  },
+  "revision": 8,
+  "status": "passed",
+  "requirementsDigest": "sha256:f7b5bb80f09f21442b4ced7cd994d3aea167c6639c7dfca540c0700e85950d5b",
+  "planVersion": 3,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0RNDEQ9R0Q3ZRWMF9X0XYT1",
+      "criterionId": "01M0RK727ERZY2TAC4E0C52AEN",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RNDEQ9FJS5N1NQYJGDKQGN",
+        "status": "passed",
+        "summary": "SQLite Journal tests reopen the database and recover the complete Pending proposal, ordered collection membership, proposal revision and matching context digest from durable storage.",
+        "command": "cargo test --workspace --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:16:02.662Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0RNDEQ98N10XP59BP3MENJS",
+      "criterionId": "01M0RK727FVD14SMX8DZW1N266",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RNDEQ9Z3XDTZFHGBPBJ432",
+        "status": "passed",
+        "summary": "The focused Tauri test proposes, reconstructs HostCore, confirms the recovered Pending proposal, reconstructs HostCore again, and reads back Confirmed state with complete approval metadata and collection membership.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:16:02.662Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0RNDEQ9Q0XVE3JVDNHGY5MW",
+      "criterionId": "01M0RK727GR00A20ZCP701B3P5",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RNDEQAMQ818S5PW7F8C664",
+        "status": "passed",
+        "summary": "Journal boundary tests prove confirmation, project revision, proposal status and collection Projection commit in one immediate transaction; a collection-id conflict rolls every write back.",
+        "command": "cargo test --workspace --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:16:02.662Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0RNDEQ9Y1PHRAPKX43BA6G6",
+      "criterionId": "01M0RK727HFW409T94YE5DZZ7N",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RNDEQAFF58NAAXCKZMHZGH",
+        "status": "passed",
+        "summary": "Rust tests require the parent proposal to be CONFIRMED before collections enter Projection and verify defaultUserBins plus AssetView.bins membership; Pending rows remain invisible.",
+        "command": "cargo test --workspace --locked; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:16:02.662Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0RNDEQ9Z18NMP41KZGPR8ZG",
+      "criterionId": "01M0RK727J9ZSKXTYTACDJ07BK",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RNDEQAX4K93BYF8GQ21JKP",
+        "status": "passed",
+        "summary": "Playwright proves explicit confirmation triggers real Projection readback, host collections survive local manual bins and degraded/loading states, stale reads cannot regress revision, and failed readback remains retryable without duplicate confirmation.",
+        "command": "npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:16:02.662Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0RNDEQ9XK4FDP3YY77R1FM1",
+      "criterionId": "01M0RK727K1B5BR8C0XEDQHSYK",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RNDEQAS1PQJN15T6XWMXBS",
+        "status": "passed",
+        "summary": "Workspace and Tauri fmt/test/clippy, client typecheck/build/Playwright, core dependency verification, strict Gate D, verify:all and git diff checks pass; frozen contract and Pi protocol surfaces have no diff.",
+        "command": "cargo fmt --all -- --check; cargo test --workspace --locked; cargo clippy --workspace --all-targets --locked -- -D warnings; npm run typecheck:client; npm run build:client; npm run verify:client:browser; npm run verify:core; node scripts/verify-gate-d-readiness.mjs --require-ready; npm run verify:all; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:16:02.662Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-7",
+      "legacyId": "AC-7",
+      "checkId": "01M0RNDEQ93QFVR9ZYAHVCC4R3",
+      "criterionId": "01M0RK727MVG31PCAQ7FB0N6PA",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "01M0RNDEQA4P2E26NPANAX4G6G",
+        "status": "passed",
+        "summary": "The focused host test verifies task-owned source bytes remain unchanged and removes temporary media and SQLite data; final PID and port checks show owned Playwright, Vite and Pi processes exited and port 18768 is free.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked; Get-Process -Id <recorded-owned-pids>; Get-NetTCPConnection -State Listen -LocalPort 18768",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:16:02.662Z"
+      },
+      "manual": {
+        "evidenceId": "01M0RNDEQAH7FQ4KWK32YQWQ95",
+        "status": "passed",
+        "summary": "繁星明确确认提交当前更改并继续后续步骤；本轮按该授权完成 Stage 4 收口、提交且不推送。",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-24T01:16:02.662Z"
+      }
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:4130e16bbd796eef1e7f89d54e778703cca7e1c3db5078a73c7e628f9d00561d",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-24T01:16:02.662Z"
+}
