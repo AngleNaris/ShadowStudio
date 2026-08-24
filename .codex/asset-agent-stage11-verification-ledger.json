@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0SGDPQ8ESQ1HV952EFNX9KF"
+  },
+  "revision": 4,
+  "status": "passed",
+  "requirementsDigest": "sha256:66cf2677f52f5bc8fd8fda0ac8bfb299b8471025cd1edbc8d2a5423477ed0a1d",
+  "planVersion": 2,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0SKQ1TD4BS8E9G72D80DQS4",
+      "criterionId": "01M0SH56X1NJ1P42PNP4FV2SVD",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0SKQ1TGKMDWE87GJGJ3PDFY",
+        "status": "passed",
+        "summary": "Bundled SQLite FTS5 setup, legacy transaction backfill, trigger synchronization and repeat-open preservation passed in Journal and Host tests.",
+        "command": "cargo test --workspace --locked; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T10:04:14.082Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0SKQ1TGHVNAVZVZKHEKZXYA",
+      "criterionId": "01M0SH56X24B4PZD9CW37KF4SQ",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0SKQ1TGZF6G1VBT5GZ3PB7B",
+        "status": "passed",
+        "summary": "English, Chinese, mixed-case and punctuation queries passed without MATCH syntax errors; non-tokenizable and unavailable FTS paths return explicit stable LIKE fallback reasons.",
+        "command": "cargo test --workspace --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T10:04:14.082Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0SKQ1TG4DJE1A1YQK77GJ65",
+      "criterionId": "01M0SH56X3N6TXSBH80DEMWPE2",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0SKQ1TGRPSNYDTGANEGP3RC",
+        "status": "passed",
+        "summary": "Kind, availability and media-status filters plus relevance, name-ascending and duration-descending sorts passed with Asset ID tie-breaks and reproducible context digests.",
+        "command": "cargo test --workspace --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T10:04:14.082Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0SKQ1TG9JFQPTBGTWH9WHWK",
+      "criterionId": "01M0SH56X422TY9SQH17DH4Z52",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0SKQ1TGP8MCP5GMAT9S7YDE",
+        "status": "passed",
+        "summary": "Tauri and TypeScript bridge tests prove canonical query, filters, sort and limit forwarding plus mode, degradation, applied filters, per-result reasons and proposal query reuse.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked; npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T10:04:14.082Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0SKQ1TGTFVJB01TBAKM8BV6",
+      "criterionId": "01M0SH56X5DWZHE62KH60QTRT5",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "01M0SKQ1TG71KYAWTARCVNJQY1",
+        "status": "passed",
+        "summary": "Playwright verifies real mode and degradation feedback, empty-result suppression of Pi and proposals, and the existing confirmation and Projection readback path.",
+        "command": "npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T10:04:14.082Z"
+      },
+      "manual": {
+        "evidenceId": "01M0SKQ1TGNCVHC7V7N8B9QCWX",
+        "status": "passed",
+        "summary": "The live preview was checked after Host and React wiring: AgentPanel search diagnostics render completely and the workstation remains usable.",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-24T10:04:14.082Z"
+      }
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0SKQ1TGRNWX99954J72HEGJ",
+      "criterionId": "01M0SH56X6YTS5FT65MSBZJH9F",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0SKQ1TG6QMN3AP8TZQQY7ZS",
+        "status": "passed",
+        "summary": "Workspace and Tauri tests, clippy and release build, 18 Playwright tests, verify:all, strict Gate D and diff checks passed; preview PID 37980 remains on 18767 and 18768 is free.",
+        "command": "cargo test --workspace --locked; cargo clippy --workspace --all-targets --all-features -- -D warnings; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked; cargo clippy --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --all-targets --all-features --locked -- -D warnings; cargo build --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --release --locked; npm run verify:client:browser; npm run verify:all; npm run verify:gate-d:readiness -- --require-ready; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T10:04:14.082Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:37e3225d1e373d8db1cb7c8cb91cfb149fbafa01ac7a05654a7430511665ca16",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-24T10:04:14.082Z"
+}

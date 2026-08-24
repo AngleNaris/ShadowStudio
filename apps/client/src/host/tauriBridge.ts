@@ -4,8 +4,33 @@ export interface AssetRefreshRequest {
 
 export interface AssetSearchRequest {
   query: string;
+  assetKinds?: AssetKindFilter[];
+  availabilities?: AssetAvailabilityFilter[];
+  mediaStatuses?: AssetMediaStatusFilter[];
+  sort?: AssetSearchSort;
   limit?: number;
 }
+
+export type AssetKindFilter =
+  | 'VIDEO'
+  | 'AUDIO'
+  | 'IMAGE'
+  | 'DOCUMENT'
+  | 'OTHER';
+export type AssetAvailabilityFilter = 'ONLINE' | 'OFFLINE';
+export type AssetMediaStatusFilter =
+  | 'PENDING'
+  | 'READY'
+  | 'FAILED'
+  | 'NOT_APPLICABLE';
+export type AssetSearchSort =
+  | 'RELEVANCE'
+  | 'NAME_ASCENDING'
+  | 'DURATION_DESCENDING';
+export type AssetSearchMode = 'PROJECTION_SCAN' | 'FTS5' | 'LIKE_FALLBACK';
+export type AssetSearchDegradation =
+  | 'FTS5_UNAVAILABLE'
+  | 'QUERY_NOT_TOKENIZABLE';
 
 export interface AssetThumbnailView {
   mimeType: 'image/webp';
@@ -14,6 +39,10 @@ export interface AssetThumbnailView {
 
 export interface OrganizationProposalRequest {
   query: string;
+  assetKinds?: AssetKindFilter[];
+  availabilities?: AssetAvailabilityFilter[];
+  mediaStatuses?: AssetMediaStatusFilter[];
+  sort?: AssetSearchSort;
   limit?: number;
   expectedRevision: number;
   contextDigest: string;
@@ -34,7 +63,12 @@ export interface OrganizationCollectionView {
 export interface AssetSearchMatchView {
   assetId: string;
   displayName: string;
-  reasonCodes: ['DISPLAY_NAME_MATCH'];
+  reasonCodes: (
+    | 'DISPLAY_NAME_FTS'
+    | 'DISPLAY_NAME_SUBSTRING_FALLBACK'
+    | 'DISPLAY_NAME_SUBSTRING'
+    | 'PROJECTION_SCAN'
+  )[];
   evidenceRefs: string[];
 }
 
@@ -43,6 +77,14 @@ export interface AssetSearchView {
   status: 'MATCHED' | 'EMPTY';
   revision: number;
   contextDigest: string;
+  mode: AssetSearchMode;
+  degradation: AssetSearchDegradation | null;
+  appliedFilters: {
+    assetKinds: AssetKindFilter[];
+    availabilities: AssetAvailabilityFilter[];
+    mediaStatuses: AssetMediaStatusFilter[];
+  };
+  sort: AssetSearchSort;
   matches: AssetSearchMatchView[];
 }
 
@@ -142,11 +184,19 @@ export function installTauriHostBridge() {
         search: (request: AssetSearchRequest) =>
           invoke<AssetSearchView>('asset_search', {
             query: request.query,
+            assetKinds: request.assetKinds ?? [],
+            availabilities: request.availabilities ?? [],
+            mediaStatuses: request.mediaStatuses ?? [],
+            sort: request.sort ?? 'RELEVANCE',
             limit: request.limit ?? 200,
           }),
         propose: (request: OrganizationProposalRequest) =>
           invoke<OrganizationProposalView>('asset_organization_propose', {
             query: request.query,
+            assetKinds: request.assetKinds ?? [],
+            availabilities: request.availabilities ?? [],
+            mediaStatuses: request.mediaStatuses ?? [],
+            sort: request.sort ?? 'RELEVANCE',
             limit: request.limit ?? 200,
             expectedRevision: request.expectedRevision,
             contextDigest: request.contextDigest,

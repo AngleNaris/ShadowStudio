@@ -371,3 +371,33 @@ Date: 2026-08-24
   assets. Absolute paths, raw stderr and low-level IO errors do not cross IPC.
 - Test port `18768` is free. The live preview remains intentionally available on
   `127.0.0.1:18767`, PID `37980`, for ongoing review.
+
+## Asset Agent Stage 11
+
+Date: 2026-08-24
+
+- Evidence: `docs/verification/EV-PA0-13-001.md`.
+- Task: `local:01M0SGDPQ8ESQ1HV952EFNX9KF`.
+- SQLite now maintains an idempotent FTS5 filename index with transactional
+  legacy backfill and INSERT, UPDATE and DELETE trigger synchronization.
+- Controlled Unicode prefix MATCH and escaped LIKE substring supplementation
+  support English, Chinese, mixed-case and punctuation queries while exposing
+  explicit `FTS5_UNAVAILABLE` and `QUERY_NOT_TOKENIZABLE` degradation.
+- AssetKind, availability and media-status filters compose with relevance, name
+  ascending and duration descending stable sorting; Asset ID is the final
+  tie-break and the complete query configuration enters the context digest.
+- Tauri, TypeScript and AgentPanel now expose mode, degradation, applied filters
+  and per-result reason codes, and proposals reuse the Host-issued canonical
+  query configuration.
+- Rust workspace: 47 tests passed. Journal boundary: 10 tests passed. App core:
+  18 tests passed. Focused Tauri host: 10 tests passed. Playwright: 18 tests
+  passed.
+- Workspace and Tauri clippy, Tauri release build, `verify:all`, strict Gate D
+  and `git diff --check` passed.
+- Strict Gate D remains `READY / FROZEN`, D1-D10 passed, 0 blockers. Frozen
+  contracts, baselines, generated bindings, Pi protocol, Adobe surfaces and
+  `MediaWorkspace.tsx` have no Stage 11 diff.
+- Embeddings, a vector database, LLM reranking, people/event indexing and the
+  full MediaWorkspace Host filter controls remain later stages.
+- Test port `18768` is free. The live preview remains intentionally available on
+  `127.0.0.1:18767`, PID `37980`, for ongoing review.

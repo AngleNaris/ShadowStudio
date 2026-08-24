@@ -232,6 +232,15 @@ pub enum AssetQuery {
         text: String,
         limit: usize,
     },
+    CompileConfiguredContext {
+        project_id: ProjectId,
+        text: String,
+        asset_kinds: Vec<shadowstudio_domain_kernel::AssetKind>,
+        availabilities: Vec<AssetAvailability>,
+        media_statuses: Vec<String>,
+        sort: String,
+        limit: usize,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -243,42 +252,70 @@ pub fn execute_asset_query<Q: AssetProjectionQuery>(
     projection: &Q,
     query: AssetQuery,
 ) -> Result<AssetQueryResult, AssetQueryError<Q::Error>> {
-    match query {
+    let (project_id, search_query) = match query {
         AssetQuery::CompileContext {
             project_id,
             text,
             limit,
+        } => (project_id, AssetSearchQuery::new(text, limit)),
+        AssetQuery::CompileConfiguredContext {
+            project_id,
+            text,
+            asset_kinds,
+            availabilities,
+            media_statuses,
+            sort,
+            limit,
         } => {
-            if text.trim().is_empty() {
-                return Err(AssetQueryError::EmptySearchText);
+            if !matches!(
+                sort.as_str(),
+                "RELEVANCE" | "NAME_ASCENDING" | "DURATION_DESCENDING"
+            ) {
+                return Err(AssetQueryError::InvalidSort(sort));
             }
-            if text.trim() != text {
-                return Err(AssetQueryError::SearchTextWhitespace);
+            if let Some(status) = media_statuses.iter().find(|status| {
+                !matches!(
+                    status.as_str(),
+                    "PENDING" | "READY" | "FAILED" | "NOT_APPLICABLE"
+                )
+            }) {
+                return Err(AssetQueryError::InvalidMediaStatus(status.clone()));
             }
-            if limit == 0 || limit > MAX_ASSET_CONTEXT_ITEMS {
-                return Err(AssetQueryError::InvalidLimit(limit));
-            }
-            let search_query = AssetSearchQuery::new(text, limit);
-            let projection_slice = projection
-                .search_assets(&project_id, &search_query)
-                .map_err(AssetQueryError::Projection)?;
-            if projection_slice.assets().len() > limit {
-                return Err(AssetQueryError::ProjectionLimitExceeded {
-                    limit,
-                    actual: projection_slice.assets().len(),
-                });
-            }
-            let projection_revision = projection_slice.revision();
-            let context_digest = projection_slice.context_digest().clone();
-            Ok(AssetQueryResult::Context(AssetContextPackage::new(
+            (
                 project_id,
-                search_query,
-                projection_revision,
-                context_digest,
-                projection_slice.into_assets(),
-            )))
+                AssetSearchQuery::configured(
+                    text,
+                    asset_kinds,
+                    availabilities,
+                    media_statuses,
+                    sort,
+                    limit,
+                ),
+            )
         }
+    };
+    if search_query.text().trim().is_empty() {
+        return Err(AssetQueryError::EmptySearchText);
     }
+    if search_query.text().trim() != search_query.text() {
+        return Err(AssetQueryError::SearchTextWhitespace);
+    }
+    if search_query.limit() == 0 || search_query.limit() > MAX_ASSET_CONTEXT_ITEMS {
+        return Err(AssetQueryError::InvalidLimit(search_query.limit()));
+    }
+    let limit = search_query.limit();
+    let projection_slice = projection
+        .search_assets(&project_id, &search_query)
+        .map_err(AssetQueryError::Projection)?;
+    if projection_slice.assets().len() > limit {
+        return Err(AssetQueryError::ProjectionLimitExceeded {
+            limit,
+            actual: projection_slice.assets().len(),
+        });
+    }
+    Ok(AssetQueryResult::Context(
+        AssetContextPackage::from_projection(project_id, search_query, projection_slice),
+    ))
 }
 
 pub fn request_organization_proposal<A: AssetOrganizationAgent>(
@@ -403,6 +440,8 @@ pub enum AssetQueryError<E> {
     EmptySearchText,
     SearchTextWhitespace,
     InvalidLimit(usize),
+    InvalidSort(String),
+    InvalidMediaStatus(String),
     Projection(E),
     ProjectionLimitExceeded { limit: usize, actual: usize },
 }
@@ -418,6 +457,10 @@ impl<E: Display> Display for AssetQueryError<E> {
                 formatter,
                 "asset context limit {limit} must be between 1 and {MAX_ASSET_CONTEXT_ITEMS}"
             ),
+            Self::InvalidSort(sort) => write!(formatter, "unknown asset search sort {sort}"),
+            Self::InvalidMediaStatus(status) => {
+                write!(formatter, "unknown asset media status filter {status}")
+            }
             Self::Projection(error) => write!(formatter, "asset projection error: {error}"),
             Self::ProjectionLimitExceeded { limit, actual } => write!(
                 formatter,
@@ -804,6 +847,36 @@ mod tests {
                 },
             ),
             Err(AssetQueryError::InvalidLimit(0))
+        );
+        assert_eq!(
+            execute_asset_query(
+                &projection,
+                AssetQuery::CompileConfiguredContext {
+                    project_id: project_id(),
+                    text: "interview".to_owned(),
+                    asset_kinds: Vec::new(),
+                    availabilities: Vec::new(),
+                    media_statuses: Vec::new(),
+                    sort: "UNKNOWN".to_owned(),
+                    limit: 10,
+                },
+            ),
+            Err(AssetQueryError::InvalidSort("UNKNOWN".to_owned()))
+        );
+        assert_eq!(
+            execute_asset_query(
+                &projection,
+                AssetQuery::CompileConfiguredContext {
+                    project_id: project_id(),
+                    text: "interview".to_owned(),
+                    asset_kinds: Vec::new(),
+                    availabilities: Vec::new(),
+                    media_statuses: vec!["UNKNOWN".to_owned()],
+                    sort: "RELEVANCE".to_owned(),
+                    limit: 10,
+                },
+            ),
+            Err(AssetQueryError::InvalidMediaStatus("UNKNOWN".to_owned()))
         );
     }
 

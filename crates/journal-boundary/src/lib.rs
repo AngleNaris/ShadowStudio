@@ -1,4 +1,7 @@
-use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
+use rusqlite::{
+    Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params, params_from_iter,
+    types::Value as SqlValue,
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use shadowstudio_domain_kernel::{
@@ -130,11 +133,12 @@ impl From<DomainError> for SqliteAssetStoreError {
 
 pub struct SqliteAssetStore {
     connection: Connection,
+    fts5_available: bool,
 }
 
 impl SqliteAssetStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteAssetStoreError> {
-        let connection = Connection::open(path)?;
+        let mut connection = Connection::open(path)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
         connection.execute_batch(
@@ -246,7 +250,15 @@ impl SqliteAssetStore {
             ",
         )?;
         ensure_asset_projection_columns(&connection)?;
-        Ok(Self { connection })
+        let fts5_available = initialize_asset_projection_fts(&mut connection);
+        Ok(Self {
+            connection,
+            fts5_available,
+        })
+    }
+
+    pub const fn fts5_available(&self) -> bool {
+        self.fts5_available
     }
 
     pub fn journal_mode(&self) -> Result<String, SqliteAssetStoreError> {
@@ -624,6 +636,60 @@ fn ensure_asset_projection_columns(connection: &Connection) -> Result<(), Sqlite
     Ok(())
 }
 
+fn initialize_asset_projection_fts(connection: &mut Connection) -> bool {
+    let compile_option_enabled = connection
+        .query_row(
+            "SELECT sqlite_compileoption_used('ENABLE_FTS5')",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .map(|value| value == 1)
+        .unwrap_or(false);
+    if !compile_option_enabled {
+        return false;
+    }
+
+    let result = (|| -> Result<(), rusqlite::Error> {
+        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        transaction.execute_batch(
+            "
+            CREATE VIRTUAL TABLE IF NOT EXISTS asset_projection_fts USING fts5(
+                project_id UNINDEXED,
+                asset_id UNINDEXED,
+                display_name,
+                tokenize = 'unicode61 remove_diacritics 2'
+            );
+            CREATE TRIGGER IF NOT EXISTS asset_projection_fts_insert
+            AFTER INSERT ON asset_projection
+            BEGIN
+                INSERT INTO asset_projection_fts(project_id, asset_id, display_name)
+                VALUES (new.project_id, new.asset_id, new.display_name);
+            END;
+            CREATE TRIGGER IF NOT EXISTS asset_projection_fts_delete
+            AFTER DELETE ON asset_projection
+            BEGIN
+                DELETE FROM asset_projection_fts
+                WHERE project_id = old.project_id AND asset_id = old.asset_id;
+            END;
+            CREATE TRIGGER IF NOT EXISTS asset_projection_fts_update
+            AFTER UPDATE OF project_id, asset_id, display_name ON asset_projection
+            BEGIN
+                DELETE FROM asset_projection_fts
+                WHERE project_id = old.project_id AND asset_id = old.asset_id;
+                INSERT INTO asset_projection_fts(project_id, asset_id, display_name)
+                VALUES (new.project_id, new.asset_id, new.display_name);
+            END;
+            DELETE FROM asset_projection_fts;
+            INSERT INTO asset_projection_fts(project_id, asset_id, display_name)
+            SELECT project_id, asset_id, display_name
+            FROM asset_projection;
+            ",
+        )?;
+        transaction.commit()
+    })();
+    result.is_ok()
+}
+
 impl JournalStore for SqliteAssetStore {
     type Error = SqliteAssetStoreError;
 
@@ -744,38 +810,160 @@ impl AssetProjectionQuery for SqliteAssetStore {
         query: &AssetSearchQuery,
     ) -> Result<AssetProjectionSlice, Self::Error> {
         let revision = self.current_revision(project_id)?;
-        let pattern = format!("%{}%", escape_like(query.text()));
-        let mut statement = self.connection.prepare(
+        let fts_expression = fts_query_expression(query.text());
+        let (search_mode, degradation) = if query.text().is_empty() {
+            ("PROJECTION_SCAN", None)
+        } else if self.fts5_available {
+            if fts_expression.is_some() {
+                ("FTS5", None)
+            } else {
+                ("LIKE_FALLBACK", Some("QUERY_NOT_TOKENIZABLE"))
+            }
+        } else {
+            ("LIKE_FALLBACK", Some("FTS5_UNAVAILABLE"))
+        };
+
+        let use_fts = search_mode == "FTS5";
+        let mut values = Vec::<SqlValue>::new();
+        let mut sql = String::new();
+        if use_fts {
+            sql.push_str(
+                "
+                WITH fts_matches AS (
+                    SELECT
+                        project_id,
+                        asset_id,
+                        bm25(asset_projection_fts, 0.0, 0.0, 1.0) AS fts_rank
+                    FROM asset_projection_fts
+                    WHERE asset_projection_fts MATCH ?
+                      AND project_id = ?
+                )
+                ",
+            );
+            values.push(SqlValue::Text(
+                fts_expression.expect("FTS mode requires a query expression"),
+            ));
+            values.push(SqlValue::Text(project_id.as_str().to_owned()));
+        }
+        sql.push_str(
             "
             SELECT
-                asset_id, source_id, display_name, kind, duration_us, availability,
-                source_relative_path, file_size_bytes, modified_unix_ms, media_status,
-                media_error_code, pixel_width, pixel_height, audio_sample_rate_hz,
-                thumbnail_key
-            FROM asset_projection
-            WHERE project_id = ?1
-              AND display_name LIKE ?2 ESCAPE '\\' COLLATE NOCASE
-            ORDER BY
-              CASE availability WHEN 'ONLINE' THEN 0 ELSE 1 END,
-              display_name COLLATE NOCASE,
-              asset_id
-            LIMIT ?3
+                a.asset_id, a.source_id, a.display_name, a.kind, a.duration_us, a.availability,
+                a.source_relative_path, a.file_size_bytes, a.modified_unix_ms, a.media_status,
+                a.media_error_code, a.pixel_width, a.pixel_height, a.audio_sample_rate_hz,
+                a.thumbnail_key,
             ",
-        )?;
-        let rows = statement.query_map(
-            params![
-                project_id.as_str(),
-                pattern,
-                to_i64(query.limit() as u64, "query limit")?
-            ],
-            read_asset_projection_row,
-        )?;
-        let mut assets = Vec::new();
-        for row in rows {
-            assets.push(decode_asset_projection_row(row?)?);
+        );
+        if use_fts {
+            sql.push_str(" CASE WHEN f.asset_id IS NULL THEN 0 ELSE 1 END AS fts_hit ");
+        } else {
+            sql.push_str(" 0 AS fts_hit ");
         }
-        let digest = projection_digest(project_id, revision, &assets)?;
-        Ok(AssetProjectionSlice::new(revision, digest, assets))
+        sql.push_str(" FROM asset_projection a ");
+        if use_fts {
+            sql.push_str(
+                "
+                LEFT JOIN fts_matches f
+                  ON f.project_id = a.project_id AND f.asset_id = a.asset_id
+                ",
+            );
+        }
+        sql.push_str(" WHERE a.project_id = ?");
+        values.push(SqlValue::Text(project_id.as_str().to_owned()));
+        if !query.text().is_empty() {
+            let pattern = format!("%{}%", escape_like(query.text()));
+            if use_fts {
+                sql.push_str(
+                    " AND (f.asset_id IS NOT NULL OR a.display_name LIKE ? ESCAPE '\\' COLLATE NOCASE)",
+                );
+            } else {
+                sql.push_str(" AND a.display_name LIKE ? ESCAPE '\\' COLLATE NOCASE");
+            }
+            values.push(SqlValue::Text(pattern));
+        }
+        append_search_filter(
+            &mut sql,
+            &mut values,
+            "a.kind",
+            query
+                .asset_kinds()
+                .iter()
+                .map(|kind| asset_kind_wire(*kind)),
+        );
+        append_search_filter(
+            &mut sql,
+            &mut values,
+            "a.availability",
+            query
+                .availabilities()
+                .iter()
+                .map(|availability| availability_wire(*availability)),
+        );
+        append_search_filter(
+            &mut sql,
+            &mut values,
+            "a.media_status",
+            query.media_statuses().iter().map(String::as_str),
+        );
+        sql.push_str(" ORDER BY ");
+        match query.sort() {
+            "RELEVANCE" if use_fts => sql.push_str(
+                "CASE WHEN f.asset_id IS NULL THEN 1 ELSE 0 END, f.fts_rank,
+                 CASE a.availability WHEN 'ONLINE' THEN 0 ELSE 1 END,
+                 a.display_name COLLATE NOCASE, a.asset_id",
+            ),
+            "RELEVANCE" => sql.push_str(
+                "CASE a.availability WHEN 'ONLINE' THEN 0 ELSE 1 END,
+                 a.display_name COLLATE NOCASE, a.asset_id",
+            ),
+            "NAME_ASCENDING" => sql.push_str("a.display_name COLLATE NOCASE, a.asset_id"),
+            "DURATION_DESCENDING" => sql.push_str(
+                "CASE WHEN a.duration_us IS NULL THEN 1 ELSE 0 END,
+                 a.duration_us DESC, a.display_name COLLATE NOCASE, a.asset_id",
+            ),
+            _ => sql.push_str(
+                "CASE a.availability WHEN 'ONLINE' THEN 0 ELSE 1 END,
+                 a.display_name COLLATE NOCASE, a.asset_id",
+            ),
+        }
+        sql.push_str(" LIMIT ?");
+        values.push(SqlValue::Integer(to_i64(
+            query.limit() as u64,
+            "query limit",
+        )?));
+
+        let mut statement = self.connection.prepare(&sql)?;
+        let rows = statement.query_map(params_from_iter(values), |row| {
+            Ok((read_asset_projection_row(row)?, row.get::<_, i64>(15)? == 1))
+        })?;
+        let mut assets = Vec::new();
+        let mut match_reason_codes = Vec::new();
+        for row in rows {
+            let (record, fts_hit) = row?;
+            assets.push(decode_asset_projection_row(record)?);
+            match_reason_codes.push(vec![match search_mode {
+                "PROJECTION_SCAN" => "PROJECTION_SCAN".to_owned(),
+                "FTS5" if fts_hit => "DISPLAY_NAME_FTS".to_owned(),
+                "FTS5" => "DISPLAY_NAME_SUBSTRING_FALLBACK".to_owned(),
+                _ => "DISPLAY_NAME_SUBSTRING".to_owned(),
+            }]);
+        }
+        let digest = projection_digest(
+            project_id,
+            revision,
+            query,
+            search_mode,
+            degradation,
+            &assets,
+        )?;
+        Ok(AssetProjectionSlice::with_execution(
+            revision,
+            digest,
+            assets,
+            search_mode.to_owned(),
+            degradation.map(str::to_owned),
+            match_reason_codes,
+        ))
     }
 }
 
@@ -1094,12 +1282,34 @@ fn asset_json(asset: &AssetDescriptor) -> Result<Value, SqliteAssetStoreError> {
 fn projection_digest(
     project_id: &ProjectId,
     revision: Revision,
+    query: &AssetSearchQuery,
+    search_mode: &str,
+    degradation: Option<&str>,
     assets: &[AssetDescriptor],
 ) -> Result<ContextDigest, SqliteAssetStoreError> {
     let mut digest = Sha256::new();
     digest.update(project_id.as_str().as_bytes());
     digest.update([0]);
     digest.update(revision.value().to_le_bytes());
+    digest.update([0]);
+    digest.update(query.text().as_bytes());
+    digest.update(query.sort().as_bytes());
+    digest.update((query.limit() as u64).to_le_bytes());
+    for kind in query.asset_kinds() {
+        digest.update([asset_kind_code(*kind)]);
+    }
+    digest.update([0]);
+    for availability in query.availabilities() {
+        digest.update([availability_code(*availability)]);
+    }
+    digest.update([0]);
+    for status in query.media_statuses() {
+        digest.update(status.as_bytes());
+        digest.update([0]);
+    }
+    digest.update(search_mode.as_bytes());
+    digest.update([0]);
+    digest.update(degradation.unwrap_or_default().as_bytes());
     for asset in assets {
         digest.update([0]);
         digest.update(asset.asset_id().as_str().as_bytes());
@@ -1206,6 +1416,54 @@ fn availability_code(availability: AssetAvailability) -> u8 {
     }
 }
 
+fn append_search_filter<'a>(
+    sql: &mut String,
+    values: &mut Vec<SqlValue>,
+    column: &str,
+    filters: impl Iterator<Item = &'a str>,
+) {
+    let filters = filters.collect::<Vec<_>>();
+    if filters.is_empty() {
+        return;
+    }
+    sql.push_str(" AND ");
+    sql.push_str(column);
+    sql.push_str(" IN (");
+    for (index, filter) in filters.iter().enumerate() {
+        if index > 0 {
+            sql.push_str(", ");
+        }
+        sql.push('?');
+        values.push(SqlValue::Text((*filter).to_owned()));
+    }
+    sql.push(')');
+}
+
+fn fts_query_expression(value: &str) -> Option<String> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    for character in value.chars() {
+        if character.is_alphanumeric() {
+            current.push(character);
+        } else if !current.is_empty() {
+            tokens.push(std::mem::take(&mut current));
+        }
+    }
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+    if tokens.is_empty() {
+        return None;
+    }
+    Some(
+        tokens
+            .into_iter()
+            .map(|token| format!("\"{token}\"*"))
+            .collect::<Vec<_>>()
+            .join(" AND "),
+    )
+}
+
 fn escape_like(value: &str) -> String {
     value
         .replace('\\', "\\\\")
@@ -1297,6 +1555,25 @@ mod tests {
         )
     }
 
+    fn registered_events(
+        project_id: &ProjectId,
+        assets: Vec<AssetDescriptor>,
+        base_revision: Revision,
+        resulting_revision: Revision,
+    ) -> Vec<DomainEvent> {
+        assets
+            .into_iter()
+            .map(|asset| {
+                DomainEvent::Asset(AssetEvent::Registered {
+                    project_id: project_id.clone(),
+                    asset,
+                    base_revision,
+                    resulting_revision,
+                })
+            })
+            .collect()
+    }
+
     #[test]
     fn opening_a_legacy_projection_adds_media_columns_without_losing_assets() {
         let task_dir = temp_dir("legacy-media-migration");
@@ -1329,6 +1606,7 @@ mod tests {
         drop(connection);
 
         let store = SqliteAssetStore::open(&database_path).expect("migrate legacy database");
+        assert!(store.fts5_available(), "bundled SQLite must enable FTS5");
         let columns = store
             .connection
             .prepare("PRAGMA table_info(asset_projection)")
@@ -1360,6 +1638,267 @@ mod tests {
         assert_eq!(asset.display_name(), "legacy.mp4");
         assert_eq!(asset.media_status_code(), "PENDING");
         assert_eq!(asset.source_relative_path(), None);
+        let search = store
+            .search_assets(
+                &ProjectId::parse("legacy-project").expect("project id"),
+                &AssetSearchQuery::new("legacy".to_owned(), 10),
+            )
+            .expect("search migrated FTS projection");
+        assert_eq!(search.search_mode(), "FTS5");
+        assert_eq!(search.assets().len(), 1);
+        drop(store);
+        let reopened = SqliteAssetStore::open(&database_path).expect("reopen migrated database");
+        assert!(reopened.fts5_available());
+        assert_eq!(
+            reopened
+                .search_assets(
+                    &ProjectId::parse("legacy-project").expect("project id"),
+                    &AssetSearchQuery::new("legacy".to_owned(), 10),
+                )
+                .expect("search reopened FTS projection")
+                .assets()
+                .len(),
+            1
+        );
+        drop(reopened);
+        fs::remove_dir_all(task_dir).expect("remove test directory");
+    }
+
+    #[test]
+    fn fts_search_handles_unicode_substrings_punctuation_and_trigger_updates() {
+        let task_dir = temp_dir("fts-unicode");
+        let database_path = task_dir.join("project.sqlite3");
+        let project_id = ProjectId::parse("project-fts").expect("project id");
+        let source_id = AssetSourceId::parse("source-fts").expect("source id");
+        let initial_assets = vec![
+            AssetDescriptor::new(
+                AssetId::parse("asset-cn").expect("asset id"),
+                source_id.clone(),
+                "A001_人物采访.mp4",
+                AssetKind::Video,
+                Some(10_000_000),
+            )
+            .expect("asset"),
+            AssetDescriptor::new(
+                AssetId::parse("asset-percent").expect("asset id"),
+                source_id.clone(),
+                "take_100%_final.mov",
+                AssetKind::Video,
+                Some(20_000_000),
+            )
+            .expect("asset"),
+        ];
+        let mut store = SqliteAssetStore::open(&database_path).expect("open store");
+        assert!(store.fts5_available());
+        store
+            .append(
+                &project_id,
+                Revision::INITIAL,
+                &registered_events(
+                    &project_id,
+                    initial_assets,
+                    Revision::INITIAL,
+                    Revision::new(1),
+                ),
+            )
+            .expect("register assets");
+
+        let chinese = store
+            .search_assets(&project_id, &AssetSearchQuery::new("采访".to_owned(), 10))
+            .expect("search Chinese substring");
+        assert_eq!(chinese.search_mode(), "FTS5");
+        assert_eq!(chinese.assets()[0].asset_id().as_str(), "asset-cn");
+        assert_eq!(
+            chinese.match_reason_codes()[0],
+            ["DISPLAY_NAME_SUBSTRING_FALLBACK"]
+        );
+
+        let punctuation = store
+            .search_assets(&project_id, &AssetSearchQuery::new("%".to_owned(), 10))
+            .expect("search literal punctuation");
+        assert_eq!(punctuation.search_mode(), "LIKE_FALLBACK");
+        assert_eq!(punctuation.degradation(), Some("QUERY_NOT_TOKENIZABLE"));
+        assert_eq!(punctuation.assets()[0].asset_id().as_str(), "asset-percent");
+
+        let renamed = AssetDescriptor::new(
+            AssetId::parse("asset-cn").expect("asset id"),
+            source_id,
+            "B002_采访更新.mp4",
+            AssetKind::Video,
+            Some(10_000_000),
+        )
+        .expect("renamed asset");
+        store
+            .append(
+                &project_id,
+                Revision::new(1),
+                &registered_events(
+                    &project_id,
+                    vec![renamed],
+                    Revision::new(1),
+                    Revision::new(2),
+                ),
+            )
+            .expect("update asset");
+        assert!(
+            store
+                .search_assets(&project_id, &AssetSearchQuery::new("人物".to_owned(), 10),)
+                .expect("search old name")
+                .assets()
+                .is_empty()
+        );
+        assert_eq!(
+            store
+                .search_assets(&project_id, &AssetSearchQuery::new("更新".to_owned(), 10),)
+                .expect("search updated name")
+                .assets()[0]
+                .asset_id()
+                .as_str(),
+            "asset-cn"
+        );
+
+        drop(store);
+        fs::remove_dir_all(task_dir).expect("remove test directory");
+    }
+
+    #[test]
+    fn metadata_filters_sorts_and_query_digest_are_deterministic() {
+        let task_dir = temp_dir("search-filters");
+        let database_path = task_dir.join("project.sqlite3");
+        let project_id = ProjectId::parse("project-filters").expect("project id");
+        let source_id = AssetSourceId::parse("source-filters").expect("source id");
+        let assets = vec![
+            AssetDescriptor::new(
+                AssetId::parse("asset-a").expect("asset id"),
+                source_id.clone(),
+                "clip-same.mp4",
+                AssetKind::Video,
+                Some(10_000_000),
+            )
+            .expect("asset")
+            .with_media_ready(Some(1920), Some(1080), None, None),
+            AssetDescriptor::new(
+                AssetId::parse("asset-b").expect("asset id"),
+                source_id.clone(),
+                "clip-same.wav",
+                AssetKind::Audio,
+                Some(30_000_000),
+            )
+            .expect("asset")
+            .with_media_ready(None, None, Some(48_000), None),
+            AssetDescriptor::new_with_availability(
+                AssetId::parse("asset-c").expect("asset id"),
+                source_id.clone(),
+                "clip-offline.mp4",
+                AssetKind::Video,
+                Some(20_000_000),
+                AssetAvailability::Offline,
+            )
+            .expect("asset")
+            .with_media_failed("MEDIA_PROBE_FAILED")
+            .expect("failed media"),
+            AssetDescriptor::new(
+                AssetId::parse("asset-d").expect("asset id"),
+                source_id,
+                "clip-notes.txt",
+                AssetKind::Document,
+                None,
+            )
+            .expect("asset")
+            .with_media_not_applicable(),
+        ];
+        let mut store = SqliteAssetStore::open(&database_path).expect("open store");
+        store
+            .append(
+                &project_id,
+                Revision::INITIAL,
+                &registered_events(&project_id, assets, Revision::INITIAL, Revision::new(1)),
+            )
+            .expect("register assets");
+
+        let videos = AssetSearchQuery::configured(
+            "clip".to_owned(),
+            vec![AssetKind::Video],
+            Vec::new(),
+            Vec::new(),
+            "NAME_ASCENDING".to_owned(),
+            20,
+        );
+        let video_results = store
+            .search_assets(&project_id, &videos)
+            .expect("filter videos");
+        assert_eq!(
+            video_results
+                .assets()
+                .iter()
+                .map(|asset| asset.asset_id().as_str())
+                .collect::<Vec<_>>(),
+            ["asset-c", "asset-a"]
+        );
+
+        let online_ready = AssetSearchQuery::configured(
+            "clip".to_owned(),
+            Vec::new(),
+            vec![AssetAvailability::Online],
+            vec!["READY".to_owned()],
+            "DURATION_DESCENDING".to_owned(),
+            20,
+        );
+        let first = store
+            .search_assets(&project_id, &online_ready)
+            .expect("filter online ready");
+        let second = store
+            .search_assets(&project_id, &online_ready)
+            .expect("repeat deterministic search");
+        assert_eq!(
+            first
+                .assets()
+                .iter()
+                .map(|asset| asset.asset_id().as_str())
+                .collect::<Vec<_>>(),
+            ["asset-b", "asset-a"]
+        );
+        assert_eq!(first.context_digest(), second.context_digest());
+
+        let name_sorted = AssetSearchQuery::configured(
+            "clip".to_owned(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            "NAME_ASCENDING".to_owned(),
+            20,
+        );
+        assert_ne!(
+            first.context_digest(),
+            store
+                .search_assets(&project_id, &name_sorted)
+                .expect("different sort")
+                .context_digest()
+        );
+
+        store.fts5_available = false;
+        let fallback = store
+            .search_assets(&project_id, &AssetSearchQuery::new("clip".to_owned(), 20))
+            .expect("explicit fallback");
+        assert_eq!(fallback.search_mode(), "LIKE_FALLBACK");
+        assert_eq!(fallback.degradation(), Some("FTS5_UNAVAILABLE"));
+
+        let unknown_status = AssetSearchQuery::configured(
+            "clip".to_owned(),
+            Vec::new(),
+            Vec::new(),
+            vec!["UNKNOWN".to_owned()],
+            "RELEVANCE".to_owned(),
+            20,
+        );
+        assert!(
+            store
+                .search_assets(&project_id, &unknown_status)
+                .expect("unknown status fails closed")
+                .assets()
+                .is_empty()
+        );
+
         drop(store);
         fs::remove_dir_all(task_dir).expect("remove test directory");
     }

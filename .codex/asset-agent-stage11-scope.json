@@ -1,0 +1,33 @@
+{
+  "include": [
+    ".codex/asset-agent-stage11-*.json",
+    ".codex/asset-agent-stage11-*.md",
+    "apps/client/src/components/AgentPanel.tsx",
+    "apps/client/src/host/tauriBridge.ts",
+    "apps/client/tests/client-smoke.spec.ts",
+    "crates/app-core/src/asset.rs",
+    "crates/journal-boundary/src/lib.rs",
+    "crates/ports/src/asset.rs",
+    "docs/verification/EV-PA0-13-001.md",
+    "spikes/desktop-host-tauri/src-tauri/src/lib.rs",
+    "verification.md"
+  ],
+  "exclude": [
+    "contracts/**",
+    "contracts/baselines/**",
+    "contracts/generated/**",
+    "crates/domain-kernel/**",
+    "crates/agent-runtime-adapter-boundary/**",
+    "crates/asset-source-adapter-boundary/**",
+    "services/pi-agent-core/**",
+    "apps/client/src/components/MediaWorkspace.tsx",
+    "docs/adobe/**"
+  ],
+  "modules": [
+    "asset-search-contract",
+    "sqlite-fts5-projection",
+    "deterministic-search-order",
+    "tauri-search-facade",
+    "agent-search-feedback"
+  ]
+}

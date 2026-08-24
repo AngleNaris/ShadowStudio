@@ -581,6 +581,153 @@ test('collection navigation scopes the canvas and clears stale host bins', async
   await expect(broll).toHaveAttribute('data-filtered-out', 'false');
 });
 
+test('Tauri bridge forwards canonical search configuration to search and proposal commands', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const hostWindow = window as Window & {
+      __tauriAssetCalls?: Array<{
+        command: string;
+        args?: Record<string, unknown>;
+      }>;
+      __TAURI__?: {
+        core?: {
+          invoke<T>(
+            command: string,
+            args?: Record<string, unknown>,
+          ): Promise<T>;
+        };
+      };
+    };
+    hostWindow.__tauriAssetCalls = [];
+    hostWindow.__TAURI__ = {
+      core: {
+        invoke: async <T,>(
+          command: string,
+          args?: Record<string, unknown>,
+        ) => {
+          if (command === 'projection_read') {
+            return {
+              schemaVersion: 1,
+              revision: 23,
+              contextDigest: 'host:projection:23',
+              assets: [],
+              bins: [],
+              smartBins: [],
+              defaultUserBins: [],
+              evidence: {},
+              chatHistory: [],
+              initialPositions: {},
+            } as T;
+          }
+          if (
+            command === 'asset_search' ||
+            command === 'asset_organization_propose'
+          ) {
+            hostWindow.__tauriAssetCalls!.push({ command, args });
+          }
+          if (command === 'asset_search') {
+            return {
+              query: '采访',
+              status: 'MATCHED',
+              revision: 23,
+              contextDigest: 'context-bridge-23',
+              mode: 'FTS5',
+              degradation: null,
+              appliedFilters: {
+                assetKinds: ['VIDEO'],
+                availabilities: ['ONLINE'],
+                mediaStatuses: ['READY'],
+              },
+              sort: 'DURATION_DESCENDING',
+              matches: [
+                {
+                  assetId: 'host-1',
+                  displayName: 'HOST_人物采访.mp4',
+                  reasonCodes: ['DISPLAY_NAME_FTS'],
+                  evidenceRefs: [
+                    'projection:23:asset:host-1:display-name',
+                  ],
+                },
+              ],
+            } as T;
+          }
+          if (command === 'asset_organization_propose') {
+            return {
+              proposalId: 'proposal-bridge-23',
+              contextDigest: 'context-bridge-23',
+              physicalFileChanges: false,
+              requiresApproval: true,
+              collections: [],
+            } as T;
+          }
+          throw new Error(`unexpected command: ${command}`);
+        },
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const calls = await page.evaluate(async () => {
+    const assets = window.shadowStudio?.assets;
+    if (!assets?.search) throw new Error('Tauri asset bridge was not installed');
+    const search = await assets.search({
+      query: '采访',
+      assetKinds: ['VIDEO'],
+      availabilities: ['ONLINE'],
+      mediaStatuses: ['READY'],
+      sort: 'DURATION_DESCENDING',
+      limit: 37,
+    });
+    await assets.propose({
+      query: search.query,
+      assetKinds: search.appliedFilters.assetKinds,
+      availabilities: search.appliedFilters.availabilities,
+      mediaStatuses: search.appliedFilters.mediaStatuses,
+      sort: search.sort,
+      limit: 37,
+      expectedRevision: search.revision,
+      contextDigest: search.contextDigest,
+    });
+    return (
+      window as Window & {
+        __tauriAssetCalls?: Array<{
+          command: string;
+          args?: Record<string, unknown>;
+        }>;
+      }
+    ).__tauriAssetCalls;
+  });
+
+  expect(calls).toEqual([
+    {
+      command: 'asset_search',
+      args: {
+        query: '采访',
+        assetKinds: ['VIDEO'],
+        availabilities: ['ONLINE'],
+        mediaStatuses: ['READY'],
+        sort: 'DURATION_DESCENDING',
+        limit: 37,
+      },
+    },
+    {
+      command: 'asset_organization_propose',
+      args: {
+        query: '采访',
+        assetKinds: ['VIDEO'],
+        availabilities: ['ONLINE'],
+        mediaStatuses: ['READY'],
+        sort: 'DURATION_DESCENDING',
+        limit: 37,
+        expectedRevision: 23,
+        contextDigest: 'context-bridge-23',
+      },
+    },
+  ]);
+});
+
 test('Agent proposal requires explicit approval before host confirmation', async ({
   page,
 }) => {
@@ -594,6 +741,10 @@ test('Agent proposal requires explicit approval before host confirmation', async
         order: string[];
         proposalRequest?: {
           query: string;
+          assetKinds: string[];
+          availabilities: string[];
+          mediaStatuses: string[];
+          sort: string;
           expectedRevision: number;
           contextDigest: string;
         };
@@ -715,11 +866,19 @@ test('Agent proposal requires explicit approval before host confirmation', async
             status: 'MATCHED',
             revision: 7,
             contextDigest: 'context-ui-1',
+            mode: 'FTS5',
+            degradation: null,
+            appliedFilters: {
+              assetKinds: ['VIDEO'],
+              availabilities: ['ONLINE'],
+              mediaStatuses: ['READY'],
+            },
+            sort: 'DURATION_DESCENDING',
             matches: [
               {
                 assetId: 'host-1',
                 displayName: 'HOST_人物采访.mp4',
-                reasonCodes: ['DISPLAY_NAME_MATCH'],
+                reasonCodes: ['DISPLAY_NAME_FTS'],
                 evidenceRefs: [
                   'projection:7:asset:host-1:display-name',
                 ],
@@ -727,7 +886,7 @@ test('Agent proposal requires explicit approval before host confirmation', async
               {
                 assetId: 'host-2',
                 displayName: 'HOST_环境空镜.mp4',
-                reasonCodes: ['DISPLAY_NAME_MATCH'],
+                reasonCodes: ['DISPLAY_NAME_SUBSTRING_FALLBACK'],
                 evidenceRefs: [
                   'projection:7:asset:host-2:display-name',
                 ],
@@ -735,16 +894,32 @@ test('Agent proposal requires explicit approval before host confirmation', async
             ],
           };
         },
-        propose: async ({ query, expectedRevision, contextDigest }) => {
+        propose: async ({
+          query,
+          assetKinds,
+          availabilities,
+          mediaStatuses,
+          sort,
+          expectedRevision,
+          contextDigest,
+        }) => {
           hostWindow.__shadowHostCalls!.propose += 1;
           hostWindow.__shadowHostCalls!.order.push('propose');
           hostWindow.__shadowHostCalls!.proposalRequest = {
             query,
+            assetKinds,
+            availabilities,
+            mediaStatuses,
+            sort,
             expectedRevision,
             contextDigest,
           };
           if (
             query !== '按人物整理素材' ||
+            assetKinds.join(',') !== 'VIDEO' ||
+            availabilities.join(',') !== 'ONLINE' ||
+            mediaStatuses.join(',') !== 'READY' ||
+            sort !== 'DURATION_DESCENDING' ||
             expectedRevision !== 7 ||
             contextDigest !== 'context-ui-1'
           ) {
@@ -844,6 +1019,10 @@ test('Agent proposal requires explicit approval before host confirmation', async
                     __shadowHostCalls?: {
                       proposalRequest?: {
                         query: string;
+                        assetKinds: string[];
+                        availabilities: string[];
+                        mediaStatuses: string[];
+                        sort: string;
                         expectedRevision: number;
                         contextDigest: string;
                       };
@@ -861,6 +1040,10 @@ test('Agent proposal requires explicit approval before host confirmation', async
       order: ['search', 'propose'],
       proposalRequest: {
         query: '按人物整理素材',
+        assetKinds: ['VIDEO'],
+        availabilities: ['ONLINE'],
+        mediaStatuses: ['READY'],
+        sort: 'DURATION_DESCENDING',
         expectedRevision: 7,
         contextDigest: 'context-ui-1',
       },
@@ -1050,11 +1233,19 @@ test('confirmed proposal keeps last-good bins and retries failed Projection read
             status: 'MATCHED',
             revision: 7,
             contextDigest: 'context-ui-retry',
+            mode: 'FTS5',
+            degradation: null,
+            appliedFilters: {
+              assetKinds: [],
+              availabilities: [],
+              mediaStatuses: [],
+            },
+            sort: 'RELEVANCE',
             matches: [
               {
                 assetId: 'host-1',
                 displayName: 'HOST_人物采访.mp4',
-                reasonCodes: ['DISPLAY_NAME_MATCH'],
+                reasonCodes: ['DISPLAY_NAME_FTS'],
                 evidenceRefs: [
                   'projection:7:asset:host-1:display-name',
                 ],
@@ -1173,6 +1364,14 @@ test('empty filename search never starts organization proposal generation', asyn
             status: 'EMPTY',
             revision: 12,
             contextDigest: 'context-empty-12',
+            mode: 'LIKE_FALLBACK',
+            degradation: 'FTS5_UNAVAILABLE',
+            appliedFilters: {
+              assetKinds: [],
+              availabilities: [],
+              mediaStatuses: [],
+            },
+            sort: 'RELEVANCE',
             matches: [],
           };
         },
@@ -1195,7 +1394,9 @@ test('empty filename search never starts organization proposal generation', asyn
   await page.getByRole('button', { name: '发送', exact: true }).click();
 
   await expect(
-    page.getByText(/当前确定性搜索未找到.*匹配的文件名/),
+    page.getByText(
+      /当前文件名子串降级检索（本机 FTS5 不可用）未找到.*匹配的文件名/,
+    ),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: '批准虚拟整理', exact: true }),
@@ -1240,11 +1441,19 @@ test('stale search context is reported as proposal generation failure', async ({
             status: 'MATCHED',
             revision: 12,
             contextDigest: 'context-stale-12',
+            mode: 'FTS5',
+            degradation: null,
+            appliedFilters: {
+              assetKinds: [],
+              availabilities: [],
+              mediaStatuses: [],
+            },
+            sort: 'RELEVANCE',
             matches: [
               {
                 assetId: 'host-1',
                 displayName: 'HOST_人物采访.mp4',
-                reasonCodes: ['DISPLAY_NAME_MATCH'],
+                reasonCodes: ['DISPLAY_NAME_FTS'],
                 evidenceRefs: [
                   'projection:12:asset:host-1:display-name',
                 ],

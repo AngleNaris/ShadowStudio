@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "goal": "完成素材 Agent Stage 11 的本地确定性搜索纵向切片：以 SQLite FTS5 文件名检索、受限元数据过滤和稳定排序替换现有单一 LIKE 搜索，并通过 Rust Host、Tauri 与 React 暴露查询模式、命中原因和降级状态。",
+  "confirmedScope": [
+    "F-1 scope repository_fact：M1-04 要求 FTS、过滤与可复现排序；当前 SQLite Projection 只执行 display_name LIKE，且所有 Host 搜索结果固定标记 DISPLAY_NAME_MATCH。",
+    "F-2 technical repository_fact：Projection 是搜索事实源，HostCore::projection 的空查询用于读取全部资产，用户发起的 Agent 搜索则必须继续拒绝空白查询。",
+    "F-3 acceptance repository_fact：相同 query、filter、sort、Projection revision 与执行模式必须产生稳定顺序和 context digest；FTS5 不可用或查询不可分词时必须显式降级，不能静默改变语义。",
+    "在 SQLite Projection 上建立幂等 FTS5 文件名索引、触发器和旧数据回填，并验证 bundled SQLite 的 FTS5 能力。",
+    "统一查询支持 AssetKind、在线状态、媒体分析状态过滤，以及 relevance、name ascending、duration descending 三种稳定排序。",
+    "每种排序都以 Asset ID 作为最终 tie-break；查询配置、执行模式和降级原因进入 context digest。",
+    "Rust Ports、app-core、Tauri 与 TypeScript bridge 使用同一组有界枚举和默认值。",
+    "AgentPanel 在匹配与空结果中说明实际搜索模式和降级状态，提案必须复用搜索返回的规范查询配置。"
+  ],
+  "excludedScope": [
+    "不实现 Embedding、向量数据库、向量 Provider、LLM reranking、人物、说话人或事件索引。",
+    "不设计敏感向量的加密、删除、迁移或融合权重。",
+    "不把 MediaWorkspace 的画布筛选、排序和搜索切换到 Host；该完整 UI 接入属于 M1-06。",
+    "不放宽空白用户查询，不改变虚拟整理、审批、物理文件零修改和 Pi Agent 单引擎边界。",
+    "不修改冻结 contracts、baselines、generated bindings、Gate D 状态或 Adobe 能力。",
+    "不引入新的数据库、搜索服务、后台 Worker、网络调用或 Agent 框架。"
+  ],
+  "technicalDecisions": [
+    "沿用 rusqlite bundled SQLite，在 asset_projection 旁维护内容型 FTS5 虚拟表；触发器覆盖 INSERT、UPDATE、DELETE，打开旧数据库时在事务内幂等创建并回填。",
+    "FTS 查询由应用把 Unicode 字母数字 token 转为受控前缀表达式，不把原始用户字符串直接交给 MATCH 解析器；标点查询降级为已转义 LIKE。",
+    "FTS5 模式保留 LIKE 子串补充，以维持中文文件名和部分 token 的可发现性；relevance 优先 FTS 命中，再按在线状态、名称和 Asset ID 稳定排序。",
+    "过滤值和排序值使用 Rust/TypeScript 枚举映射，SQL 只动态拼接受控片段，所有用户值继续使用绑定参数。",
+    "AssetProjectionSlice 暴露 search mode 和可选 degradation reason；Host 将其映射为稳定 wire code，并为每个结果提供模式对应的 reasonCodes。",
+    "旧的 AssetSearchQuery::new(text, limit) 保持默认全类型、全状态、relevance，确保 Projection 全量读取和现有内部调用兼容。"
+  ],
+  "defaults": [
+    "空过滤数组表示不过滤；重复过滤值在查询构造时规范化去重。",
+    "用户搜索默认 limit 为 200，继续由 app-core 拒绝 0 或超过 200 的限制。",
+    "FTS5 不可用时使用 LIKE_FALLBACK 并返回 FTS5_UNAVAILABLE；查询没有可分词字符时返回 QUERY_NOT_TOKENIZABLE。",
+    "Projection 全量读取使用 PROJECTION_SCAN，不报告降级，也不改变现有最多 10000 项的 Host ViewModel 行为。",
+    "本阶段 AgentPanel 只消费默认过滤和 relevance 排序；高级筛选控件留给 M1-06。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标仍为 Windows 11 x64 Tauri Host；SQLite 搜索核心通过 Rust 测试验证。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围只覆盖 M1-04 的 FTS5、过滤和稳定排序首个纵向切片。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "沿用 Rust、rusqlite、SQLite FTS5、Tauri、React 和 TypeScript，不增加搜索或 Agent 依赖。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "FTS 索引是 asset_projection 的可重建派生数据；Journal 和 Projection 继续是业务事实与查询真源。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "搜索 limit 保持 200 上限，FTS 候选与受控过滤在 SQLite 内完成，旧库仅在打开时执行幂等回填。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "默认构造器、空查询 Projection read、fixture 和现有 Agent 提案路径保持兼容；旧数据库可重复打开。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "MATCH 表达式由受控 tokenizer 构造，LIKE 字符转义，过滤和查询内容均通过绑定参数，绝对路径不跨 IPC。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "bundled SQLite 启用 FTS5；新库与旧库可幂等创建、回填并通过触发器保持文件名索引同步，重复打开不丢资产。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "英文、中文、大小写和包含标点的文件名查询不产生 MATCH 语法错误；FTS5 不可用或不可分词时显式 LIKE 降级并返回稳定原因。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "AssetKind、availability、media status 过滤和三种排序返回正确结果，所有排序以 Asset ID 最终 tie-break，相同 revision/config 结果和 digest 可复现。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "Tauri 与 TypeScript bridge 传递规范 query/filter/sort/limit，并返回 mode、degradation、appliedFilters 和逐结果 reasonCodes；提案复用相同查询配置。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "AgentPanel 对匹配和空结果显示真实模式与降级提示，空结果不启动 Pi 或生成提案；现有确认与 Projection 回读路径保持通过。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-6",
+      "description": "Rust workspace、Tauri、client typecheck/build/browser smoke、verify:all、strict Gate D 与 git diff 检查通过；18767 预览保持运行且测试端口清理。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

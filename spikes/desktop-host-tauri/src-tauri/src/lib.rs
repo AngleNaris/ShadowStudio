@@ -36,6 +36,50 @@ const MAX_PROJECTION_ITEMS: usize = 200;
 const MAX_MEDIA_PROBES: usize = 200;
 const MEDIA_TOOL_TIMEOUT: Duration = Duration::from_secs(8);
 
+#[derive(Clone, Debug)]
+struct HostAssetSearchOptions {
+    asset_kinds: Vec<AssetKind>,
+    availabilities: Vec<AssetAvailability>,
+    media_statuses: Vec<String>,
+    sort: String,
+}
+
+impl Default for HostAssetSearchOptions {
+    fn default() -> Self {
+        Self {
+            asset_kinds: Vec::new(),
+            availabilities: Vec::new(),
+            media_statuses: Vec::new(),
+            sort: "RELEVANCE".to_owned(),
+        }
+    }
+}
+
+impl HostAssetSearchOptions {
+    fn from_wire(
+        asset_kinds: Vec<String>,
+        availabilities: Vec<String>,
+        media_statuses: Vec<String>,
+        sort: String,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            asset_kinds: asset_kinds
+                .into_iter()
+                .map(|value| parse_asset_kind_filter(&value))
+                .collect::<Result<_, _>>()?,
+            availabilities: availabilities
+                .into_iter()
+                .map(|value| parse_availability_filter(&value))
+                .collect::<Result<_, _>>()?,
+            media_statuses: media_statuses
+                .into_iter()
+                .map(|value| parse_media_status_filter(&value))
+                .collect::<Result<_, _>>()?,
+            sort: parse_asset_search_sort(&sort)?,
+        })
+    }
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderStatusView {
@@ -694,25 +738,43 @@ impl HostCore {
     }
 
     pub fn search(&self, text: String, limit: usize) -> Result<AssetSearchView, String> {
-        let query = text.clone();
+        self.search_configured(text, limit, HostAssetSearchOptions::default())
+    }
+
+    fn search_configured(
+        &self,
+        text: String,
+        limit: usize,
+        options: HostAssetSearchOptions,
+    ) -> Result<AssetSearchView, String> {
         let AssetQueryResult::Context(context) = execute_asset_query(
             &self.store,
-            AssetQuery::CompileContext {
+            AssetQuery::CompileConfiguredContext {
                 project_id: self.project_id.clone(),
                 text,
+                asset_kinds: options.asset_kinds,
+                availabilities: options.availabilities,
+                media_statuses: options.media_statuses,
+                sort: options.sort,
                 limit,
             },
         )
         .map_err(display_error)?;
+        let query = context.query().text().to_owned();
         let revision = context.projection_revision().value();
         let context_digest = context.context_digest().as_str().to_owned();
         let matches = context
             .assets()
             .iter()
-            .map(|asset| AssetSearchMatchView {
+            .enumerate()
+            .map(|(index, asset)| AssetSearchMatchView {
                 asset_id: asset.asset_id().as_str().to_owned(),
                 display_name: asset.display_name().to_owned(),
-                reason_codes: vec!["DISPLAY_NAME_MATCH"],
+                reason_codes: context
+                    .match_reason_codes()
+                    .get(index)
+                    .cloned()
+                    .unwrap_or_else(|| search_reason_codes(context.search_mode())),
                 evidence_refs: vec![format!(
                     "projection:{revision}:asset:{}:display-name",
                     asset.asset_id().as_str()
@@ -728,6 +790,29 @@ impl HostCore {
             },
             revision,
             context_digest,
+            mode: asset_search_mode_wire(context.search_mode()),
+            degradation: context.degradation().map(asset_search_degradation_wire),
+            applied_filters: AssetSearchFiltersView {
+                asset_kinds: context
+                    .query()
+                    .asset_kinds()
+                    .iter()
+                    .map(|kind| asset_kind_filter_wire(*kind))
+                    .collect(),
+                availabilities: context
+                    .query()
+                    .availabilities()
+                    .iter()
+                    .map(|availability| availability_filter_wire(*availability))
+                    .collect(),
+                media_statuses: context
+                    .query()
+                    .media_statuses()
+                    .iter()
+                    .map(|status| media_status_filter_wire(status))
+                    .collect(),
+            },
+            sort: asset_search_sort_wire(context.query().sort()),
             matches,
         })
     }
@@ -739,11 +824,32 @@ impl HostCore {
         expected_revision: u64,
         context_digest: String,
     ) -> Result<ProposalView, String> {
+        self.propose_configured(
+            text,
+            limit,
+            expected_revision,
+            context_digest,
+            HostAssetSearchOptions::default(),
+        )
+    }
+
+    fn propose_configured(
+        &mut self,
+        text: String,
+        limit: usize,
+        expected_revision: u64,
+        context_digest: String,
+        options: HostAssetSearchOptions,
+    ) -> Result<ProposalView, String> {
         let AssetQueryResult::Context(context) = execute_asset_query(
             &self.store,
-            AssetQuery::CompileContext {
+            AssetQuery::CompileConfiguredContext {
                 project_id: self.project_id.clone(),
                 text,
+                asset_kinds: options.asset_kinds,
+                availabilities: options.availabilities,
+                media_statuses: options.media_statuses,
+                sort: options.sort,
                 limit,
             },
         )
@@ -1021,7 +1127,19 @@ pub struct AssetSearchView {
     status: &'static str,
     revision: u64,
     context_digest: String,
+    mode: &'static str,
+    degradation: Option<&'static str>,
+    applied_filters: AssetSearchFiltersView,
+    sort: &'static str,
     matches: Vec<AssetSearchMatchView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AssetSearchFiltersView {
+    asset_kinds: Vec<&'static str>,
+    availabilities: Vec<&'static str>,
+    media_statuses: Vec<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -1029,7 +1147,7 @@ pub struct AssetSearchView {
 struct AssetSearchMatchView {
     asset_id: String,
     display_name: String,
-    reason_codes: Vec<&'static str>,
+    reason_codes: Vec<String>,
     evidence_refs: Vec<String>,
 }
 
@@ -1071,6 +1189,101 @@ pub struct ConfirmationView {
     proposal_id: String,
     revision: u64,
     status: &'static str,
+}
+
+fn parse_asset_kind_filter(value: &str) -> Result<AssetKind, String> {
+    match value {
+        "VIDEO" => Ok(AssetKind::Video),
+        "AUDIO" => Ok(AssetKind::Audio),
+        "IMAGE" => Ok(AssetKind::Image),
+        "DOCUMENT" => Ok(AssetKind::Document),
+        "OTHER" => Ok(AssetKind::Other),
+        _ => Err(format!("unknown asset kind filter {value}")),
+    }
+}
+
+fn asset_kind_filter_wire(value: AssetKind) -> &'static str {
+    match value {
+        AssetKind::Video => "VIDEO",
+        AssetKind::Audio => "AUDIO",
+        AssetKind::Image => "IMAGE",
+        AssetKind::Document => "DOCUMENT",
+        AssetKind::Other => "OTHER",
+    }
+}
+
+fn parse_availability_filter(value: &str) -> Result<AssetAvailability, String> {
+    match value {
+        "ONLINE" => Ok(AssetAvailability::Online),
+        "OFFLINE" => Ok(AssetAvailability::Offline),
+        _ => Err(format!("unknown asset availability filter {value}")),
+    }
+}
+
+fn availability_filter_wire(value: AssetAvailability) -> &'static str {
+    match value {
+        AssetAvailability::Online => "ONLINE",
+        AssetAvailability::Offline => "OFFLINE",
+    }
+}
+
+fn parse_media_status_filter(value: &str) -> Result<String, String> {
+    match value {
+        "PENDING" | "READY" | "FAILED" | "NOT_APPLICABLE" => Ok(value.to_owned()),
+        _ => Err(format!("unknown asset media status filter {value}")),
+    }
+}
+
+fn media_status_filter_wire(value: &str) -> &'static str {
+    match value {
+        "PENDING" => "PENDING",
+        "READY" => "READY",
+        "FAILED" => "FAILED",
+        "NOT_APPLICABLE" => "NOT_APPLICABLE",
+        _ => unreachable!("app-core only permits known media status filters"),
+    }
+}
+
+fn parse_asset_search_sort(value: &str) -> Result<String, String> {
+    match value {
+        "RELEVANCE" | "NAME_ASCENDING" | "DURATION_DESCENDING" => Ok(value.to_owned()),
+        _ => Err(format!("unknown asset search sort {value}")),
+    }
+}
+
+fn asset_search_sort_wire(value: &str) -> &'static str {
+    match value {
+        "RELEVANCE" => "RELEVANCE",
+        "NAME_ASCENDING" => "NAME_ASCENDING",
+        "DURATION_DESCENDING" => "DURATION_DESCENDING",
+        _ => unreachable!("app-core only permits known asset search sorts"),
+    }
+}
+
+fn asset_search_mode_wire(value: &str) -> &'static str {
+    match value {
+        "PROJECTION_SCAN" => "PROJECTION_SCAN",
+        "FTS5" => "FTS5",
+        "LIKE_FALLBACK" => "LIKE_FALLBACK",
+        _ => unreachable!("Projection only returns known asset search modes"),
+    }
+}
+
+fn asset_search_degradation_wire(value: &str) -> &'static str {
+    match value {
+        "FTS5_UNAVAILABLE" => "FTS5_UNAVAILABLE",
+        "QUERY_NOT_TOKENIZABLE" => "QUERY_NOT_TOKENIZABLE",
+        _ => unreachable!("Projection only returns known asset search degradation reasons"),
+    }
+}
+
+fn search_reason_codes(mode: &str) -> Vec<String> {
+    match mode {
+        "PROJECTION_SCAN" => vec!["PROJECTION_SCAN".to_owned()],
+        "FTS5" => vec!["DISPLAY_NAME_FTS".to_owned()],
+        "LIKE_FALLBACK" => vec!["DISPLAY_NAME_SUBSTRING".to_owned()],
+        _ => unreachable!("Projection only returns known asset search modes"),
+    }
 }
 
 struct HostRuntimeState {
@@ -1262,23 +1475,38 @@ async fn asset_source_select_and_refresh(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // Keep the verified flat Tauri IPC argument contract.
 fn asset_organization_propose(
     query: String,
+    asset_kinds: Vec<String>,
+    availabilities: Vec<String>,
+    media_statuses: Vec<String>,
+    sort: String,
     limit: usize,
     expected_revision: u64,
     context_digest: String,
     state: State<'_, HostState>,
 ) -> Result<ProposalView, String> {
-    state.with_core(|core| core.propose(query, limit, expected_revision, context_digest))
+    let options =
+        HostAssetSearchOptions::from_wire(asset_kinds, availabilities, media_statuses, sort)?;
+    state.with_core(|core| {
+        core.propose_configured(query, limit, expected_revision, context_digest, options)
+    })
 }
 
 #[tauri::command]
 fn asset_search(
     query: String,
+    asset_kinds: Vec<String>,
+    availabilities: Vec<String>,
+    media_statuses: Vec<String>,
+    sort: String,
     limit: usize,
     state: State<'_, HostState>,
 ) -> Result<AssetSearchView, String> {
-    state.with_core(|core| core.search(query, limit))
+    let options =
+        HostAssetSearchOptions::from_wire(asset_kinds, availabilities, media_statuses, sort)?;
+    state.with_core(|core| core.search_configured(query, limit, options))
 }
 
 #[tauri::command]
@@ -1331,7 +1559,10 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{HostConfig, HostCore, HostRuntimeState, ProviderStatusView, provider_from_lookup};
+    use super::{
+        HostAssetSearchOptions, HostConfig, HostCore, HostRuntimeState, ProviderStatusView,
+        provider_from_lookup,
+    };
     use crate::secret_store::{SecretStore, SecretStoreError, SecretValue};
     use shadowstudio_domain_kernel::ProjectId;
     use shadowstudio_journal_boundary::SqliteAssetStore;
@@ -1563,9 +1794,13 @@ mod tests {
         assert_eq!(search.query, "interview");
         assert_eq!(search.status, "MATCHED");
         assert_eq!(search.revision, projection.revision);
+        assert_eq!(search.mode, "FTS5");
+        assert_eq!(search.degradation, None);
+        assert_eq!(search.sort, "RELEVANCE");
+        assert!(search.applied_filters.asset_kinds.is_empty());
         assert_eq!(search.matches.len(), 1);
         assert_eq!(search.matches[0].display_name, "interview.mp4");
-        assert_eq!(search.matches[0].reason_codes, ["DISPLAY_NAME_MATCH"]);
+        assert_eq!(search.matches[0].reason_codes, ["DISPLAY_NAME_FTS"]);
         assert_eq!(
             search.matches[0].evidence_refs,
             [format!(
@@ -1657,6 +1892,37 @@ mod tests {
             b"notes"
         );
         fs::remove_dir_all(&task_dir).expect("remove task directory");
+    }
+
+    #[test]
+    fn configured_search_rejects_unknown_wire_values() {
+        assert!(
+            HostAssetSearchOptions::from_wire(
+                vec!["UNKNOWN".to_owned()],
+                Vec::new(),
+                Vec::new(),
+                "RELEVANCE".to_owned(),
+            )
+            .is_err()
+        );
+        assert!(
+            HostAssetSearchOptions::from_wire(
+                Vec::new(),
+                Vec::new(),
+                vec!["UNKNOWN".to_owned()],
+                "RELEVANCE".to_owned(),
+            )
+            .is_err()
+        );
+        assert!(
+            HostAssetSearchOptions::from_wire(
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                "UNKNOWN".to_owned(),
+            )
+            .is_err()
+        );
     }
 
     #[test]

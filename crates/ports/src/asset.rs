@@ -1,21 +1,67 @@
 use shadowstudio_domain_kernel::{
-    ApprovalEvidence, AssetDescriptor, AssetSourceId, ContextDigest, OrganizationProposal,
-    ProjectId, ProposalId, Revision, VirtualCollectionId, VirtualCollectionProposal,
+    ApprovalEvidence, AssetAvailability, AssetDescriptor, AssetKind, AssetSourceId, ContextDigest,
+    OrganizationProposal, ProjectId, ProposalId, Revision, VirtualCollectionId,
+    VirtualCollectionProposal,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetSearchQuery {
     text: String,
+    asset_kinds: Vec<AssetKind>,
+    availabilities: Vec<AssetAvailability>,
+    media_statuses: Vec<String>,
+    sort: String,
     limit: usize,
 }
 
 impl AssetSearchQuery {
     pub fn new(text: String, limit: usize) -> Self {
-        Self { text, limit }
+        Self::configured(
+            text,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            "RELEVANCE".to_owned(),
+            limit,
+        )
+    }
+
+    pub fn configured(
+        text: String,
+        asset_kinds: Vec<AssetKind>,
+        availabilities: Vec<AssetAvailability>,
+        media_statuses: Vec<String>,
+        sort: String,
+        limit: usize,
+    ) -> Self {
+        Self {
+            text,
+            asset_kinds: canonical_asset_kinds(&asset_kinds),
+            availabilities: canonical_availabilities(&availabilities),
+            media_statuses: canonical_media_statuses(&media_statuses),
+            sort,
+            limit,
+        }
     }
 
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    pub fn asset_kinds(&self) -> &[AssetKind] {
+        &self.asset_kinds
+    }
+
+    pub fn availabilities(&self) -> &[AssetAvailability] {
+        &self.availabilities
+    }
+
+    pub fn media_statuses(&self) -> &[String] {
+        &self.media_statuses
+    }
+
+    pub fn sort(&self) -> &str {
+        &self.sort
     }
 
     pub const fn limit(&self) -> usize {
@@ -23,11 +69,56 @@ impl AssetSearchQuery {
     }
 }
 
+fn canonical_asset_kinds(values: &[AssetKind]) -> Vec<AssetKind> {
+    [
+        AssetKind::Video,
+        AssetKind::Audio,
+        AssetKind::Image,
+        AssetKind::Document,
+        AssetKind::Other,
+    ]
+    .into_iter()
+    .filter(|value| values.contains(value))
+    .collect()
+}
+
+fn canonical_availabilities(values: &[AssetAvailability]) -> Vec<AssetAvailability> {
+    [AssetAvailability::Online, AssetAvailability::Offline]
+        .into_iter()
+        .filter(|value| values.contains(value))
+        .collect()
+}
+
+fn canonical_media_statuses(values: &[String]) -> Vec<String> {
+    let mut canonical = ["PENDING", "READY", "FAILED", "NOT_APPLICABLE"]
+        .into_iter()
+        .filter(|value| values.iter().any(|candidate| candidate == value))
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    let mut unknown = values
+        .iter()
+        .filter(|value| {
+            !matches!(
+                value.as_str(),
+                "PENDING" | "READY" | "FAILED" | "NOT_APPLICABLE"
+            )
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    unknown.sort();
+    unknown.dedup();
+    canonical.extend(unknown);
+    canonical
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetProjectionSlice {
     revision: Revision,
     context_digest: ContextDigest,
     assets: Vec<AssetDescriptor>,
+    search_mode: String,
+    degradation: Option<String>,
+    match_reason_codes: Vec<Vec<String>>,
 }
 
 impl AssetProjectionSlice {
@@ -40,6 +131,27 @@ impl AssetProjectionSlice {
             revision,
             context_digest,
             assets,
+            search_mode: "PROJECTION_SCAN".to_owned(),
+            degradation: None,
+            match_reason_codes: Vec::new(),
+        }
+    }
+
+    pub fn with_execution(
+        revision: Revision,
+        context_digest: ContextDigest,
+        assets: Vec<AssetDescriptor>,
+        search_mode: String,
+        degradation: Option<String>,
+        match_reason_codes: Vec<Vec<String>>,
+    ) -> Self {
+        Self {
+            revision,
+            context_digest,
+            assets,
+            search_mode,
+            degradation,
+            match_reason_codes,
         }
     }
 
@@ -55,6 +167,18 @@ impl AssetProjectionSlice {
         &self.assets
     }
 
+    pub fn search_mode(&self) -> &str {
+        &self.search_mode
+    }
+
+    pub fn degradation(&self) -> Option<&str> {
+        self.degradation.as_deref()
+    }
+
+    pub fn match_reason_codes(&self) -> &[Vec<String>] {
+        &self.match_reason_codes
+    }
+
     pub fn into_assets(self) -> Vec<AssetDescriptor> {
         self.assets
     }
@@ -67,6 +191,9 @@ pub struct AssetContextPackage {
     projection_revision: Revision,
     context_digest: ContextDigest,
     assets: Vec<AssetDescriptor>,
+    search_mode: String,
+    degradation: Option<String>,
+    match_reason_codes: Vec<Vec<String>>,
 }
 
 impl AssetContextPackage {
@@ -83,6 +210,26 @@ impl AssetContextPackage {
             projection_revision,
             context_digest,
             assets,
+            search_mode: "PROJECTION_SCAN".to_owned(),
+            degradation: None,
+            match_reason_codes: Vec::new(),
+        }
+    }
+
+    pub fn from_projection(
+        project_id: ProjectId,
+        query: AssetSearchQuery,
+        projection: AssetProjectionSlice,
+    ) -> Self {
+        Self {
+            project_id,
+            query,
+            projection_revision: projection.revision,
+            context_digest: projection.context_digest,
+            assets: projection.assets,
+            search_mode: projection.search_mode,
+            degradation: projection.degradation,
+            match_reason_codes: projection.match_reason_codes,
         }
     }
 
@@ -104,6 +251,18 @@ impl AssetContextPackage {
 
     pub fn assets(&self) -> &[AssetDescriptor] {
         &self.assets
+    }
+
+    pub fn search_mode(&self) -> &str {
+        &self.search_mode
+    }
+
+    pub fn degradation(&self) -> Option<&str> {
+        self.degradation.as_deref()
+    }
+
+    pub fn match_reason_codes(&self) -> &[Vec<String>] {
+        &self.match_reason_codes
     }
 }
 

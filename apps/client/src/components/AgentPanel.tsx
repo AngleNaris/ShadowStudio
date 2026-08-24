@@ -404,7 +404,23 @@ function proposalReply(
         `「${collection.label}」${collection.assetIds.length} 项`,
     )
     .join('、');
-  return `在 Projection 修订 ${search.revision} 的 ${search.matches.length} 个文件名匹配中，已生成 ${proposal.collections.length} 个虚拟素材集合：${collections}。不会移动、重命名或改写源文件，批准后只记录 ShadowStudio 内的虚拟整理结果。`;
+  return `在 Projection 修订 ${search.revision} 的 ${search.matches.length} 个文件名匹配中，已通过${searchDiagnostics(search)}生成 ${proposal.collections.length} 个虚拟素材集合：${collections}。不会移动、重命名或改写源文件，批准后只记录 ShadowStudio 内的虚拟整理结果。`;
+}
+
+function searchDiagnostics(search: AssetSearchView) {
+  const mode =
+    search.mode === 'FTS5'
+      ? 'FTS5 与子串补充检索'
+      : search.mode === 'LIKE_FALLBACK'
+        ? '文件名子串降级检索'
+        : 'Projection 扫描';
+  const degradation =
+    search.degradation === 'FTS5_UNAVAILABLE'
+      ? '（本机 FTS5 不可用）'
+      : search.degradation === 'QUERY_NOT_TOKENIZABLE'
+        ? '（查询不含可分词字符）'
+        : '';
+  return `${mode}${degradation}`;
 }
 
 export default function AgentPanel({
@@ -855,13 +871,17 @@ export default function AgentPanel({
             {
               id: `a-${stamp}`,
               author: 'agent',
-              body: `当前确定性搜索未找到与「${search.query}」匹配的文件名。请尝试更短或不同的文件名关键词；这次没有启动 Agent，也没有生成整理提案。`,
+              body: `当前${searchDiagnostics(search)}未找到与「${search.query}」匹配的文件名。请尝试更短或不同的文件名关键词，或调整素材类型、在线状态与分析状态过滤；这次没有启动 Agent，也没有生成整理提案。`,
             },
           ]);
           return;
         }
         const proposal = await proposeOrganization({
-          query: body,
+          query: search.query,
+          assetKinds: search.appliedFilters?.assetKinds ?? [],
+          availabilities: search.appliedFilters?.availabilities ?? [],
+          mediaStatuses: search.appliedFilters?.mediaStatuses ?? [],
+          sort: search.sort ?? 'RELEVANCE',
           expectedRevision: search.revision,
           contextDigest: search.contextDigest,
         });
