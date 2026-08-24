@@ -1036,7 +1036,7 @@ body.resizing-row * {
 }
 
 .composer-settings-paper {
-  min-width: 236px;
+  min-width: 292px;
 }
 
 .composer-settings {
@@ -1052,6 +1052,147 @@ body.resizing-row * {
   gap: 8px;
   color: var(--color-fg-muted);
   font-size: 11px;
+}
+
+.provider-settings {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-line);
+}
+
+.provider-settings-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-fg-secondary);
+}
+
+.provider-settings-heading strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.provider-settings-heading span {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--color-fg-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.provider-settings[data-provider-state="READY"] .provider-settings-heading span {
+  color: var(--color-success);
+}
+
+.provider-settings[data-provider-state="MISCONFIGURED"]
+  .provider-settings-heading
+  span,
+.provider-settings[data-provider-state="UNAVAILABLE"]
+  .provider-settings-heading
+  span {
+  color: var(--color-danger);
+}
+
+.provider-settings[data-provider-state="UNCONFIGURED"]
+  .provider-settings-heading
+  span {
+  color: var(--color-warning);
+}
+
+.provider-settings-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin: 0;
+  border-top: 1px solid var(--color-line);
+  border-left: 1px solid var(--color-line);
+}
+
+.provider-settings-facts div {
+  min-width: 0;
+  padding: 6px;
+  border-right: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.provider-settings-facts dt {
+  color: var(--color-fg-muted);
+  font-size: 9.5px;
+}
+
+.provider-settings-facts dd {
+  overflow: hidden;
+  margin: 2px 0 0;
+  color: var(--color-fg-secondary);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.provider-credential-controls {
+  display: grid;
+  gap: 7px;
+}
+
+.provider-credential-controls label {
+  grid-template-columns: 52px minmax(0, 1fr);
+}
+
+.provider-credential-controls input {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 0;
+  background: var(--color-control);
+  color: var(--color-fg);
+  font: inherit;
+  font-size: 10.5px;
+}
+
+.provider-credential-controls input:disabled {
+  color: var(--color-fg-disabled);
+}
+
+.provider-credential-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.provider-credential-actions button {
+  display: inline-flex;
+  height: 25px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 0;
+  background: var(--color-control);
+  color: var(--color-fg-secondary);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.provider-credential-actions button:hover:not(:disabled) {
+  background: var(--color-control-hover);
+  color: var(--color-fg);
+}
+
+.provider-credential-actions button:disabled {
+  cursor: not-allowed;
+}
+
+.provider-safe-code {
+  overflow: hidden;
+  color: var(--color-fg-muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .composer-setting-summary {

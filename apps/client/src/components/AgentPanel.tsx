@@ -15,13 +15,16 @@ import {
   CircleDashed,
   CirclePause,
   Copy,
+  KeyRound,
   Pause,
   Play,
   RefreshCw,
   RotateCcw,
+  Save,
   Send,
   Settings2,
   SquarePen,
+  Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -39,6 +42,7 @@ import type {
   AssetSearchView,
   OrganizationConfirmationView,
   OrganizationProposalView,
+  ProviderStatusView,
 } from '../host/tauriBridge';
 import { useAssetProjection } from '../projection/AssetProjectionProvider';
 import { PanelHeader, ToolButton } from './Controls';
@@ -171,6 +175,26 @@ const CLIENT_TASKS = CLIENT_FIXTURE_TASKS.filter(
   (task) => task.scenarioId !== 'cloud-blocked',
 );
 const AGENT_TAB_ORDER: readonly AgentTab[] = ['chat', 'tasks', 'history'];
+const HOST_UNAVAILABLE_PROVIDER_STATUS: ProviderStatusView = {
+  mode: 'deterministic',
+  state: 'UNAVAILABLE',
+  providerId: null,
+  modelId: null,
+  endpointHost: null,
+  configured: false,
+  dataLevel: 'DISABLED',
+  safeErrorCode: 'HOST_UNAVAILABLE',
+};
+
+const providerStateLabels: Readonly<
+  Record<ProviderStatusView['state'], string>
+> = {
+  DETERMINISTIC: '确定性本地模式',
+  READY: '已安全配置',
+  UNCONFIGURED: '等待凭据',
+  MISCONFIGURED: '配置不完整',
+  UNAVAILABLE: '当前不可用',
+};
 
 function taskPresentation(
   task: ClientFixtureTaskProjection,
@@ -399,6 +423,11 @@ export default function AgentPanel({
   const [agentRequestPending, setAgentRequestPending] = useState(false);
   const [model, setModel] = useState('studio');
   const [thinking, setThinking] = useState('standard');
+  const [providerStatus, setProviderStatus] = useState<ProviderStatusView | null>(
+    null,
+  );
+  const [providerApiKey, setProviderApiKey] = useState('');
+  const [providerPending, setProviderPending] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string>(
     CLIENT_TASKS[0]?.scenarioId ?? '',
   );
@@ -423,6 +452,16 @@ export default function AgentPanel({
   const lastSettingsRequestRef = useRef(settingsRequest);
   const lastTaskTabRequestRef = useRef(taskTabRequest);
   const pendingTaskTabRequestRef = useRef(false);
+  const providerRequestGenerationRef = useRef(0);
+  const providerPendingCountRef = useRef(0);
+  const providerMountedRef = useRef(true);
+  const providerBridge = window.shadowStudio?.provider;
+  const providerCredentialEnabled =
+    Boolean(providerBridge) &&
+    providerStatus?.mode === 'openai_compatible' &&
+    (providerStatus.state === 'READY' ||
+      providerStatus.state === 'UNCONFIGURED') &&
+    providerStatus.safeErrorCode !== 'PROVIDER_CREDENTIAL_TARGET_MISSING';
 
   const selectedTask = useMemo(
     () =>
@@ -495,6 +534,115 @@ export default function AgentPanel({
     setReplayPlaying(false);
   };
 
+  const beginProviderRequest = () => {
+    const requestId = ++providerRequestGenerationRef.current;
+    providerPendingCountRef.current += 1;
+    if (providerMountedRef.current) setProviderPending(true);
+    return requestId;
+  };
+
+  const finishProviderRequest = () => {
+    providerPendingCountRef.current = Math.max(
+      0,
+      providerPendingCountRef.current - 1,
+    );
+    if (providerMountedRef.current) {
+      setProviderPending(providerPendingCountRef.current > 0);
+    }
+  };
+
+  const commitProviderStatus = (
+    requestId: number,
+    status: ProviderStatusView,
+  ) => {
+    if (
+      providerMountedRef.current &&
+      requestId === providerRequestGenerationRef.current
+    ) {
+      setProviderStatus(status);
+    }
+  };
+
+  const refreshProviderStatus = async () => {
+    if (!providerBridge) {
+      providerRequestGenerationRef.current += 1;
+      setProviderStatus(HOST_UNAVAILABLE_PROVIDER_STATUS);
+      return;
+    }
+    const requestId = beginProviderRequest();
+    try {
+      commitProviderStatus(requestId, await providerBridge.status());
+    } catch {
+      commitProviderStatus(requestId, {
+        ...HOST_UNAVAILABLE_PROVIDER_STATUS,
+        safeErrorCode: 'PROVIDER_STATUS_UNAVAILABLE',
+      });
+    } finally {
+      finishProviderRequest();
+    }
+  };
+
+  const storeProviderCredential = async () => {
+    const apiKey = providerApiKey.trim();
+    if (!providerBridge || !apiKey || !providerCredentialEnabled) return;
+    setProviderApiKey('');
+    const requestId = beginProviderRequest();
+    try {
+      const status = await providerBridge.storeCredential(apiKey);
+      commitProviderStatus(requestId, status);
+      if (providerMountedRef.current) {
+        onToast(
+          status.state === 'READY'
+            ? 'Provider 凭据已保存到 Windows Credential Manager'
+            : '凭据已保存，Provider 仍需检查其它配置',
+        );
+      }
+    } catch {
+      if (providerMountedRef.current) {
+        onToast('Provider 凭据保存失败，未暴露底层诊断');
+      }
+      try {
+        commitProviderStatus(requestId, await providerBridge.status());
+      } catch {
+        commitProviderStatus(requestId, {
+          ...HOST_UNAVAILABLE_PROVIDER_STATUS,
+          safeErrorCode: 'PROVIDER_STATUS_UNAVAILABLE',
+        });
+      }
+    } finally {
+      finishProviderRequest();
+    }
+  };
+
+  const deleteProviderCredential = async () => {
+    if (!providerBridge || !providerCredentialEnabled) return;
+    setProviderApiKey('');
+    const requestId = beginProviderRequest();
+    try {
+      commitProviderStatus(
+        requestId,
+        await providerBridge.deleteCredential(),
+      );
+      if (providerMountedRef.current) {
+        onToast('Provider 凭据已从 Windows Credential Manager 删除');
+      }
+    } catch {
+      if (providerMountedRef.current) {
+        onToast('Provider 凭据删除失败，未暴露底层诊断');
+      }
+      try {
+        commitProviderStatus(requestId, await providerBridge.status());
+      } catch {
+        commitProviderStatus(requestId, {
+          ...HOST_UNAVAILABLE_PROVIDER_STATUS,
+          safeErrorCode: 'PROVIDER_STATUS_UNAVAILABLE',
+        });
+      }
+    } finally {
+      finishProviderRequest();
+    }
+  };
+
   const switchTab = (next: AgentTab) => {
     if (next === tab || motion !== 'stable') return;
     setHistoryMenu(null);
@@ -535,6 +683,23 @@ export default function AgentPanel({
     lastSettingsRequestRef.current = settingsRequest;
     if (settingsButtonRef.current) setSettingsAnchor(settingsButtonRef.current);
   }, [settingsRequest]);
+
+  useEffect(() => {
+    if (!settingsAnchor) {
+      providerRequestGenerationRef.current += 1;
+      setProviderApiKey('');
+      return;
+    }
+    void refreshProviderStatus();
+  }, [settingsAnchor]);
+
+  useEffect(() => {
+    providerMountedRef.current = true;
+    return () => {
+      providerMountedRef.current = false;
+      providerRequestGenerationRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     if (taskTabRequest === lastTaskTabRequestRef.current) return;
@@ -1409,6 +1574,97 @@ export default function AgentPanel({
           <div className="composer-setting-summary">
             当前权限：{execLabels[execMode]}
           </div>
+          <section
+            className="provider-settings"
+            aria-label="Provider 安全状态"
+            data-provider-state={providerStatus?.state ?? 'LOADING'}
+          >
+            <div className="provider-settings-heading">
+              <KeyRound size={14} />
+              <strong>Provider</strong>
+              <span>
+                {providerPending && !providerStatus
+                  ? '正在读取'
+                  : providerStateLabels[
+                      providerStatus?.state ?? 'UNAVAILABLE'
+                    ]}
+              </span>
+            </div>
+            <dl className="provider-settings-facts">
+              <div>
+                <dt>模式</dt>
+                <dd>
+                  {providerStatus?.mode === 'openai_compatible'
+                    ? 'OpenAI-compatible'
+                    : providerStatus?.state === 'UNAVAILABLE'
+                      ? '宿主未连接'
+                      : 'Deterministic'}
+                </dd>
+              </div>
+              <div>
+                <dt>模型</dt>
+                <dd>{providerStatus?.modelId ?? '未配置'}</dd>
+              </div>
+              <div>
+                <dt>端点</dt>
+                <dd>{providerStatus?.endpointHost ?? '无外部网络'}</dd>
+              </div>
+              <div>
+                <dt>数据</dt>
+                <dd>{providerStatus?.dataLevel ?? 'DISABLED'}</dd>
+              </div>
+            </dl>
+            {providerStatus?.mode === 'openai_compatible' ? (
+              <div className="provider-credential-controls">
+                <label>
+                  <span>API Key</span>
+                  <input
+                    type="password"
+                    value={providerApiKey}
+                    autoComplete="new-password"
+                    placeholder={
+                      providerCredentialEnabled
+                        ? '保存到 Windows Credential Manager'
+                        : '需要先配置 Credential target'
+                    }
+                    disabled={!providerCredentialEnabled || providerPending}
+                    onChange={(event) => setProviderApiKey(event.target.value)}
+                  />
+                </label>
+                <div className="provider-credential-actions">
+                  <button
+                    type="button"
+                    disabled={
+                      !providerCredentialEnabled ||
+                      !providerApiKey.trim() ||
+                      providerPending
+                    }
+                    onClick={() => void storeProviderCredential()}
+                  >
+                    <Save size={13} />
+                    保存
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      !providerCredentialEnabled ||
+                      !providerStatus.configured ||
+                      providerPending
+                    }
+                    onClick={() => void deleteProviderCredential()}
+                  >
+                    <Trash2 size={13} />
+                    删除
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {providerStatus?.safeErrorCode ? (
+              <code className="provider-safe-code">
+                {providerStatus.safeErrorCode}
+              </code>
+            ) : null}
+          </section>
         </Box>
       </Menu>
     </section>

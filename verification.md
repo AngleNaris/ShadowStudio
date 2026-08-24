@@ -309,3 +309,37 @@ Date: 2026-08-24
   `18767` are free.
 - Windows Credential Manager persistence and a Provider settings UI remain
   release hardening and are not claimed by Stage 8.
+
+## Asset Agent Stage 9
+
+Date: 2026-08-24
+
+- Evidence: `docs/verification/EV-PA0-11-001.md`.
+- Added a Windows Credential Manager SecretStore and replaced the real Provider
+  API-key environment variable with an explicit credential target owned by the
+  Rust Host.
+- Added safe Provider status, credential store and credential delete Tauri
+  commands. Mutations are serialized and rebuild the Host runtime before
+  returning.
+- Win32 credential reads validate blob size and pointers before copying.
+  SecretStore-owned transient values and buffers use reliable zeroization,
+  including invalid-input and UTF-8 failure paths.
+- Host initialization failures now report `UNAVAILABLE` instead of retaining a
+  stale `READY` status.
+- Agent settings display only non-sensitive Provider facts, clear submitted or
+  failed keys, reject stale asynchronous status responses and keep controls
+  pending until every overlapping request has settled.
+- The client bridge now completes missing top-level Tauri surfaces without
+  replacing an existing complete surface.
+- Rust workspace: 40 tests passed. Focused Tauri host: 8 tests passed.
+  Playwright: 16 tests passed.
+- Workspace and Tauri fmt/clippy, Tauri build, client typecheck/build,
+  `verify:all`, strict Gate D and `git diff --check` passed.
+- Strict Gate D remains `READY / FROZEN`, D1-D10 passed, 0 blockers. Frozen
+  contracts, baselines and generated bindings have no Stage 9 source diff.
+- Playwright test port `18768` is free and Pi verification PIDs `41688` and
+  `38484` exited. The live preview remains intentionally available on
+  `127.0.0.1:18767`, PID `37980`, for ongoing review.
+- The existing Provider runtime still uses short-lived ordinary
+  `String`/`OsString` key copies while configuring the owned Pi child; erasing
+  those process-memory copies remains a later production hardening gate.

@@ -1,3 +1,5 @@
+mod secret_store;
+
 use serde::Serialize;
 use shadowstudio_agent_runtime_adapter_boundary::{
     OpenAiCompatibleProviderConfig, PiAgentRuntime, PiAgentRuntimeConfig,
@@ -23,9 +25,122 @@ use std::sync::Mutex;
 use tauri::State;
 use tauri_plugin_dialog::DialogExt;
 
+use secret_store::{PlatformSecretStore, SecretStore, SecretStoreError, SecretValue};
+
 const DEFAULT_PROJECT_ID: &str = "shadowstudio-spike";
 const DEFAULT_SOURCE_ID: &str = "local-media";
 const MAX_PROJECTION_ITEMS: usize = 200;
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderStatusView {
+    mode: &'static str,
+    state: &'static str,
+    provider_id: Option<String>,
+    model_id: Option<String>,
+    endpoint_host: Option<String>,
+    configured: bool,
+    data_level: &'static str,
+    safe_error_code: Option<&'static str>,
+}
+
+impl ProviderStatusView {
+    fn deterministic() -> Self {
+        Self {
+            mode: "deterministic",
+            state: "DETERMINISTIC",
+            provider_id: None,
+            model_id: None,
+            endpoint_host: None,
+            configured: true,
+            data_level: "DISABLED",
+            safe_error_code: None,
+        }
+    }
+
+    fn real(
+        state: &'static str,
+        provider_id: Option<String>,
+        model_id: Option<String>,
+        endpoint_host: Option<String>,
+        configured: bool,
+        safe_error_code: Option<&'static str>,
+    ) -> Self {
+        Self {
+            mode: "openai_compatible",
+            state,
+            provider_id,
+            model_id,
+            endpoint_host,
+            configured,
+            data_level: "TEXT_METADATA",
+            safe_error_code,
+        }
+    }
+
+    fn host_unavailable(mut self) -> Self {
+        self.state = "UNAVAILABLE";
+        self.configured = false;
+        self.safe_error_code = Some("HOST_CONFIGURATION_INVALID");
+        self
+    }
+
+    fn host_configuration_invalid(mode: Option<&str>) -> Self {
+        if mode == Some("openai_compatible") {
+            Self::real(
+                "UNAVAILABLE",
+                None,
+                None,
+                None,
+                false,
+                Some("HOST_CONFIGURATION_INVALID"),
+            )
+        } else {
+            Self::deterministic().host_unavailable()
+        }
+    }
+}
+
+struct ProviderActivation {
+    provider: Option<OpenAiCompatibleProviderConfig>,
+    status: ProviderStatusView,
+    credential_target: Option<String>,
+    initialization_error: Option<&'static str>,
+}
+
+impl ProviderActivation {
+    fn deterministic() -> Self {
+        Self {
+            provider: None,
+            status: ProviderStatusView::deterministic(),
+            credential_target: None,
+            initialization_error: None,
+        }
+    }
+
+    fn blocked(
+        state: &'static str,
+        safe_error_code: &'static str,
+        provider_id: Option<String>,
+        model_id: Option<String>,
+        endpoint_host: Option<String>,
+        credential_target: Option<String>,
+    ) -> Self {
+        Self {
+            provider: None,
+            status: ProviderStatusView::real(
+                state,
+                provider_id,
+                model_id,
+                endpoint_host,
+                false,
+                Some(safe_error_code),
+            ),
+            credential_target,
+            initialization_error: Some(safe_error_code),
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct HostConfig {
@@ -37,10 +152,14 @@ pub struct HostConfig {
     pub project_id: String,
     pub source_id: String,
     pub provider: Option<OpenAiCompatibleProviderConfig>,
+    provider_status: ProviderStatusView,
+    provider_credential_target: Option<String>,
+    provider_initialization_error: Option<&'static str>,
 }
 
 impl HostConfig {
-    fn from_environment() -> Result<Self, String> {
+    fn from_environment_with(secret_store: &dyn SecretStore) -> Result<Self, String> {
+        let activation = provider_from_lookup(|name| env::var(name).ok(), secret_store);
         Ok(Self {
             database_path: required_path("SHADOWSTUDIO_SPIKE_DB")?,
             source_root: env::var_os("SHADOWSTUDIO_SPIKE_SOURCE_ROOT").map(PathBuf::from),
@@ -53,7 +172,10 @@ impl HostConfig {
                 .unwrap_or_else(|_| DEFAULT_PROJECT_ID.to_owned()),
             source_id: env::var("SHADOWSTUDIO_SPIKE_SOURCE_ID")
                 .unwrap_or_else(|_| DEFAULT_SOURCE_ID.to_owned()),
-            provider: provider_from_environment()?,
+            provider: activation.provider,
+            provider_status: activation.status,
+            provider_credential_target: activation.credential_target,
+            provider_initialization_error: activation.initialization_error,
         })
     }
 }
@@ -64,79 +186,226 @@ fn required_path(name: &'static str) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("{name} is required for the desktop-host spike"))
 }
 
-fn provider_from_environment() -> Result<Option<OpenAiCompatibleProviderConfig>, String> {
-    provider_from_lookup(|name| env::var(name).ok())
-}
-
 fn provider_from_lookup(
     mut read: impl FnMut(&str) -> Option<String>,
-) -> Result<Option<OpenAiCompatibleProviderConfig>, String> {
+    secret_store: &dyn SecretStore,
+) -> ProviderActivation {
     let mode = read("SHADOWSTUDIO_PROVIDER_MODE")
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| "deterministic".to_owned());
     if mode == "deterministic" {
-        return Ok(None);
+        return ProviderActivation::deterministic();
     }
     if mode != "openai_compatible" {
-        return Err(
-            "SHADOWSTUDIO_PROVIDER_MODE must be deterministic or openai_compatible".to_owned(),
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_MODE_INVALID",
+            None,
+            None,
+            None,
+            None,
         );
     }
-    if required_text(&mut read, "SHADOWSTUDIO_PROVIDER_DATA_LEVEL")? != "TEXT_METADATA" {
-        return Err(
-            "openai_compatible Provider requires SHADOWSTUDIO_PROVIDER_DATA_LEVEL=TEXT_METADATA"
-                .to_owned(),
+    if required_text(&mut read, "SHADOWSTUDIO_PROVIDER_DATA_LEVEL").as_deref()
+        != Ok("TEXT_METADATA")
+    {
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_DATA_LEVEL_INVALID",
+            None,
+            None,
+            None,
+            None,
         );
     }
     if read("SHADOWSTUDIO_PROVIDER_MAX_RETRIES").is_some_and(|value| value.trim() != "0") {
-        return Err("SHADOWSTUDIO_PROVIDER_MAX_RETRIES must be 0 in Stage 8".to_owned());
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_RETRY_POLICY_INVALID",
+            None,
+            None,
+            None,
+            None,
+        );
     }
 
-    let base_url = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_BASE_URL")?;
-    let host = validated_https_host(&base_url)?;
-    let allowed_hosts = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS")?;
+    let Ok(base_url) = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_BASE_URL") else {
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_ENDPOINT_INVALID",
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let Ok(host) = validated_https_host(&base_url) else {
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_ENDPOINT_INVALID",
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let Ok(allowed_hosts) = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS") else {
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_HOST_NOT_ALLOWLISTED",
+            None,
+            None,
+            Some(host),
+            None,
+        );
+    };
     let normalized_hosts = allowed_hosts
         .split(',')
         .map(|value| value.trim().to_ascii_lowercase())
         .filter(|value| !value.is_empty())
         .collect::<Vec<_>>();
     if !normalized_hosts.iter().any(|allowed| allowed == &host) {
-        return Err("SHADOWSTUDIO_PROVIDER_BASE_URL host is not allowlisted".to_owned());
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_HOST_NOT_ALLOWLISTED",
+            None,
+            None,
+            Some(host),
+            None,
+        );
     }
 
     let provider_id = read("SHADOWSTUDIO_PROVIDER_ID")
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| "shadowstudio-openai-compatible".to_owned());
-    validate_identifier("SHADOWSTUDIO_PROVIDER_ID", &provider_id)?;
-    let model = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_MODEL")?;
-    validate_identifier("SHADOWSTUDIO_PROVIDER_MODEL", &model)?;
-    let api_key = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_API_KEY")?;
-    let context_window = bounded_positive_integer(
+    if validate_identifier("SHADOWSTUDIO_PROVIDER_ID", &provider_id).is_err() {
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_IDENTIFIER_INVALID",
+            None,
+            None,
+            Some(host),
+            None,
+        );
+    }
+    let Ok(model) = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_MODEL") else {
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_IDENTIFIER_INVALID",
+            Some(provider_id),
+            None,
+            Some(host),
+            None,
+        );
+    };
+    if validate_identifier("SHADOWSTUDIO_PROVIDER_MODEL", &model).is_err() {
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_IDENTIFIER_INVALID",
+            Some(provider_id),
+            None,
+            Some(host),
+            None,
+        );
+    }
+    let Ok(context_window) = bounded_positive_integer(
         read("SHADOWSTUDIO_PROVIDER_CONTEXT_WINDOW"),
         "SHADOWSTUDIO_PROVIDER_CONTEXT_WINDOW",
         128_000,
         2_000_000,
-    )?;
-    let max_tokens = bounded_positive_integer(
+    ) else {
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_LIMIT_INVALID",
+            Some(provider_id),
+            Some(model),
+            Some(host),
+            None,
+        );
+    };
+    let Ok(max_tokens) = bounded_positive_integer(
         read("SHADOWSTUDIO_PROVIDER_MAX_TOKENS"),
         "SHADOWSTUDIO_PROVIDER_MAX_TOKENS",
         4_096,
         131_072,
-    )?;
+    ) else {
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_LIMIT_INVALID",
+            Some(provider_id),
+            Some(model),
+            Some(host),
+            None,
+        );
+    };
     if max_tokens > context_window {
-        return Err("SHADOWSTUDIO_PROVIDER_MAX_TOKENS cannot exceed the context window".to_owned());
+        return ProviderActivation::blocked(
+            "MISCONFIGURED",
+            "PROVIDER_LIMIT_INVALID",
+            Some(provider_id),
+            Some(model),
+            Some(host),
+            None,
+        );
     }
 
-    Ok(Some(
-        OpenAiCompatibleProviderConfig::new(
-            provider_id,
-            base_url.trim_end_matches('/'),
-            model,
-            api_key,
-            normalized_hosts.join(","),
-        )
-        .with_limits(context_window, max_tokens),
-    ))
+    let credential_target =
+        match required_text(&mut read, "SHADOWSTUDIO_PROVIDER_CREDENTIAL_TARGET") {
+            Ok(target) => target,
+            Err(_) => {
+                return ProviderActivation::blocked(
+                    "UNCONFIGURED",
+                    "PROVIDER_CREDENTIAL_TARGET_MISSING",
+                    Some(provider_id),
+                    Some(model),
+                    Some(host),
+                    None,
+                );
+            }
+        };
+    let api_key = match secret_store.read(&credential_target) {
+        Ok(secret) => secret,
+        Err(error) => {
+            let state = match error {
+                SecretStoreError::NotFound => "UNCONFIGURED",
+                SecretStoreError::Unavailable
+                | SecretStoreError::AccessDenied
+                | SecretStoreError::OperationFailed => "UNAVAILABLE",
+                SecretStoreError::InvalidTarget | SecretStoreError::InvalidSecret => {
+                    "MISCONFIGURED"
+                }
+            };
+            return ProviderActivation::blocked(
+                state,
+                error.code(),
+                Some(provider_id),
+                Some(model),
+                Some(host),
+                Some(credential_target),
+            );
+        }
+    };
+    let provider = OpenAiCompatibleProviderConfig::new(
+        provider_id.clone(),
+        base_url.trim_end_matches('/'),
+        model.clone(),
+        api_key.expose(),
+        normalized_hosts.join(","),
+    )
+    .with_limits(context_window, max_tokens);
+    ProviderActivation {
+        provider: Some(provider),
+        status: ProviderStatusView::real(
+            "READY",
+            Some(provider_id),
+            Some(model),
+            Some(host),
+            true,
+            None,
+        ),
+        credential_target: Some(credential_target),
+        initialization_error: None,
+    }
 }
 
 fn required_text(
@@ -211,10 +480,14 @@ pub struct HostCore {
     source: Option<AuthorizedFileSystemAssetSource>,
     store: SqliteAssetStore,
     agent: PiAgentRuntime,
+    provider_status: ProviderStatusView,
 }
 
 impl HostCore {
     pub fn open(config: HostConfig) -> Result<Self, String> {
+        if let Some(error) = config.provider_initialization_error {
+            return Err(error.to_owned());
+        }
         let project_id = ProjectId::parse(config.project_id).map_err(display_error)?;
         let source_id = AssetSourceId::parse(config.source_id).map_err(display_error)?;
         let source = config
@@ -244,6 +517,7 @@ impl HostCore {
             source,
             store,
             agent,
+            provider_status: config.provider_status,
         })
     }
 
@@ -510,6 +784,10 @@ impl HostCore {
     pub fn active_pi_process_id(&self) -> Option<u32> {
         self.agent.active_process_id()
     }
+
+    pub fn provider_status(&self) -> ProviderStatusView {
+        self.provider_status.clone()
+    }
 }
 
 struct StoredProposalQuery {
@@ -688,15 +966,67 @@ pub struct ConfirmationView {
     status: &'static str,
 }
 
-struct HostState {
+struct HostRuntimeState {
     core: Mutex<Result<HostCore, String>>,
+    provider_status: ProviderStatusView,
+    provider_credential_target: Option<String>,
+}
+
+impl HostRuntimeState {
+    fn load(secret_store: &dyn SecretStore) -> Self {
+        let provider_mode = env::var("SHADOWSTUDIO_PROVIDER_MODE").ok();
+        match HostConfig::from_environment_with(secret_store) {
+            Ok(config) => Self::from_config(config),
+            Err(_) => Self {
+                core: Mutex::new(Err("HOST_CONFIGURATION_INVALID".to_owned())),
+                provider_status: ProviderStatusView::host_configuration_invalid(
+                    provider_mode.as_deref(),
+                ),
+                provider_credential_target: None,
+            },
+        }
+    }
+
+    fn from_config(config: HostConfig) -> Self {
+        let provider_status = config.provider_status.clone();
+        let provider_credential_target = config.provider_credential_target.clone();
+        let provider_initialization_error = config.provider_initialization_error;
+        match HostCore::open(config) {
+            Ok(core) => Self {
+                core: Mutex::new(Ok(core)),
+                provider_status,
+                provider_credential_target,
+            },
+            Err(error) => Self {
+                core: Mutex::new(Err(error)),
+                provider_status: if provider_initialization_error.is_some() {
+                    provider_status
+                } else {
+                    provider_status.host_unavailable()
+                },
+                provider_credential_target,
+            },
+        }
+    }
+}
+
+struct HostState {
+    runtime: Mutex<HostRuntimeState>,
+    provider_mutation: Mutex<()>,
+    secret_store: Box<dyn SecretStore>,
 }
 
 impl HostState {
     fn from_environment() -> Self {
-        let core = HostConfig::from_environment().and_then(HostCore::open);
+        Self::with_secret_store(Box::new(PlatformSecretStore))
+    }
+
+    fn with_secret_store(secret_store: Box<dyn SecretStore>) -> Self {
+        let runtime = HostRuntimeState::load(secret_store.as_ref());
         Self {
-            core: Mutex::new(core),
+            runtime: Mutex::new(runtime),
+            provider_mutation: Mutex::new(()),
+            secret_store,
         }
     }
 
@@ -704,14 +1034,83 @@ impl HostState {
         &self,
         action: impl FnOnce(&mut HostCore) -> Result<T, String>,
     ) -> Result<T, String> {
-        let mut state = self
-            .core
+        let mut runtime = self
+            .runtime
             .lock()
             .map_err(|_| "desktop host state lock was poisoned".to_owned())?;
+        let state = runtime
+            .core
+            .get_mut()
+            .map_err(|_| "desktop host core lock was poisoned".to_owned())?;
         match state.as_mut() {
             Ok(core) => action(core),
             Err(error) => Err(error.clone()),
         }
+    }
+
+    fn provider_status(&self) -> Result<ProviderStatusView, String> {
+        let runtime = self
+            .runtime
+            .lock()
+            .map_err(|_| "desktop host state lock was poisoned".to_owned())?;
+        Ok(runtime.provider_status.clone())
+    }
+
+    fn store_provider_credential(
+        &self,
+        api_key: SecretValue,
+    ) -> Result<ProviderStatusView, String> {
+        let _mutation = self
+            .provider_mutation
+            .lock()
+            .map_err(|_| "Provider mutation lock was poisoned".to_owned())?;
+        let credential_target = {
+            let runtime = self
+                .runtime
+                .lock()
+                .map_err(|_| "desktop host state lock was poisoned".to_owned())?;
+            runtime
+                .provider_credential_target
+                .clone()
+                .ok_or_else(|| "PROVIDER_CREDENTIAL_TARGET_MISSING".to_owned())?
+        };
+        self.secret_store
+            .write(&credential_target, api_key.expose())
+            .map_err(|error| error.code().to_owned())?;
+        self.reload()
+    }
+
+    fn delete_provider_credential(&self) -> Result<ProviderStatusView, String> {
+        let _mutation = self
+            .provider_mutation
+            .lock()
+            .map_err(|_| "Provider mutation lock was poisoned".to_owned())?;
+        let credential_target = {
+            let runtime = self
+                .runtime
+                .lock()
+                .map_err(|_| "desktop host state lock was poisoned".to_owned())?;
+            runtime
+                .provider_credential_target
+                .clone()
+                .ok_or_else(|| "PROVIDER_CREDENTIAL_TARGET_MISSING".to_owned())?
+        };
+        match self.secret_store.delete(&credential_target) {
+            Ok(()) | Err(SecretStoreError::NotFound) => {}
+            Err(error) => return Err(error.code().to_owned()),
+        }
+        self.reload()
+    }
+
+    fn reload(&self) -> Result<ProviderStatusView, String> {
+        let next = HostRuntimeState::load(self.secret_store.as_ref());
+        let status = next.provider_status.clone();
+        let mut runtime = self
+            .runtime
+            .lock()
+            .map_err(|_| "desktop host state lock was poisoned".to_owned())?;
+        *runtime = next;
+        Ok(status)
     }
 }
 
@@ -773,6 +1172,24 @@ fn asset_organization_confirm(
     state.with_core(|core| core.confirm(proposal_id, approval_id, approver_id))
 }
 
+#[tauri::command]
+fn provider_status(state: State<'_, HostState>) -> Result<ProviderStatusView, String> {
+    state.provider_status()
+}
+
+#[tauri::command]
+fn provider_credential_store(
+    api_key: SecretValue,
+    state: State<'_, HostState>,
+) -> Result<ProviderStatusView, String> {
+    state.store_provider_credential(api_key)
+}
+
+#[tauri::command]
+fn provider_credential_delete(state: State<'_, HostState>) -> Result<ProviderStatusView, String> {
+    state.delete_provider_credential()
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -783,7 +1200,10 @@ pub fn run() {
             asset_source_select_and_refresh,
             asset_search,
             asset_organization_propose,
-            asset_organization_confirm
+            asset_organization_confirm,
+            provider_status,
+            provider_credential_store,
+            provider_credential_delete
         ])
         .run(tauri::generate_context!())
         .expect("failed to run ShadowStudio desktop-host spike");
@@ -791,14 +1211,55 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{HostConfig, HostCore, provider_from_lookup};
+    use super::{HostConfig, HostCore, HostRuntimeState, ProviderStatusView, provider_from_lookup};
+    use crate::secret_store::{SecretStore, SecretStoreError, SecretValue};
     use shadowstudio_domain_kernel::ProjectId;
     use shadowstudio_journal_boundary::SqliteAssetStore;
     use shadowstudio_ports::{JournalStore, OrganizationProposalQuery};
     use std::collections::BTreeMap;
     use std::fs;
     use std::path::PathBuf;
+    use std::sync::Mutex;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[derive(Default)]
+    struct MemorySecretStore {
+        values: Mutex<BTreeMap<String, String>>,
+    }
+
+    impl SecretStore for MemorySecretStore {
+        fn read(&self, target: &str) -> Result<SecretValue, SecretStoreError> {
+            self.values
+                .lock()
+                .expect("memory secret store lock")
+                .get(target)
+                .cloned()
+                .ok_or(SecretStoreError::NotFound)
+                .and_then(SecretValue::new)
+        }
+
+        fn write(&self, target: &str, secret: &str) -> Result<(), SecretStoreError> {
+            self.values
+                .lock()
+                .expect("memory secret store lock")
+                .insert(target.to_owned(), secret.to_owned());
+            Ok(())
+        }
+
+        fn delete(&self, target: &str) -> Result<(), SecretStoreError> {
+            if self
+                .values
+                .lock()
+                .expect("memory secret store lock")
+                .remove(target)
+                .is_some()
+            {
+                Ok(())
+            } else {
+                Err(SecretStoreError::NotFound)
+            }
+        }
+    }
 
     fn provider_values() -> BTreeMap<String, String> {
         BTreeMap::from([
@@ -823,33 +1284,41 @@ mod tests {
                 "shadow-model".to_owned(),
             ),
             (
-                "SHADOWSTUDIO_PROVIDER_API_KEY".to_owned(),
-                "stage8-test-secret".to_owned(),
+                "SHADOWSTUDIO_PROVIDER_CREDENTIAL_TARGET".to_owned(),
+                "ShadowStudio/Provider/test".to_owned(),
             ),
         ])
     }
 
     #[test]
     fn provider_configuration_requires_explicit_safe_cloud_settings() {
-        let deterministic =
-            provider_from_lookup(|_| None).expect("deterministic Provider configuration");
-        assert!(deterministic.is_none());
+        let store = MemorySecretStore::default();
+        let deterministic = provider_from_lookup(|_| None, &store);
+        assert_eq!(deterministic.status.state, "DETERMINISTIC");
+        assert!(deterministic.provider.is_none());
 
         let values = provider_values();
-        let configured = provider_from_lookup(|name| values.get(name).cloned())
-            .expect("valid OpenAI-compatible Provider configuration");
-        assert!(configured.is_some());
+        store
+            .write(
+                values["SHADOWSTUDIO_PROVIDER_CREDENTIAL_TARGET"].as_str(),
+                "stage9-test-secret",
+            )
+            .expect("seed Provider credential");
+        let configured = provider_from_lookup(|name| values.get(name).cloned(), &store);
+        assert_eq!(configured.status.state, "READY");
+        assert!(configured.status.configured);
+        assert!(configured.provider.is_some());
 
         let mut invalid = provider_values();
         invalid.insert(
             "SHADOWSTUDIO_PROVIDER_BASE_URL".to_owned(),
             "http://api.example.test/v1".to_owned(),
         );
-        assert!(
-            provider_from_lookup(|name| invalid.get(name).cloned())
-                .err()
-                .expect("HTTP Provider URL must be rejected")
-                .contains("HTTPS")
+        assert_eq!(
+            provider_from_lookup(|name| invalid.get(name).cloned(), &store)
+                .status
+                .safe_error_code,
+            Some("PROVIDER_ENDPOINT_INVALID")
         );
 
         let mut invalid = provider_values();
@@ -857,20 +1326,78 @@ mod tests {
             "SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS".to_owned(),
             "other.example.test".to_owned(),
         );
-        assert!(
-            provider_from_lookup(|name| invalid.get(name).cloned())
-                .err()
-                .expect("non-allowlisted Provider host must be rejected")
-                .contains("not allowlisted")
+        assert_eq!(
+            provider_from_lookup(|name| invalid.get(name).cloned(), &store)
+                .status
+                .safe_error_code,
+            Some("PROVIDER_HOST_NOT_ALLOWLISTED")
         );
 
         let mut invalid = provider_values();
-        invalid.remove("SHADOWSTUDIO_PROVIDER_API_KEY");
-        let error = provider_from_lookup(|name| invalid.get(name).cloned())
-            .err()
-            .expect("missing Provider key must be rejected");
-        assert!(error.contains("SHADOWSTUDIO_PROVIDER_API_KEY"));
-        assert!(!error.contains("stage8-test-secret"));
+        invalid.insert(
+            "SHADOWSTUDIO_PROVIDER_CREDENTIAL_TARGET".to_owned(),
+            "ShadowStudio/Provider/missing".to_owned(),
+        );
+        let missing = provider_from_lookup(|name| invalid.get(name).cloned(), &store);
+        assert_eq!(missing.status.state, "UNCONFIGURED");
+        assert_eq!(
+            missing.status.safe_error_code,
+            Some("PROVIDER_CREDENTIAL_MISSING")
+        );
+        assert!(!format!("{:?}", missing.status.safe_error_code).contains("stage9-test-secret"));
+    }
+
+    #[test]
+    fn host_runtime_does_not_report_provider_ready_when_core_open_fails() {
+        let task_dir = task_directory("invalid-host-runtime");
+        let values = provider_values();
+        let store = MemorySecretStore::default();
+        store
+            .write(
+                values["SHADOWSTUDIO_PROVIDER_CREDENTIAL_TARGET"].as_str(),
+                "stage9-test-secret",
+            )
+            .expect("seed Provider credential");
+        let activation = provider_from_lookup(|name| values.get(name).cloned(), &store);
+        assert_eq!(activation.status.state, "READY");
+
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("..");
+        let runtime = HostRuntimeState::from_config(HostConfig {
+            database_path: task_dir.join("project.sqlite3"),
+            source_root: None,
+            node_program: PathBuf::from("node"),
+            pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
+            pi_working_directory: repo_root.join("services/pi-agent-core"),
+            project_id: String::new(),
+            source_id: "local-media".to_owned(),
+            provider: activation.provider,
+            provider_status: activation.status,
+            provider_credential_target: activation.credential_target,
+            provider_initialization_error: activation.initialization_error,
+        });
+
+        assert_eq!(runtime.provider_status.state, "UNAVAILABLE");
+        assert!(!runtime.provider_status.configured);
+        assert_eq!(
+            runtime.provider_status.safe_error_code,
+            Some("HOST_CONFIGURATION_INVALID")
+        );
+        if task_dir.exists() {
+            fs::remove_dir_all(&task_dir).expect("remove task directory");
+        }
+    }
+
+    #[test]
+    fn host_configuration_failure_preserves_the_deterministic_provider_mode() {
+        let status = ProviderStatusView::host_configuration_invalid(None);
+        assert_eq!(status.mode, "deterministic");
+        assert_eq!(status.state, "UNAVAILABLE");
+        assert_eq!(status.data_level, "DISABLED");
+        assert!(!status.configured);
+        assert_eq!(status.safe_error_code, Some("HOST_CONFIGURATION_INVALID"));
     }
 
     #[test]
@@ -895,6 +1422,9 @@ mod tests {
             project_id: "shadowstudio-spike".to_owned(),
             source_id: "local-media".to_owned(),
             provider: None,
+            provider_status: ProviderStatusView::deterministic(),
+            provider_credential_target: None,
+            provider_initialization_error: None,
         };
         let mut core = HostCore::open(config.clone()).expect("open host core");
 
@@ -1023,6 +1553,9 @@ mod tests {
             project_id: "shadowstudio-search-context".to_owned(),
             source_id: "local-media".to_owned(),
             provider: None,
+            provider_status: ProviderStatusView::deterministic(),
+            provider_credential_target: None,
+            provider_initialization_error: None,
         };
         let mut core = HostCore::open(config).expect("open host core");
         core.refresh(100).expect("refresh assets");
@@ -1094,6 +1627,9 @@ mod tests {
             project_id: "shadowstudio-source-selection".to_owned(),
             source_id: "local-media".to_owned(),
             provider: None,
+            provider_status: ProviderStatusView::deterministic(),
+            provider_credential_target: None,
+            provider_initialization_error: None,
         };
         let mut core = HostCore::open(config).expect("open host without source");
         let initial = core.projection().expect("read empty projection");

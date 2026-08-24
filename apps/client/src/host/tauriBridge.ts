@@ -55,6 +55,24 @@ export interface OrganizationConfirmationView {
   status: 'CONFIRMED';
 }
 
+export type ProviderRuntimeState =
+  | 'DETERMINISTIC'
+  | 'READY'
+  | 'UNCONFIGURED'
+  | 'MISCONFIGURED'
+  | 'UNAVAILABLE';
+
+export interface ProviderStatusView {
+  mode: 'deterministic' | 'openai_compatible';
+  state: ProviderRuntimeState;
+  providerId: string | null;
+  modelId: string | null;
+  endpointHost: string | null;
+  configured: boolean;
+  dataLevel: 'DISABLED' | 'TEXT_METADATA';
+  safeErrorCode: string | null;
+}
+
 export interface ShadowStudioHostBridge {
   projection: {
     read(): Promise<unknown>;
@@ -70,6 +88,11 @@ export interface ShadowStudioHostBridge {
       request: OrganizationConfirmationRequest,
     ): Promise<OrganizationConfirmationView>;
   };
+  provider: {
+    status(): Promise<ProviderStatusView>;
+    storeCredential(apiKey: string): Promise<ProviderStatusView>;
+    deleteCredential(): Promise<ProviderStatusView>;
+  };
 }
 
 declare global {
@@ -82,44 +105,59 @@ declare global {
     shadowStudio?: {
       projection?: ShadowStudioHostBridge['projection'];
       assets?: ShadowStudioHostBridge['assets'];
+      provider?: ShadowStudioHostBridge['provider'];
     };
   }
 }
 
 export function installTauriHostBridge() {
   const invoke = window.__TAURI__?.core?.invoke;
-  if (!invoke || window.shadowStudio) return;
+  if (!invoke) return;
+  const existing = window.shadowStudio ?? {};
   window.shadowStudio = {
-    projection: {
-      read: () => invoke('projection_read'),
-    },
-    assets: {
-      refresh: (request: AssetRefreshRequest = {}) =>
-        invoke('asset_source_refresh', {
-          limit: request.limit ?? 10_000,
-        }),
-      selectSource: (request: AssetRefreshRequest = {}) =>
-        invoke<unknown | null>('asset_source_select_and_refresh', {
-          limit: request.limit ?? 10_000,
-        }),
-      search: (request: AssetSearchRequest) =>
-        invoke<AssetSearchView>('asset_search', {
-          query: request.query,
-          limit: request.limit ?? 200,
-        }),
-      propose: (request: OrganizationProposalRequest) =>
-        invoke<OrganizationProposalView>('asset_organization_propose', {
-          query: request.query,
-          limit: request.limit ?? 200,
-          expectedRevision: request.expectedRevision,
-          contextDigest: request.contextDigest,
-        }),
-      confirm: (request: OrganizationConfirmationRequest) =>
-        invoke<OrganizationConfirmationView>('asset_organization_confirm', {
-          proposalId: request.proposalId,
-          approvalId: request.approvalId,
-          approverId: request.approverId,
-        }),
-    },
+    projection:
+      existing.projection ??
+      ({
+        read: () => invoke('projection_read'),
+      } satisfies ShadowStudioHostBridge['projection']),
+    assets:
+      existing.assets ??
+      ({
+        refresh: (request: AssetRefreshRequest = {}) =>
+          invoke('asset_source_refresh', {
+            limit: request.limit ?? 10_000,
+          }),
+        selectSource: (request: AssetRefreshRequest = {}) =>
+          invoke<unknown | null>('asset_source_select_and_refresh', {
+            limit: request.limit ?? 10_000,
+          }),
+        search: (request: AssetSearchRequest) =>
+          invoke<AssetSearchView>('asset_search', {
+            query: request.query,
+            limit: request.limit ?? 200,
+          }),
+        propose: (request: OrganizationProposalRequest) =>
+          invoke<OrganizationProposalView>('asset_organization_propose', {
+            query: request.query,
+            limit: request.limit ?? 200,
+            expectedRevision: request.expectedRevision,
+            contextDigest: request.contextDigest,
+          }),
+        confirm: (request: OrganizationConfirmationRequest) =>
+          invoke<OrganizationConfirmationView>('asset_organization_confirm', {
+            proposalId: request.proposalId,
+            approvalId: request.approvalId,
+            approverId: request.approverId,
+          }),
+      } satisfies ShadowStudioHostBridge['assets']),
+    provider:
+      existing.provider ??
+      ({
+        status: () => invoke<ProviderStatusView>('provider_status'),
+        storeCredential: (apiKey: string) =>
+          invoke<ProviderStatusView>('provider_credential_store', { apiKey }),
+        deleteCredential: () =>
+          invoke<ProviderStatusView>('provider_credential_delete'),
+      } satisfies ShadowStudioHostBridge['provider']),
   };
 }

@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "goal": "完成素材 Agent Stage 9 的第一条安全纵向切片：以 Windows Credential Manager 替代真实 Provider 的进程级密钥输入，由 Rust Host 提供非敏感 Provider 状态与凭据管理命令，并在现有 Agent 设置菜单中接入真实宿主状态。",
+  "confirmedScope": [
+    "F-1 scope repository_fact：Stage 8 已完成 OpenAI-compatible Provider 与 deterministic 默认模式，但明确排除了 Windows Credential Manager 和 Provider 设置 UI。",
+    "F-2 risk repository_fact：当前 Rust Host 从 SHADOWSTUDIO_PROVIDER_API_KEY 读取明文密钥；虽然受管 Node 子进程使用 env_clear，但发布级凭据仍缺少 Windows 安全存储。",
+    "F-3 technical repository_fact：Tauri Host 是 Windows 平台设施、Provider 配置和 Pi 生命周期的所有者；React 只应通过窄 IPC facade 获取非敏感状态并提交短生命周期凭据。",
+    "新增 Windows Credential Manager SecretStore adapter，支持当前用户上下文下的 generic credential 读取、写入和删除。",
+    "openai_compatible 模式改为使用 SHADOWSTUDIO_PROVIDER_CREDENTIAL_TARGET 引用凭据；API key 不再要求从父进程环境读取。",
+    "新增 Host-owned provider_status、provider_credential_store 和 provider_credential_delete 命令；状态只包含 mode、state、providerId、modelId、endpointHost、configured、dataLevel 和稳定 safeErrorCode。",
+    "在现有 Agent 设置菜单内显示 Provider 状态；仅在桌面宿主和 real mode 可用时允许保存或删除凭据，Web 预览明确显示宿主未连接。",
+    "凭据写入或删除后重建 Host runtime；读取失败时 real mode fail closed，不静默降级到 deterministic。"
+  ],
+  "excludedScope": [
+    "不增加第二个 Agent 引擎，不修改 Pi turn loop、工具白名单或虚拟提案审批语义。",
+    "不实现真实外部 endpoint smoke、Provider marketplace、多 Provider 管理、模型目录或自动网络探测。",
+    "不把 API key、完整 Base URL、credential target、Authorization、prompt、response、stderr 或原始 Win32/Provider 错误返回给 React、Journal、Projection 或日志。",
+    "不修改冻结 contracts、baselines、generated bindings、Gate D 状态或 Adobe 能力。",
+    "不发送媒体字节、缩略图、音频、转写或 Adobe 工程数据。",
+    "不实现物理文件移动、重命名、删除、自动批准或后台自动确认。"
+  ],
+  "technicalDecisions": [
+    "SecretStore 位于 Tauri infrastructure 边界，不进入 Domain、Application 或业务 Port 的用例签名。",
+    "Windows 实现使用 target-specific windows-sys 0.61.2 Win32_Security_Credentials API；非 Windows 构建返回稳定 unavailable 错误。",
+    "Credential target 由 Rust Host 环境配置拥有，React 不能读取或修改 target，只能向已配置 target 写入或删除 API key。",
+    "Node 继续接收由 Rust 从 Credential Manager 解析出的短生命周期 child env API key；env_clear 与现有安全错误归一化保持不变。",
+    "Provider status 使用稳定枚举 DETERMINISTIC、READY、UNCONFIGURED、MISCONFIGURED、UNAVAILABLE；safeErrorCode 不包含底层错误文本。",
+    "写入和删除凭据后由 HostState 重新读取环境、Credential Manager 与数据库配置，原子替换当前 runtime 状态。"
+  ],
+  "defaults": [
+    "Credential target 缺失时 openai_compatible 状态为 UNCONFIGURED，真实 Agent 调用 fail closed；deterministic 模式不访问 SecretStore。",
+    "Credential 使用 CRED_TYPE_GENERIC 与 CRED_PERSIST_LOCAL_MACHINE，target 采用应用固定前缀并由部署环境显式配置。",
+    "空密钥、包含 NUL 的 target 或密钥、超出 Win32 generic credential blob 上限的值直接拒绝。",
+    "Web 预览没有 Tauri bridge 时只显示 HOST_UNAVAILABLE，不提供伪造的 configured 状态。",
+    "CI 与默认本地验证不配置真实 Provider，不产生外部网络请求或费用。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标是 Windows 11 x64 Tauri Host；Credential Manager 使用当前用户上下文，非 Windows 仅保留可编译的 unavailable adapter。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围只覆盖真实 Provider 的凭据激活、Host 状态和现有设置菜单接入。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "沿用 Rust、Tauri、React、MUI、Lucide 和 Pi Agent Core 0.84.2；新增 windows-sys 平台依赖。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "API key 仅持久化在 Windows Credential Manager，不进入 SQLite、Journal、Projection、本地配置或浏览器存储。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "凭据操作只在显式设置或 Host 启动时执行；不增加后台轮询和网络请求。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "deterministic 默认模式、现有素材搜索/提案/确认链路和零圆角 UI 保持兼容。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "真实模式 fail closed；React 只接收非敏感状态，所有错误映射为稳定 code，密钥不进入日志或持久化业务数据。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "Windows SecretStore 可使用唯一测试 target 完成 write/read/delete round-trip，并在测试结束时删除测试凭据；空值、NUL、过大值和缺失 target 被安全拒绝。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "openai_compatible 配置只通过 credential target 解析 API key；缺失或不可读凭据产生稳定状态和 safe error code，错误文本、Debug 与 IPC 不包含密钥、target 或 Win32 原始诊断。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "provider_status、provider_credential_store 和 provider_credential_delete 由 Rust Host 执行；写入或删除后 runtime 状态正确变为 READY 或 UNCONFIGURED，deterministic 模式不访问 SecretStore。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "React bridge 和 Agent 设置菜单只展示非敏感 Provider 状态；桌面宿主不可用时显示明确状态，保存输入不会回显或持久化 API key。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-5",
+      "description": "现有 deterministic 素材搜索、Pi 虚拟整理提案、人工确认、env_clear 和安全错误测试保持通过，默认验证无外部网络。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-6",
+      "description": "Tauri tests/build、client typecheck/build/e2e、verify:all、strict Gate D 与 git diff 检查通过；预览服务继续运行且任务新增的临时测试资源全部清理。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

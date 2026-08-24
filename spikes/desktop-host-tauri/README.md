@@ -27,7 +27,8 @@ To explicitly enable one OpenAI-compatible Provider, set:
 - `SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS` to a comma-separated exact host
   allowlist containing the endpoint host
 - `SHADOWSTUDIO_PROVIDER_MODEL`
-- `SHADOWSTUDIO_PROVIDER_API_KEY`
+- `SHADOWSTUDIO_PROVIDER_CREDENTIAL_TARGET` to a Windows Credential Manager
+  generic credential target under the `ShadowStudio/Provider/` prefix
 - `SHADOWSTUDIO_PROVIDER_DATA_LEVEL=TEXT_METADATA`
 
 Optional Provider values:
@@ -36,11 +37,16 @@ Optional Provider values:
   `shadowstudio-openai-compatible`)
 - `SHADOWSTUDIO_PROVIDER_CONTEXT_WINDOW` (defaults to `128000`)
 - `SHADOWSTUDIO_PROVIDER_MAX_TOKENS` (defaults to `4096`)
-- `SHADOWSTUDIO_PROVIDER_MAX_RETRIES` must remain `0` in Stage 8
+- `SHADOWSTUDIO_PROVIDER_MAX_RETRIES` must remain `0`
 
-The API key is process-scoped only. It is not written to config, Journal,
-Projection, React or logs. Windows Credential Manager persistence remains a
-release hardening item and is not claimed by this spike.
+The API key is persisted only in Windows Credential Manager. Use the Provider
+controls in the Agent settings menu to write or delete the credential at the
+configured target. React receives only safe Provider status fields and never
+receives the target or a stored key. At runtime the Rust Provider configuration
+and its cleared child-process environment contain short-lived key copies; these
+copies are not written to config, SQLite, Journal, Projection, browser storage
+or logs. Non-Windows builds report the SecretStore as unavailable and real
+Provider mode fails closed.
 
 The selected absolute path stays inside the Rust host for the current session.
 React and Pi receive only the bounded Projection and organization context.

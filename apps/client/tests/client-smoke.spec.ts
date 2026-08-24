@@ -1206,6 +1206,348 @@ test('stale search context is reported as proposal generation failure', async ({
     .toEqual({ search: 1, propose: 1 });
 });
 
+test('Provider settings expose safe host status and never persist the API key', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const hostWindow = window as Window & {
+      __providerCalls?: {
+        stored: number;
+        deleted: number;
+        apiKey: string | null;
+      };
+      __TAURI__?: {
+        core?: {
+          invoke<T>(
+            command: string,
+            args?: Record<string, unknown>,
+          ): Promise<T>;
+        };
+      };
+    };
+    hostWindow.__providerCalls = {
+      stored: 0,
+      deleted: 0,
+      apiKey: null,
+    };
+    window.shadowStudio = {
+      projection: {
+        read: () => Promise.reject(new Error('fixture fallback')),
+      },
+    };
+    hostWindow.__TAURI__ = {
+      core: {
+        invoke: async <T,>(
+          command: string,
+          args?: Record<string, unknown>,
+        ) => {
+          if (command === 'projection_read') {
+            throw new Error('fixture fallback');
+          }
+          if (command === 'provider_status') {
+            return {
+              mode: 'openai_compatible',
+              state: 'UNCONFIGURED',
+              providerId: 'shadowstudio-openai-compatible',
+              modelId: 'shadow-model',
+              endpointHost: 'api.example.test',
+              configured: false,
+              dataLevel: 'TEXT_METADATA',
+              safeErrorCode: 'PROVIDER_CREDENTIAL_MISSING',
+            } as T;
+          }
+          if (command === 'provider_credential_store') {
+            hostWindow.__providerCalls!.stored += 1;
+            hostWindow.__providerCalls!.apiKey = String(args?.apiKey ?? '');
+            return {
+              mode: 'openai_compatible',
+              state: 'READY',
+              providerId: 'shadowstudio-openai-compatible',
+              modelId: 'shadow-model',
+              endpointHost: 'api.example.test',
+              configured: true,
+              dataLevel: 'TEXT_METADATA',
+              safeErrorCode: null,
+            } as T;
+          }
+          if (command === 'provider_credential_delete') {
+            hostWindow.__providerCalls!.deleted += 1;
+            hostWindow.__providerCalls!.apiKey = null;
+            return {
+              mode: 'openai_compatible',
+              state: 'UNCONFIGURED',
+              providerId: 'shadowstudio-openai-compatible',
+              modelId: 'shadow-model',
+              endpointHost: 'api.example.test',
+              configured: false,
+              dataLevel: 'TEXT_METADATA',
+              safeErrorCode: 'PROVIDER_CREDENTIAL_MISSING',
+            } as T;
+          }
+          throw new Error(`unexpected command: ${command}`);
+        },
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  await page
+    .getByRole('button', {
+      name: '模型、思维强度与执行权限',
+      exact: true,
+    })
+    .click();
+  const provider = page.getByRole('region', {
+    name: 'Provider 安全状态',
+    exact: true,
+  });
+  await expect(provider).toContainText('等待凭据');
+  await expect(provider).toContainText('shadow-model');
+  await expect(provider).toContainText('api.example.test');
+  await expect(provider).toContainText('PROVIDER_CREDENTIAL_MISSING');
+
+  const apiKey = provider.getByLabel('API Key', { exact: true });
+  await apiKey.fill('stage9-browser-test-secret');
+  await provider.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(provider).toContainText('已安全配置');
+  await expect(apiKey).toHaveValue('');
+  await expect(provider).not.toContainText('stage9-browser-test-secret');
+  expect(
+    await page.evaluate(async () => {
+      const databases =
+        'databases' in indexedDB ? await indexedDB.databases() : [];
+      const localStorageSnapshot = JSON.stringify(window.localStorage);
+      const sessionStorageSnapshot = JSON.stringify(window.sessionStorage);
+      return {
+        localStorageContainsSecret: localStorageSnapshot.includes(
+          'stage9-browser-test-secret',
+        ),
+        sessionStorageContainsSecret: sessionStorageSnapshot.includes(
+          'stage9-browser-test-secret',
+        ),
+        urlContainsSecret: window.location.href.includes(
+          'stage9-browser-test-secret',
+        ),
+        providerDatabase: databases.some((database) =>
+          database.name?.toLowerCase().includes('provider'),
+        ),
+      };
+    }),
+  ).toEqual({
+    localStorageContainsSecret: false,
+    sessionStorageContainsSecret: false,
+    urlContainsSecret: false,
+    providerDatabase: false,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __providerCalls?: {
+                stored: number;
+                deleted: number;
+                apiKey: string | null;
+              };
+            }
+          ).__providerCalls,
+      ),
+    )
+    .toEqual({
+      stored: 1,
+      deleted: 0,
+      apiKey: 'stage9-browser-test-secret',
+    });
+
+  await provider.getByRole('button', { name: '删除', exact: true }).click();
+  await expect(provider).toContainText('等待凭据');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __providerCalls?: {
+                stored: number;
+                deleted: number;
+                apiKey: string | null;
+              };
+            }
+          ).__providerCalls,
+      ),
+    )
+    .toEqual({
+      stored: 1,
+      deleted: 1,
+      apiKey: null,
+    });
+});
+
+test('Provider settings discard failed credentials and ignore stale status responses', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const unconfigured = {
+      mode: 'openai_compatible' as const,
+      state: 'UNCONFIGURED' as const,
+      providerId: 'shadowstudio-openai-compatible',
+      modelId: 'shadow-model',
+      endpointHost: 'api.example.test',
+      configured: false,
+      dataLevel: 'TEXT_METADATA' as const,
+      safeErrorCode: 'PROVIDER_CREDENTIAL_MISSING',
+    };
+    const ready = {
+      ...unconfigured,
+      state: 'READY' as const,
+      configured: true,
+      safeErrorCode: null,
+    };
+    let statusCalls = 0;
+    let resolveFirstStatus:
+      | ((value: typeof unconfigured) => void)
+      | undefined;
+    (
+      window as Window & {
+        __providerRace?: {
+          calls(): number;
+          resolveFirst(): void;
+        };
+      }
+    ).__providerRace = {
+      calls: () => statusCalls,
+      resolveFirst: () => resolveFirstStatus?.(unconfigured),
+    };
+    window.shadowStudio = {
+      provider: {
+        status: () => {
+          statusCalls += 1;
+          if (statusCalls === 1) {
+            return new Promise((resolve) => {
+              resolveFirstStatus = resolve;
+            });
+          }
+          return Promise.resolve(ready);
+        },
+        storeCredential: () => Promise.reject(new Error('safe failure')),
+        deleteCredential: () => Promise.resolve(unconfigured),
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const settingsButton = page.getByRole('button', {
+    name: '模型、思维强度与执行权限',
+    exact: true,
+  });
+  await settingsButton.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __providerRace?: { calls(): number };
+            }
+          ).__providerRace?.calls(),
+      ),
+    )
+    .toBe(1);
+  await page.locator('.MuiBackdrop-root').click({ position: { x: 5, y: 5 } });
+  await settingsButton.click();
+
+  const provider = page.getByRole('region', {
+    name: 'Provider 安全状态',
+    exact: true,
+  });
+  const apiKey = provider.getByLabel('API Key', { exact: true });
+  await expect(provider).toContainText('已安全配置');
+  await expect(apiKey).toBeDisabled();
+  await page.evaluate(() =>
+    (
+      window as Window & {
+        __providerRace?: { resolveFirst(): void };
+      }
+    ).__providerRace?.resolveFirst(),
+  );
+  await expect(apiKey).toBeEnabled();
+  await expect(provider).toContainText('已安全配置');
+
+  await apiKey.fill('stage9-failed-secret');
+  await provider.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(apiKey).toHaveValue('');
+  await page.locator('.MuiBackdrop-root').click({ position: { x: 5, y: 5 } });
+  await expect(provider).toBeHidden();
+  await page.locator('.composer-config').click();
+  await expect(apiKey).toHaveValue('');
+  await expect(provider).not.toContainText('stage9-failed-secret');
+});
+
+test('Provider settings disable credential writes while the real host is unavailable', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let storeCalls = 0;
+    (
+      window as Window & {
+        __unavailableProviderStoreCalls?: () => number;
+      }
+    ).__unavailableProviderStoreCalls = () => storeCalls;
+    window.shadowStudio = {
+      provider: {
+        status: () =>
+          Promise.resolve({
+            mode: 'openai_compatible',
+            state: 'UNAVAILABLE',
+            providerId: 'shadowstudio-openai-compatible',
+            modelId: 'shadow-model',
+            endpointHost: 'api.example.test',
+            configured: false,
+            dataLevel: 'TEXT_METADATA',
+            safeErrorCode: 'PROVIDER_SECRET_STORE_UNAVAILABLE',
+          }),
+        storeCredential: () => {
+          storeCalls += 1;
+          return Promise.reject(new Error('must not be called'));
+        },
+        deleteCredential: () => Promise.reject(new Error('must not be called')),
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await page
+    .getByRole('button', {
+      name: '模型、思维强度与执行权限',
+      exact: true,
+    })
+    .click();
+
+  const provider = page.getByRole('region', {
+    name: 'Provider 安全状态',
+    exact: true,
+  });
+  await expect(provider).toContainText('当前不可用');
+  await expect(provider).toContainText('PROVIDER_SECRET_STORE_UNAVAILABLE');
+  await expect(provider.getByLabel('API Key', { exact: true })).toBeDisabled();
+  await expect(
+    provider.getByRole('button', { name: '保存', exact: true }),
+  ).toBeDisabled();
+  expect(
+    await page.evaluate(
+      () =>
+        (
+          window as Window & {
+            __unavailableProviderStoreCalls?: () => number;
+          }
+        ).__unavailableProviderStoreCalls?.(),
+    ),
+  ).toBe(0);
+});
+
 test('Agent tabs and history menu have deterministic keyboard focus', async ({
   page,
 }) => {

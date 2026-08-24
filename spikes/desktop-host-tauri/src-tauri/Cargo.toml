@@ -21,6 +21,10 @@ shadowstudio-journal-boundary = { path = "../../../crates/journal-boundary" }
 shadowstudio-ports = { path = "../../../crates/ports" }
 tauri = { version = "2.11.5", features = [] }
 tauri-plugin-dialog = "2.7.2"
+zeroize = "1.8.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
 
 [lib]
 name = "shadowstudio_desktop_host_tauri_spike"

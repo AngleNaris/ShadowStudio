@@ -1,0 +1,34 @@
+{
+  "include": [
+    ".codex/asset-agent-stage9-*.json",
+    ".codex/asset-agent-stage9-*.md",
+    "apps/client/src/components/AgentPanel.tsx",
+    "apps/client/src/host/tauriBridge.ts",
+    "apps/client/src/styles.css",
+    "apps/client/tests/client-smoke.spec.ts",
+    "docs/verification/EV-PA0-11-001.md",
+    "spikes/desktop-host-tauri/README.md",
+    "spikes/desktop-host-tauri/src-tauri/Cargo.lock",
+    "spikes/desktop-host-tauri/src-tauri/Cargo.toml",
+    "spikes/desktop-host-tauri/src-tauri/src/lib.rs",
+    "spikes/desktop-host-tauri/src-tauri/src/secret_store.rs",
+    "verification.md"
+  ],
+  "exclude": [
+    "contracts/**",
+    "contracts/baselines/**",
+    "contracts/generated/**",
+    "crates/domain-kernel/**",
+    "crates/app-core/**",
+    "crates/journal-boundary/**",
+    "services/pi-agent-core/**",
+    "docs/adobe/**"
+  ],
+  "modules": [
+    "windows-secret-store",
+    "provider-host-activation",
+    "provider-status-facade",
+    "provider-settings-surface",
+    "provider-security-verification"
+  ]
+}
