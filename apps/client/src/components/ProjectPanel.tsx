@@ -22,6 +22,8 @@ interface ProjectPanelProps {
   onSelectAsset: (assetId: string) => void;
   userBins: BinNode[];
   onCreateUserBin: () => void;
+  activeBinId: string | null;
+  onSelectBin: (binId: string | null) => void;
 }
 
 interface TreeGroup {
@@ -45,6 +47,8 @@ export default function ProjectPanel({
   onSelectAsset,
   userBins,
   onCreateUserBin,
+  activeBinId,
+  onSelectBin,
 }: ProjectPanelProps) {
   const { assets, bins, smartBins } = useAssetProjection();
   const [search, setSearch] = useState('');
@@ -170,11 +174,16 @@ export default function ProjectPanel({
       </PanelHeader>
 
       <nav className="project-tree" aria-label="项目文件夹树">
-        <div className="project-root">
+        <button
+          type="button"
+          className={`project-root ${activeBinId === null ? 'selected' : ''}`}
+          aria-pressed={activeBinId === null}
+          onClick={() => onSelectBin(null)}
+        >
           <Folder size={14} />
           <span>纪录片《城与人》</span>
           <small>{assets.length}</small>
-        </div>
+        </button>
 
         {visibleGroups.map((group) => {
           const GroupIcon = group.icon;
@@ -205,9 +214,12 @@ export default function ProjectPanel({
                       <div className="tree-folder" key={bin.id}>
                         <button
                           type="button"
-                          className="tree-folder-row"
+                          className={`tree-folder-row ${
+                            activeBinId === bin.id ? 'selected' : ''
+                          }`}
                           draggable
                           aria-expanded={binExpanded}
+                          aria-pressed={activeBinId === bin.id}
                           onDragStart={(event) =>
                             beginDrag(event, {
                               kind: 'bin',
@@ -215,7 +227,10 @@ export default function ProjectPanel({
                               assetIds: bin.assetIds,
                             })
                           }
-                          onClick={() => toggle(bin.id)}
+                          onClick={() => {
+                            toggle(bin.id);
+                            onSelectBin(activeBinId === bin.id ? null : bin.id);
+                          }}
                         >
                           {binExpanded ? (
                             <ChevronDown size={13} />

@@ -1126,9 +1126,14 @@ body.resizing-row * {
 
 .project-root {
   display: grid;
+  width: 100%;
   height: 32px;
   grid-template-columns: 17px minmax(0, 1fr) auto;
   align-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
   gap: 5px;
   padding: 0 9px;
   color: var(--color-fg);
@@ -1187,6 +1192,12 @@ body.resizing-row * {
 .tree-folder-row:hover,
 .tree-file-row:hover {
   background: var(--color-control);
+  color: var(--color-fg);
+}
+
+.project-root.selected,
+.tree-folder-row.selected {
+  background: var(--color-selection);
   color: var(--color-fg);
 }
 

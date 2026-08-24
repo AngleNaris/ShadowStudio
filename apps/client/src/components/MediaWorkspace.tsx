@@ -28,6 +28,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Asset,
   type AssetType,
+  type BinNode,
 } from '../data';
 import { useAssetProjection } from '../projection/AssetProjectionProvider';
 import { PanelHeader, ToolButton } from './Controls';
@@ -83,6 +84,7 @@ interface MediaWorkspaceProps {
   onSelectAsset: (assetId: string | null) => void;
   onToast: (message: string) => void;
   command: WorkspaceCommand | null;
+  activeBin: BinNode | null;
 }
 
 export type WorkspaceCommandAction =
@@ -310,6 +312,7 @@ export default function MediaWorkspace({
   onSelectAsset,
   onToast,
   command,
+  activeBin,
 }: MediaWorkspaceProps) {
   const { assets, bins, initialPositions } = useAssetProjection();
   const knownAssetIds = useMemo(
@@ -504,6 +507,10 @@ export default function MediaWorkspace({
 
   const visibleAssets = useMemo(() => {
     let items = canvasAssets;
+    if (activeBin) {
+      const memberIds = new Set(activeBin.assetIds);
+      items = items.filter((asset) => memberIds.has(asset.id));
+    }
     const normalized = search.trim().toLocaleLowerCase();
     if (normalized) {
       items = items.filter((asset) => asset.name.toLocaleLowerCase().includes(normalized));
@@ -514,11 +521,15 @@ export default function MediaWorkspace({
     if (facet === 'offline') items = items.filter((asset) => asset.status === '离线');
     if (type !== 'all') items = items.filter((asset) => asset.type === type);
     return items;
-  }, [canvasAssets, facet, search, type]);
+  }, [activeBin, canvasAssets, facet, search, type]);
 
   const visibleAssetIds = useMemo(
     () => new Set(visibleAssets.map((asset) => asset.id)),
     [visibleAssets],
+  );
+  const visibleSelectedCount = useMemo(
+    () => [...selectedIds].filter((assetId) => visibleAssetIds.has(assetId)).length,
+    [selectedIds, visibleAssetIds],
   );
 
   const raiseAsset = (assetId: string) => {
@@ -1197,7 +1208,11 @@ export default function MediaWorkspace({
   );
 
   return (
-    <section className="media-workspace" aria-label="素材画布">
+    <section
+      className="media-workspace"
+      aria-label="素材画布"
+      data-active-bin-id={activeBin?.id ?? ''}
+    >
       <PanelHeader className="canvas-tab-header">
         <div className="canvas-tabs" role="tablist" aria-label="素材画布标签">
           {canvases.map((canvas) => (
@@ -1319,7 +1334,8 @@ export default function MediaWorkspace({
           </div>
           <span className="toolbar-summary">
             {visibleAssets.length}/{activeCanvas.assetIds.length}
-            {selectedIds.size ? ` · 已选 ${selectedIds.size}` : ''}
+            {activeBin ? ` · ${activeBin.label}` : ''}
+            {visibleSelectedCount ? ` · 已选 ${visibleSelectedCount}` : ''}
           </span>
         </div>
 
@@ -1619,7 +1635,8 @@ export default function MediaWorkspace({
         <span>素材 {activeCanvas.assetIds.length} 项</span>
         <span>
           显示 {visibleAssets.length} 项
-          {selectedIds.size ? ` · 已选 ${selectedIds.size}` : ''}
+          {activeBin ? ` · ${activeBin.label}` : ''}
+          {visibleSelectedCount ? ` · 已选 ${visibleSelectedCount}` : ''}
         </span>
       </footer>
 
@@ -1684,7 +1701,8 @@ export default function MediaWorkspace({
 
           <span className="toolbar-overflow-summary">
             显示 {visibleAssets.length}/{activeCanvas.assetIds.length}
-            {selectedIds.size ? ` · 已选 ${selectedIds.size}` : ''}
+            {activeBin ? ` · ${activeBin.label}` : ''}
+            {visibleSelectedCount ? ` · 已选 ${visibleSelectedCount}` : ''}
           </span>
         </div>
       </Menu>

@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0RNRHR5NE4GVVDTWTNPJWYB"
+  },
+  "revision": 6,
+  "status": "passed",
+  "requirementsDigest": "sha256:fd0265e931c1a64d6e519c199d43dec14c611e27f5c84f6acf054de9a599426d",
+  "planVersion": 2,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0RP9JV6R7B3B0H7ZX0N288Z",
+      "criterionId": "01M0RNVNW6SM8SY1JJK9P08H5K",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RP9JV7CPM6ZJNCCN8MF071",
+        "status": "passed",
+        "summary": "Playwright selects a host-confirmed user collection, observes the pressed tree row and active workspace range, then clears it by clicking the active row again.",
+        "command": "npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:31:24.387Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0RP9JV66W6GN8H0QCR4C0QJ",
+      "criterionId": "01M0RNVNW7W0R8R6HC6J1DPJEC",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RP9JV7EJ2XKHBN5QBS839Q",
+        "status": "passed",
+        "summary": "The browser keeps both freeform cards in the DOM, marks the non-member filtered-out and aria-disabled, excludes it from keyboard and marquee paths, and rejects a forced click selection.",
+        "command": "npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:31:24.387Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0RP9JV6WXS0ZFCH49BKEVZK",
+      "criterionId": "01M0RNVNW8H30TR48QWE0Y87D5",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RP9JV7FKEHR8WFEJ237B4A",
+        "status": "passed",
+        "summary": "The active collection first yields one of two canvas assets, then a search intersection yields zero while card count and canvas positions remain unchanged.",
+        "command": "npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:31:24.387Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0RP9JV766TJ1RXCKTEW81S4",
+      "criterionId": "01M0RNVNW9QHBTGNS0TRN7E5MW",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RP9JV7MVNDPTZY1K3Q7J88",
+        "status": "passed",
+        "summary": "A host source refresh removes the selected collection at revision 71; App clears the stale id, the tree row disappears, and both canvas assets become enabled without blanking the workspace.",
+        "command": "npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:31:24.387Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0RP9JV7MYWWPQE5NG7MR3GR",
+      "criterionId": "01M0RNVNWA2TQDHMEJ9SBEWVJG",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RP9JV7QYN6CFN6FK8961QK",
+        "status": "passed",
+        "summary": "Client typecheck, 10 Playwright tests, verify:all, 37 Rust tests, Pi cleanup, production build, strict Gate D and diff checks pass with no frozen-surface change.",
+        "command": "npm run typecheck:client; npm run verify:client:browser; npm run verify:all; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T01:31:24.387Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:4f1ce010bd71d5aa97738845d90b12eeb66bcc63fc5584097f0958f95511080d",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-24T01:31:24.387Z"
+}

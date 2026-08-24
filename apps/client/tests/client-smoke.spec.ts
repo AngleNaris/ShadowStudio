@@ -262,6 +262,137 @@ test('file import refreshes the authorized host projection', async ({ page }) =>
     .toBe(1);
 });
 
+test('collection navigation scopes the canvas and clears stale host bins', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const snapshot = (revision: number, includeCollection: boolean) => ({
+      schemaVersion: 1,
+      revision,
+      contextDigest: `host:projection:${revision}`,
+      assets: [
+        {
+          id: 'host-a1',
+          name: 'HOST_人物采访.mp4',
+          type: '视频',
+          duration: 30,
+          size: '未知',
+          resolution: '1920x1080',
+          bins: includeCollection
+            ? ['host-bin', 'collection-person']
+            : ['host-bin'],
+          ng: 2,
+          people: ['人物甲'],
+          source: '授权素材源',
+          updated: '刚刚',
+          status: '已分析',
+        },
+        {
+          id: 'host-a2',
+          name: 'HOST_城市空镜.mp4',
+          type: '视频',
+          duration: 20,
+          size: '未知',
+          resolution: '1920x1080',
+          bins: ['host-bin'],
+          ng: 0,
+          people: [],
+          source: '授权素材源',
+          updated: '刚刚',
+          status: '已分析',
+        },
+      ],
+      bins: [
+        {
+          id: 'host-bin',
+          label: '授权素材源',
+          assetIds: ['host-a1', 'host-a2'],
+        },
+      ],
+      smartBins: [],
+      defaultUserBins: includeCollection
+        ? [
+            {
+              id: 'collection-person',
+              label: '人物采访',
+              assetIds: ['host-a1'],
+            },
+          ]
+        : [],
+      evidence: {},
+      chatHistory: [],
+      initialPositions: {
+        'host-a1': { x: 32, y: 32, z: 1 },
+        'host-a2': { x: 268, y: 32, z: 2 },
+      },
+    });
+    const hostWindow = window as Window & {
+      __shadowHostCalls?: { refresh: number };
+      __TAURI__?: {
+        core?: {
+          invoke<T>(command: string): Promise<T>;
+        };
+      };
+    };
+    hostWindow.__shadowHostCalls = { refresh: 0 };
+    hostWindow.__TAURI__ = {
+      core: {
+        invoke: async <T,>(command: string) => {
+          if (command === 'projection_read') return snapshot(70, true) as T;
+          if (command === 'asset_source_refresh') {
+            hostWindow.__shadowHostCalls!.refresh += 1;
+            return snapshot(71, false) as T;
+          }
+          throw new Error(`unexpected command: ${command}`);
+        },
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const collection = page
+    .locator('.tree-folder-row')
+    .filter({ hasText: '人物采访' });
+  const workspace = page.getByRole('region', { name: '素材画布' });
+  const interview = page.locator('[data-asset-id="host-a1"]');
+  const broll = page.locator('[data-asset-id="host-a2"]');
+
+  await collection.click();
+  await expect(collection).toHaveAttribute('aria-pressed', 'true');
+  await expect(workspace).toHaveAttribute('data-active-bin-id', 'collection-person');
+  await expect(interview).toHaveAttribute('data-filtered-out', 'false');
+  await expect(broll).toHaveAttribute('data-filtered-out', 'true');
+  await expect(broll).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.asset-card')).toHaveCount(2);
+  await expect(page.locator('.toolbar-summary')).toContainText('1/2 · 人物采访');
+
+  await broll.click({ force: true });
+  await expect(broll).toHaveAttribute('aria-pressed', 'false');
+
+  await page.getByPlaceholder('搜索本画布…').fill('不存在');
+  await expect(page.locator('.toolbar-summary')).toContainText('0/2 · 人物采访');
+  await page.getByPlaceholder('搜索本画布…').fill('');
+
+  await collection.click();
+  await expect(collection).toHaveAttribute('aria-pressed', 'false');
+  await expect(workspace).toHaveAttribute('data-active-bin-id', '');
+  await expect(broll).toHaveAttribute('data-filtered-out', 'false');
+
+  await collection.click();
+  await page.getByRole('button', { name: '文件', exact: true }).click();
+  await page
+    .getByRole('menuitem', { name: '导入素材文件夹', exact: true })
+    .click();
+  await expect(page.locator('.desktop-root')).toHaveAttribute(
+    'data-projection-revision',
+    '71',
+  );
+  await expect(collection).toHaveCount(0);
+  await expect(workspace).toHaveAttribute('data-active-bin-id', '');
+  await expect(broll).toHaveAttribute('data-filtered-out', 'false');
+});
+
 test('Agent proposal requires explicit approval before host confirmation', async ({
   page,
 }) => {

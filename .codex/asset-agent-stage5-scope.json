@@ -1,0 +1,24 @@
+{
+  "include": [
+    ".codex/asset-agent-stage5-*.json",
+    ".codex/asset-agent-stage5-*.md",
+    "apps/client/src/App.tsx",
+    "apps/client/src/components/MediaWorkspace.tsx",
+    "apps/client/src/components/ProjectPanel.tsx",
+    "apps/client/src/styles.css",
+    "apps/client/tests/client-smoke.spec.ts",
+    "docs/verification/EV-PA0-07-001.md",
+    "verification.md"
+  ],
+  "exclude": [
+    "contracts/**",
+    "crates/**",
+    "services/**",
+    "spikes/**"
+  ],
+  "modules": [
+    "collection-navigation",
+    "canvas-range-filter",
+    "client-browser-verification"
+  ]
+}

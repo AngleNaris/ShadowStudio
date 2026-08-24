@@ -208,3 +208,22 @@ Date: 2026-08-24
 - Multi-writer read-snapshot consistency and low-level Journal membership
   validation remain explicit follow-up hardening, not blockers for the current
   single-host app-core path.
+
+## Asset Agent Stage 5
+
+Date: 2026-08-24
+
+- Evidence: `docs/verification/EV-PA0-07-001.md`.
+- Task: `local:01M0RNRHR5NE4GVVDTWTNPJWYB`.
+- Project, smart and merged user bins now drive an App-owned active collection
+  range into the media workspace.
+- Clicking a collection selects and expands it; clicking it again or clicking
+  the project root clears the range.
+- Freeform non-members remain in place with `filtered-out`, `aria-disabled` and
+  selection guards, while search, facet and type filters compose by
+  intersection.
+- Projection refresh automatically clears a selected collection that no longer
+  exists, avoiding stale host-bin navigation.
+- Client typecheck passed. Playwright: 10 tests passed. `verify:all` passed,
+  including 37 Rust tests, Pi cleanup, the production client build and strict
+  Gate D `READY / FROZEN` with 0 blockers.

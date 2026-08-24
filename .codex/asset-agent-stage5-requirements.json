@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "goal": "让项目树中的素材集合成为真实的画布范围入口：点击集合后按其成员筛选当前素材画布，非成员素材保留原位但变暗且不可选择，并可清除集合范围。",
+  "confirmedScope": [
+    "F-1 interaction repository_fact：ProjectPanel 的素材箱行当前只切换展开状态，没有向 App 或 MediaWorkspace 传递集合选择。",
+    "F-2 technical repository_fact：MediaWorkspace 已通过 visibleAssetIds 对自由画布中的筛选外素材应用 filtered-out、aria-disabled 和不可选择行为，可复用同一机制组合集合范围。",
+    "F-3 acceptance repository_fact：Stage 4 已把宿主确认集合稳定映射到 userBins 与 Asset.bins，但证据明确把点击集合筛选画布留作下一真实交互切片。",
+    "App 持有当前活动集合 id，并把集合选择从 ProjectPanel 传递到 MediaWorkspace；活动集合必须来自当前可见的项目、智能或用户素材箱。",
+    "点击素材箱行时同时保持现有展开交互并切换该集合的画布范围；再次点击活动素材箱或点击项目根节点清除集合范围。",
+    "集合范围与搜索、人物、质量、NG、离线和类型筛选取交集，不改变现有排序、画布成员、位置或选择持久化。",
+    "自由画布中的非集合成员保持原位、变暗且不可通过鼠标、键盘、框选或上下文菜单选择；集合成员继续可选。",
+    "活动集合在 Projection 更新后不存在时自动清除，避免残留空筛选或引用过期宿主集合。",
+    "项目树对活动集合显示既有 token 驱动的选中态和 aria-pressed，不引入新颜色、组件库或独立导航面板。"
+  ],
+  "excludedScope": [
+    "不修改 Rust Core、SQLite、Journal、Tauri 命令、Pi Agent 协议或组织算法。",
+    "不改变虚拟集合成员、不增加物理文件移动、重命名、覆盖或删除。",
+    "不持久化活动集合选择，不新增路由、页面、弹窗或素材箱管理功能。",
+    "不重做树、工具栏、画布或现有视觉方向。",
+    "不修改冻结 Tier-1 契约、生成绑定、Fixture、Gate D 基线、Pi 服务或 Adobe 能力。"
+  ],
+  "technicalDecisions": [
+    "App 作为 ProjectPanel 与 MediaWorkspace 的现有组合边界持有 activeBinId，避免组件间事件总线或全局状态。",
+    "MediaWorkspace 接收活动集合的 id、label 和 assetIds，并在现有 visibleAssets 计算中先应用集合成员范围，再叠加搜索与 facet/type 条件。",
+    "ProjectPanel 继续使用单一素材箱行按钮；点击同时切换展开和活动范围，再次点击活动行清除，不增加嵌套按钮。",
+    "活动集合消失时由 App 基于合并后的 bins、smartBins 和 userBins 自动清理，宿主集合与本地集合使用同一交互。",
+    "浏览器测试使用真实 Projection fixture 覆盖确认集合选择、变暗/禁用、组合筛选、清除和 Projection 失效清理。"
+  ],
+  "defaults": [
+    "项目根节点改为可聚焦按钮并作为清除集合范围入口。",
+    "自由画布保留筛选外素材；网格与列表沿用现有 visibleAssets 结果只显示匹配成员。",
+    "选择集合时不自动改变当前主素材；若主素材在范围外，仅阻止后续选择，不主动打开其他素材。",
+    "活动集合选中态复用现有 selection 和 focus tokens，保持零圆角。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "范围限于现有 React/Vite/MUI 客户端，并通过 Playwright 在既有浏览器夹具中验证。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "只实现已确认虚拟集合到画布筛选的用户交互闭环，不扩展组织、索引或 Adobe 能力。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "沿用 React 本地状态、现有 Projection Provider、Lucide 和当前 CSS token，不引入依赖。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "not_applicable",
+      "rationale": "活动集合是临时导航状态；权威集合成员继续来自现有 Projection，不新增持久化。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "对当前有界素材列表使用 Set 成员判断，并通过 useMemo 避免无关重算。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "普通浏览器 fixture、宿主 Projection、现有画布状态和搜索/facet/type 交互保持兼容。"
+    },
+    {
+      "dimension": "security",
+      "status": "not_applicable",
+      "rationale": "本切片只读取已投影的集合成员，不增加路径、数据库、网络或执行权限。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "点击任一项目、智能或用户素材箱后，该行进入选中态，MediaWorkspace 使用该集合 assetIds 作为活动范围；再次点击该行或点击项目根节点清除范围。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "自由画布中的范围外素材保持原位置和 DOM，显示 filtered-out 与 aria-disabled，且鼠标、键盘、框选和上下文菜单不能选择它们。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "集合范围与搜索、facet 和类型筛选稳定取交集，工具栏与状态栏数量反映最终可见结果，不改变画布成员和位置。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "Projection 更新后活动集合不存在时自动清除范围，保留可用画布和素材选择，不出现空白或过期选中态。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "客户端 typecheck、production build、Playwright、verify:core、strict Gate D、verify:all 和 git diff --check 通过，冻结目录无差异。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

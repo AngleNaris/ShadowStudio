@@ -153,6 +153,8 @@ function mergeProjectedBins(localBins: BinNode[], projectedBins: BinNode[]) {
 export default function App() {
   const {
     assets,
+    bins,
+    smartBins,
     defaultUserBins,
     revision: projectionRevision,
     status: projectionStatus,
@@ -167,6 +169,7 @@ export default function App() {
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(
     readSelectedAssetId,
   );
+  const [activeBinId, setActiveBinId] = useState<string | null>(null);
   const [previewPosition, setPreviewPosition] = useState(0);
   const [execMode, setExecMode] = useState<ExecMode>('ask');
   const [initialUserBinState] = useState(() => readUserBinState(defaultUserBins));
@@ -217,6 +220,14 @@ export default function App() {
       ),
     [defaultUserBins, hostSnapshotReady, localUserBins],
   );
+  const availableBins = useMemo(
+    () => [...bins, ...smartBins, ...userBins],
+    [bins, smartBins, userBins],
+  );
+  const activeBin = useMemo(
+    () => availableBins.find((bin) => bin.id === activeBinId) ?? null,
+    [activeBinId, availableBins],
+  );
 
   useEffect(() => {
     const knownAssetIds = new Set(assets.map((asset) => asset.id));
@@ -230,6 +241,10 @@ export default function App() {
       })),
     );
   }, [assets]);
+
+  useEffect(() => {
+    if (activeBinId && !activeBin) setActiveBinId(null);
+  }, [activeBin, activeBinId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -515,6 +530,8 @@ export default function App() {
             onSelectAsset={setSelectedAssetId}
             userBins={userBins}
             onCreateUserBin={openBinDialog}
+            activeBinId={activeBinId}
+            onSelectBin={setActiveBinId}
           />
           <div
             className="splitter-v"
@@ -579,6 +596,7 @@ export default function App() {
               onSelectAsset={setSelectedAssetId}
               onToast={showToast}
               command={workspaceCommand}
+              activeBin={activeBin}
             />
           </main>
         </div>
