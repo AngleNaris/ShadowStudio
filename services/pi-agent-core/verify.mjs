@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import readline from "node:readline";
+import {
+  createOpenAiCompatibleRuntime,
+  readProviderConfiguration,
+} from "./src/provider.mjs";
+import { createOrganizationRun } from "./src/runtime.mjs";
 
 const child = spawn(process.execPath, ["src/agent-host.mjs"], {
   cwd: import.meta.dirname,
@@ -70,6 +75,296 @@ function envelope(overrides = {}) {
   };
 }
 
+function providerEnvironment(overrides = {}) {
+  return {
+    SHADOWSTUDIO_PROVIDER_MODE: "openai_compatible",
+    SHADOWSTUDIO_PROVIDER_ID: "shadowstudio-test-provider",
+    SHADOWSTUDIO_PROVIDER_BASE_URL: "https://api.example.test/v1",
+    SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS: "api.example.test",
+    SHADOWSTUDIO_PROVIDER_MODEL: "shadow-model",
+    SHADOWSTUDIO_PROVIDER_API_KEY: "stage8-provider-secret",
+    SHADOWSTUDIO_PROVIDER_DATA_LEVEL: "TEXT_METADATA",
+    ...overrides,
+  };
+}
+
+function verifyProviderConfiguration() {
+  assert.deepEqual(readProviderConfiguration({}), { mode: "deterministic" });
+
+  const configuration = readProviderConfiguration(providerEnvironment());
+  const runtime = createOpenAiCompatibleRuntime(configuration);
+  assert.equal(runtime.mode, "openai_compatible");
+  assert.equal(runtime.model.provider, "shadowstudio-test-provider");
+  assert.equal(runtime.model.id, "shadow-model");
+  assert.equal(runtime.model.baseUrl, "https://api.example.test/v1");
+  assert.equal(typeof runtime.streamFn, "function");
+  assert.deepEqual(runtime.publicConfiguration, {
+    providerId: "shadowstudio-test-provider",
+    modelId: "shadow-model",
+  });
+  assert.equal(
+    JSON.stringify(runtime.publicConfiguration).includes("stage8-provider-secret"),
+    false,
+  );
+
+  assert.throws(
+    () =>
+      readProviderConfiguration(
+        providerEnvironment({
+          SHADOWSTUDIO_PROVIDER_BASE_URL: "http://api.example.test/v1",
+        }),
+      ),
+    /must use HTTPS/,
+  );
+  assert.throws(
+    () =>
+      readProviderConfiguration(
+        providerEnvironment({
+          SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS: "other.example.test",
+        }),
+      ),
+    /not allowlisted/,
+  );
+  assert.throws(
+    () =>
+      readProviderConfiguration(
+        providerEnvironment({
+          SHADOWSTUDIO_PROVIDER_DATA_LEVEL: "DISABLED",
+        }),
+      ),
+    /TEXT_METADATA/,
+  );
+  const missingKey = providerEnvironment();
+  delete missingKey.SHADOWSTUDIO_PROVIDER_API_KEY;
+  assert.throws(
+    () => readProviderConfiguration(missingKey),
+    /SHADOWSTUDIO_PROVIDER_API_KEY is required/,
+  );
+  const missingModel = providerEnvironment();
+  delete missingModel.SHADOWSTUDIO_PROVIDER_MODEL;
+  assert.throws(
+    () => readProviderConfiguration(missingModel),
+    /SHADOWSTUDIO_PROVIDER_MODEL is required/,
+  );
+  assert.throws(
+    () =>
+      readProviderConfiguration(
+        providerEnvironment({
+          SHADOWSTUDIO_PROVIDER_MODEL: "invalid model id",
+        }),
+      ),
+    /not a valid identifier/,
+  );
+}
+
+function openAiToolCallChunk(id, model, toolCallId, name, argumentsValue) {
+  return {
+    id,
+    object: "chat.completion.chunk",
+    created: 1,
+    model,
+    choices: [
+      {
+        index: 0,
+        delta: {
+          role: "assistant",
+          tool_calls: [
+            {
+              index: 0,
+              id: toolCallId,
+              type: "function",
+              function: {
+                name,
+                arguments: JSON.stringify(argumentsValue),
+              },
+            },
+          ],
+        },
+        finish_reason: null,
+      },
+    ],
+  };
+}
+
+function openAiToolCallFinish(id, model) {
+  return {
+    id,
+    object: "chat.completion.chunk",
+    created: 1,
+    model,
+    choices: [
+      {
+        index: 0,
+        delta: {},
+        finish_reason: "tool_calls",
+      },
+    ],
+  };
+}
+
+function eventStreamResponse(chunks) {
+  const body = [
+    ...chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`),
+    "data: [DONE]\n\n",
+  ].join("");
+  return new Response(body, {
+    status: 200,
+    headers: { "content-type": "text/event-stream" },
+  });
+}
+
+async function verifyOpenAiCompatibleAgentLoop() {
+  let callCount = 0;
+  const fakeFetch = async (_url, init) => {
+    callCount += 1;
+    const body = JSON.parse(init.body);
+    assert.equal(body.model, "shadow-model");
+    assert.deepEqual(
+      body.tools.map((tool) => tool.function.name),
+      ["inspect_asset_context", "propose_virtual_organization"],
+    );
+    if (callCount === 1) {
+      return eventStreamResponse([
+        openAiToolCallChunk(
+          "chatcmpl-inspect",
+          body.model,
+          "inspect-call",
+          "inspect_asset_context",
+          { assetIds: ["asset-001", "asset-002"] },
+        ),
+        openAiToolCallFinish("chatcmpl-inspect", body.model),
+      ]);
+    }
+    if (callCount === 2) {
+      return eventStreamResponse([
+        openAiToolCallChunk(
+          "chatcmpl-propose",
+          body.model,
+          "propose-call",
+          "propose_virtual_organization",
+          {
+            collectionId: "virtual-real-provider",
+            label: "Interview selects",
+            assetIds: ["asset-001", "asset-002"],
+          },
+        ),
+        openAiToolCallFinish("chatcmpl-propose", body.model),
+      ]);
+    }
+    throw new Error("Unexpected third Provider request.");
+  };
+  const run = createOrganizationRun(envelope(), {
+    environment: providerEnvironment(),
+    fetch: fakeFetch,
+  });
+
+  await run.run();
+
+  assert.equal(run.providerMode, "openai_compatible");
+  assert.equal(callCount, 2);
+  assert.deepEqual(run.getProposal(), {
+    proposalType: "AssetOrganizationProposal",
+    proposalId: "proposal-job-organize",
+    contextDigest: "sha256:context-7",
+    collections: [
+      {
+        collectionId: "virtual-real-provider",
+        label: "Interview selects",
+        assetIds: ["asset-001", "asset-002"],
+      },
+    ],
+    physicalFileChanges: false,
+    requiresApproval: true,
+  });
+}
+
+async function verifySafeProviderFailure() {
+  const providerChild = spawn(process.execPath, ["src/agent-host.mjs"], {
+    cwd: import.meta.dirname,
+    env: {
+      PATH: process.env.PATH,
+      SYSTEMROOT: process.env.SYSTEMROOT,
+      SHADOWSTUDIO_PROVIDER_MODE: "openai_compatible",
+      SHADOWSTUDIO_PROVIDER_DATA_LEVEL: "TEXT_METADATA",
+      SHADOWSTUDIO_PROVIDER_BASE_URL: "https://api.example.test/v1",
+      SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS: "api.example.test",
+      SHADOWSTUDIO_PROVIDER_API_KEY: "stage8-provider-secret",
+    },
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  const providerLines = readline.createInterface({
+    input: providerChild.stdout,
+    crlfDelay: Infinity,
+  });
+  let providerStderr = "";
+  providerChild.stderr.setEncoding("utf8");
+  providerChild.stderr.on("data", (chunk) => {
+    providerStderr += chunk;
+  });
+  const providerResponses = [];
+  providerLines.on("line", (line) => {
+    providerResponses.push(JSON.parse(line));
+  });
+  const waitForProvider = async (predicate, label) => {
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline) {
+      const match = providerResponses.find(predicate);
+      if (match) return match;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error(
+      `Timed out waiting for ${label}. responses=${JSON.stringify(providerResponses)} stderr=${providerStderr}`,
+    );
+  };
+
+  try {
+    providerChild.stdin.write(`${JSON.stringify(envelope())}\n`);
+    const failure = await waitForProvider(
+      (response) => response.type === "error",
+      "safe Provider configuration failure",
+    );
+    assert.equal(failure.code, "PROVIDER_CONFIGURATION_INVALID");
+    assert.equal(failure.message, "The model Provider configuration is invalid.");
+    const serialized = JSON.stringify(failure);
+    assert.equal(serialized.includes("stage8-provider-secret"), false);
+    assert.equal(serialized.includes("api.example.test"), false);
+    assert.equal(providerStderr.includes("stage8-provider-secret"), false);
+
+    providerChild.stdin.write(
+      `${JSON.stringify({
+        protocolVersion: "1",
+        jobId: "provider-shutdown",
+        correlationId: "provider-shutdown",
+        idempotencyKey: "provider-shutdown",
+        type: "shutdown",
+      })}\n`,
+    );
+    await waitForProvider(
+      (response) => response.type === "shutdown_complete",
+      "Provider child shutdown",
+    );
+    const exitCode = await waitForExit(providerChild);
+    assert.equal(exitCode, 0, providerStderr);
+  } finally {
+    if (providerChild.exitCode === null) {
+      if (process.platform === "win32") {
+        const killer = spawn(
+          "taskkill",
+          ["/PID", String(providerChild.pid), "/T", "/F"],
+          {
+            windowsHide: true,
+            stdio: "ignore",
+          },
+        );
+        await new Promise((resolve) => killer.once("exit", resolve));
+      } else {
+        providerChild.kill("SIGKILL");
+      }
+    }
+  }
+}
+
 function send(message) {
   child.stdin.write(`${JSON.stringify(message)}\n`);
 }
@@ -99,6 +394,13 @@ function waitFor(predicate, label, timeoutMs = 5000, startIndex = 0) {
   });
 }
 
+function waitForExit(ownedChild) {
+  if (ownedChild.exitCode !== null) {
+    return Promise.resolve(ownedChild.exitCode);
+  }
+  return new Promise((resolve) => ownedChild.once("exit", resolve));
+}
+
 async function terminateOwnedChild() {
   if (child.exitCode !== null) return;
   if (process.platform === "win32") {
@@ -114,6 +416,9 @@ async function terminateOwnedChild() {
 
 async function main() {
   console.log(`ShadowStudio Pi service PID: ${child.pid}`);
+  verifyProviderConfiguration();
+  await verifyOpenAiCompatibleAgentLoop();
+  await verifySafeProviderFailure();
 
   let cursor = responses.length;
   send(envelope({ payload: { objective: "Invalid", context: { ...context(), assets: [] } } }));
@@ -226,13 +531,14 @@ async function main() {
     5000,
     cursor,
   );
-  const exitCode = await new Promise((resolve) => child.once("exit", resolve));
+  const exitCode = await waitForExit(child);
   assert.equal(exitCode, 0, stderr);
 
   console.log("PASS: bounded Rust-supplied Asset Context validation");
   console.log("PASS: real Pi Agent loop and typed virtual proposal tools");
   console.log("PASS: context-bound proposal, idempotency and cancellation");
   console.log("PASS: graceful shutdown and owned process cleanup");
+  console.log("PASS: OpenAI-compatible Provider configuration and safe errors");
 }
 
 try {

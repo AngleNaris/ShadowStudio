@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "goal": "完成素材 Agent Stage 8：在 Pi Agent Core 唯一引擎内接入可实际调用的 OpenAI-compatible Provider，由 Rust Host 控制启用条件、环境传递和安全错误边界，同时保留默认无网络的 deterministic Provider。",
+  "confirmedScope": [
+    "F-1 technical repository_fact：Pi 0.84.2 已提供 createProvider、createModels、openAICompletionsApi 与 models.streamSimple.bind(models) 的 OpenAI-compatible 接入路径，当前生产 service 仍固定使用 deterministic faux Provider。",
+    "F-2 risk repository_fact：Rust 启动 Node 时默认继承完整宿主环境，Pi stderr 和 remote error message 又会原样进入 Host 与 React；真实 Provider 接入前必须先收紧子进程环境并归一化错误。",
+    "F-3 scope repository_fact：Rust 继续拥有 Policy、配置、Pi 生命周期、Domain、Journal 与 Projection；Node 只运行 Pi Agent 和受限工具，React 不接收密钥、Base URL、请求正文或原始 Provider 错误。",
+    "新增 OpenAI-compatible Provider factory，使用 Pi 0.84.2 的 createProvider、createModels、openAICompletionsApi 和绑定后的 models.streamSimple。",
+    "deterministic 模式保持默认且完全无网络；openai_compatible 仅在 Host 显式配置并通过 HTTPS、allowed hosts、model、TEXT_METADATA 和 API key 校验后启用。",
+    "Rust 启动 Pi 子进程时清空继承环境，只回填 Node 运行所需的最小系统环境与经过校验的 Provider 环境。",
+    "Node 与 Rust 双层归一化 Provider 错误；原始异常、stderr、Authorization、API key、完整 URL 与 SDK diagnostics 不跨 IPC、不进入 React、不进入 Journal。",
+    "补充 Node、Rust 与 Tauri 测试，覆盖 deterministic fallback、Provider 配置、环境隔离、安全错误、取消和既有虚拟只读提案不变量。"
+  ],
+  "excludedScope": [
+    "不增加第二个 Agent 引擎，不自研 Agent turn loop、工具调度或通用 harness。",
+    "不增加模型选择 UI、Provider 设置页面、React 网络请求或浏览器 connect-src。",
+    "不把 API key、credential reference、Base URL、prompt、response 或 Provider 原始错误写入 Tier-1 契约、Journal、Projection、日志或前端状态。",
+    "不修改冻结 contracts、baselines、generated bindings、Gate D 审批元数据或 Pi 私有 JSONL 协议的业务 payload。",
+    "不实现 Windows Credential Manager 持久化；本阶段只接受进程级环境密钥，发布前仍需凭据存储硬化。",
+    "不发送媒体字节、缩略图、音频、转写或 Adobe 工程数据；真实 Provider 仅接收当前 bounded AssetContextPackage 的 TEXT_METADATA。",
+    "不实现 Adobe、物理文件移动/重命名/删除、后台自动批准、自动确认或跳过人工审批。"
+  ],
+  "technicalDecisions": [
+    "Pi Agent Core 0.84.2 是唯一 Agent 引擎；OpenAI-compatible 仅是该引擎的 Provider 实现。",
+    "Provider 模式由 Rust Host 环境配置决定，默认 deterministic；openai_compatible 必须显式声明 allowed host、HTTPS Base URL、model、TEXT_METADATA 和非空 API key。",
+    "Node Provider factory 为每个 Model 显式设置 baseUrl，并通过 models.streamSimple.bind(models) 交给 Agent；测试继续使用 faux Provider 或注入的无网络 fetch。",
+    "Rust PiAgentRuntimeConfig 持有经过校验的私有 Provider 子进程环境；Command 使用 env_clear 后只传最小系统变量与专用 SHADOWSTUDIO_PROVIDER_* 变量。",
+    "API key 只存在于当前 Rust Host 与受管 Node 子进程的内存/环境，不序列化、不 Debug 明文输出、不写配置文件；Stage 8 不宣称已完成发布级凭据存储。",
+    "Node 对所有非取消异常只返回稳定 code 与安全 message；Rust remote_error 忽略不可信 message 并按 code 映射安全文案，ProcessExited 不再附带 stderr。",
+    "真实 Provider 仍只能调用 inspect_asset_context 与 propose_virtual_organization；提案必须 context-bound、physicalFileChanges=false、requiresApproval=true，并继续经过 Rust Domain 校验与人工批准。"
+  ],
+  "defaults": [
+    "SHADOWSTUDIO_PROVIDER_MODE 缺失时使用 deterministic；未知值直接拒绝启动。",
+    "真实模式默认 provider id 为 shadowstudio-openai-compatible，请求超时 30000ms，max retries 为 0。",
+    "SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS 使用逗号分隔的精确 host allowlist；Base URL 禁止 query、fragment、userinfo 和非 HTTPS。",
+    "SHADOWSTUDIO_PROVIDER_DATA_LEVEL 必须为 TEXT_METADATA；其它值拒绝真实模式。",
+    "模型 context window 默认 128000，max tokens 默认 4096，并由 Host 限制在正整数安全范围。",
+    "CI 与本地 verify 默认不设置真实 Provider 环境，因此不产生外部网络请求或费用。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标仍为 Windows 11 x64 Tauri Host 与受管 Node 子进程，保留隐藏窗口和精确进程清理。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围仅覆盖素材组织 Agent 的真实 Provider 接入、安全配置和错误边界。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "使用现有 Rust、Tauri、Node 与 Pi Agent Core 0.84.2，不引入第二引擎。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "只发送 bounded TEXT_METADATA；密钥、请求和响应不持久化，Journal 结构不变。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "沿用 30 秒请求超时和单进程串行执行，默认不自动重试，避免重复费用。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "deterministic fallback、现有 JSONL payload、Host facade 和虚拟提案审批流程保持兼容。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "真实模式要求 HTTPS allowlist、TEXT_METADATA、最小子进程环境、双层错误归一化和无 secret 持久化。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "未配置 Provider 时 Node 与 Rust 继续使用 deterministic faux Provider，现有测试无网络、无费用且提案结果保持虚拟只读和需审批。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "合法 OpenAI-compatible 配置使用 Pi createProvider/createModels/openAICompletionsApi 和绑定 streamFn 构造真实模型运行时；缺失 key、非法 URL、host 不在 allowlist、未知 model 或非 TEXT_METADATA 均被拒绝。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "Rust Pi 子进程使用清空后的最小环境，只显式获得经过校验的 Provider 变量；任意父进程 sentinel secret 不会出现在 Node。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "Node Provider 异常和 Rust ProcessExited/Remote 错误只暴露稳定 code 与安全消息；API key、Authorization、完整 URL、stderr 和 SDK 原始错误不会进入 IPC、Host 或 React。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "真实 Provider 路径仍只能调用两个 allowlisted 工具，返回 context-bound、physicalFileChanges=false、requiresApproval=true 的提案，并继续通过 revision/contextDigest 与 Rust Domain 校验。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-6",
+      "description": "Rust workspace、Tauri、Node service、client browser、typecheck/build、verify:all、strict Gate D 和 git diff 检查全部通过，且任务启动的进程和端口全部清理。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

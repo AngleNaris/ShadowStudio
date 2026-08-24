@@ -1,0 +1,33 @@
+{
+  "include": [
+    ".codex/asset-agent-stage8-*.json",
+    ".codex/asset-agent-stage8-*.md",
+    "crates/agent-runtime-adapter-boundary/src/lib.rs",
+    "docs/verification/EV-PA0-10-001.md",
+    "services/pi-agent-core/README.md",
+    "services/pi-agent-core/src/agent-host.mjs",
+    "services/pi-agent-core/src/provider.mjs",
+    "services/pi-agent-core/src/runtime.mjs",
+    "services/pi-agent-core/verify.mjs",
+    "spikes/desktop-host-tauri/README.md",
+    "spikes/desktop-host-tauri/src-tauri/src/lib.rs",
+    "verification.md"
+  ],
+  "exclude": [
+    "apps/client/**",
+    "contracts/**",
+    "contracts/baselines/**",
+    "crates/journal-boundary/**",
+    "docs/adobe/**",
+    "services/pi-agent-core/package.json",
+    "services/pi-agent-core/package-lock.json",
+    "spikes/pi-agent-core/**"
+  ],
+  "modules": [
+    "agent-runtime-error-boundary",
+    "openai-compatible-provider",
+    "pi-child-environment",
+    "provider-host-configuration",
+    "provider-verification"
+  ]
+}

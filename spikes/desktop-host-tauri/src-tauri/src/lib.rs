@@ -1,5 +1,7 @@
 use serde::Serialize;
-use shadowstudio_agent_runtime_adapter_boundary::{PiAgentRuntime, PiAgentRuntimeConfig};
+use shadowstudio_agent_runtime_adapter_boundary::{
+    OpenAiCompatibleProviderConfig, PiAgentRuntime, PiAgentRuntimeConfig,
+};
 use shadowstudio_app_core::{
     AssetCommand, AssetQuery, AssetQueryResult, execute_asset_query, handle_asset_command,
     refresh_asset_index, request_organization_proposal,
@@ -25,7 +27,7 @@ const DEFAULT_PROJECT_ID: &str = "shadowstudio-spike";
 const DEFAULT_SOURCE_ID: &str = "local-media";
 const MAX_PROJECTION_ITEMS: usize = 200;
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct HostConfig {
     pub database_path: PathBuf,
     pub source_root: Option<PathBuf>,
@@ -34,6 +36,7 @@ pub struct HostConfig {
     pub pi_working_directory: PathBuf,
     pub project_id: String,
     pub source_id: String,
+    pub provider: Option<OpenAiCompatibleProviderConfig>,
 }
 
 impl HostConfig {
@@ -50,6 +53,7 @@ impl HostConfig {
                 .unwrap_or_else(|_| DEFAULT_PROJECT_ID.to_owned()),
             source_id: env::var("SHADOWSTUDIO_SPIKE_SOURCE_ID")
                 .unwrap_or_else(|_| DEFAULT_SOURCE_ID.to_owned()),
+            provider: provider_from_environment()?,
         })
     }
 }
@@ -58,6 +62,147 @@ fn required_path(name: &'static str) -> Result<PathBuf, String> {
     env::var_os(name)
         .map(PathBuf::from)
         .ok_or_else(|| format!("{name} is required for the desktop-host spike"))
+}
+
+fn provider_from_environment() -> Result<Option<OpenAiCompatibleProviderConfig>, String> {
+    provider_from_lookup(|name| env::var(name).ok())
+}
+
+fn provider_from_lookup(
+    mut read: impl FnMut(&str) -> Option<String>,
+) -> Result<Option<OpenAiCompatibleProviderConfig>, String> {
+    let mode = read("SHADOWSTUDIO_PROVIDER_MODE")
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "deterministic".to_owned());
+    if mode == "deterministic" {
+        return Ok(None);
+    }
+    if mode != "openai_compatible" {
+        return Err(
+            "SHADOWSTUDIO_PROVIDER_MODE must be deterministic or openai_compatible".to_owned(),
+        );
+    }
+    if required_text(&mut read, "SHADOWSTUDIO_PROVIDER_DATA_LEVEL")? != "TEXT_METADATA" {
+        return Err(
+            "openai_compatible Provider requires SHADOWSTUDIO_PROVIDER_DATA_LEVEL=TEXT_METADATA"
+                .to_owned(),
+        );
+    }
+    if read("SHADOWSTUDIO_PROVIDER_MAX_RETRIES").is_some_and(|value| value.trim() != "0") {
+        return Err("SHADOWSTUDIO_PROVIDER_MAX_RETRIES must be 0 in Stage 8".to_owned());
+    }
+
+    let base_url = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_BASE_URL")?;
+    let host = validated_https_host(&base_url)?;
+    let allowed_hosts = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS")?;
+    let normalized_hosts = allowed_hosts
+        .split(',')
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty())
+        .collect::<Vec<_>>();
+    if !normalized_hosts.iter().any(|allowed| allowed == &host) {
+        return Err("SHADOWSTUDIO_PROVIDER_BASE_URL host is not allowlisted".to_owned());
+    }
+
+    let provider_id = read("SHADOWSTUDIO_PROVIDER_ID")
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "shadowstudio-openai-compatible".to_owned());
+    validate_identifier("SHADOWSTUDIO_PROVIDER_ID", &provider_id)?;
+    let model = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_MODEL")?;
+    validate_identifier("SHADOWSTUDIO_PROVIDER_MODEL", &model)?;
+    let api_key = required_text(&mut read, "SHADOWSTUDIO_PROVIDER_API_KEY")?;
+    let context_window = bounded_positive_integer(
+        read("SHADOWSTUDIO_PROVIDER_CONTEXT_WINDOW"),
+        "SHADOWSTUDIO_PROVIDER_CONTEXT_WINDOW",
+        128_000,
+        2_000_000,
+    )?;
+    let max_tokens = bounded_positive_integer(
+        read("SHADOWSTUDIO_PROVIDER_MAX_TOKENS"),
+        "SHADOWSTUDIO_PROVIDER_MAX_TOKENS",
+        4_096,
+        131_072,
+    )?;
+    if max_tokens > context_window {
+        return Err("SHADOWSTUDIO_PROVIDER_MAX_TOKENS cannot exceed the context window".to_owned());
+    }
+
+    Ok(Some(
+        OpenAiCompatibleProviderConfig::new(
+            provider_id,
+            base_url.trim_end_matches('/'),
+            model,
+            api_key,
+            normalized_hosts.join(","),
+        )
+        .with_limits(context_window, max_tokens),
+    ))
+}
+
+fn required_text(
+    read: &mut impl FnMut(&str) -> Option<String>,
+    name: &'static str,
+) -> Result<String, String> {
+    read(name)
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| format!("{name} is required for openai_compatible Provider"))
+}
+
+fn validated_https_host(base_url: &str) -> Result<String, String> {
+    let remainder = base_url
+        .strip_prefix("https://")
+        .ok_or_else(|| "SHADOWSTUDIO_PROVIDER_BASE_URL must use HTTPS".to_owned())?;
+    if remainder.is_empty()
+        || remainder.chars().any(char::is_whitespace)
+        || remainder.contains(['@', '?', '#'])
+    {
+        return Err(
+            "SHADOWSTUDIO_PROVIDER_BASE_URL cannot contain credentials, query or fragment"
+                .to_owned(),
+        );
+    }
+    let authority = remainder.split('/').next().unwrap_or_default();
+    let host = authority.split(':').next().unwrap_or_default();
+    if host.is_empty() {
+        return Err("SHADOWSTUDIO_PROVIDER_BASE_URL must contain a host".to_owned());
+    }
+    Ok(host.to_ascii_lowercase())
+}
+
+fn validate_identifier(name: &'static str, value: &str) -> Result<(), String> {
+    let mut characters = value.chars();
+    let Some(first) = characters.next() else {
+        return Err(format!("{name} is required"));
+    };
+    if value.len() > 128
+        || !first.is_ascii_alphanumeric()
+        || !characters.all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | ':' | '/' | '-')
+        })
+    {
+        return Err(format!("{name} is not a valid identifier"));
+    }
+    Ok(())
+}
+
+fn bounded_positive_integer(
+    value: Option<String>,
+    name: &'static str,
+    fallback: u64,
+    maximum: u64,
+) -> Result<u64, String> {
+    let Some(value) = value.filter(|value| !value.trim().is_empty()) else {
+        return Ok(fallback);
+    };
+    let parsed = value
+        .trim()
+        .parse::<u64>()
+        .map_err(|_| format!("{name} must be a positive integer"))?;
+    if parsed == 0 || parsed > maximum {
+        return Err(format!("{name} is outside the supported range"));
+    }
+    Ok(parsed)
 }
 
 pub struct HostCore {
@@ -84,11 +229,15 @@ impl HostCore {
             .transpose()
             .map_err(display_error)?;
         let store = SqliteAssetStore::open(config.database_path).map_err(display_error)?;
-        let agent = PiAgentRuntime::new(PiAgentRuntimeConfig::new(
+        let mut agent_config = PiAgentRuntimeConfig::new(
             config.node_program,
             config.pi_host_script,
             config.pi_working_directory,
-        ));
+        );
+        if let Some(provider) = config.provider {
+            agent_config = agent_config.with_openai_compatible_provider(provider);
+        }
+        let agent = PiAgentRuntime::new(agent_config);
         Ok(Self {
             project_id,
             source_id,
@@ -642,13 +791,87 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{HostConfig, HostCore};
+    use super::{HostConfig, HostCore, provider_from_lookup};
     use shadowstudio_domain_kernel::ProjectId;
     use shadowstudio_journal_boundary::SqliteAssetStore;
     use shadowstudio_ports::{JournalStore, OrganizationProposalQuery};
+    use std::collections::BTreeMap;
     use std::fs;
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn provider_values() -> BTreeMap<String, String> {
+        BTreeMap::from([
+            (
+                "SHADOWSTUDIO_PROVIDER_MODE".to_owned(),
+                "openai_compatible".to_owned(),
+            ),
+            (
+                "SHADOWSTUDIO_PROVIDER_DATA_LEVEL".to_owned(),
+                "TEXT_METADATA".to_owned(),
+            ),
+            (
+                "SHADOWSTUDIO_PROVIDER_BASE_URL".to_owned(),
+                "https://api.example.test/v1".to_owned(),
+            ),
+            (
+                "SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS".to_owned(),
+                "api.example.test".to_owned(),
+            ),
+            (
+                "SHADOWSTUDIO_PROVIDER_MODEL".to_owned(),
+                "shadow-model".to_owned(),
+            ),
+            (
+                "SHADOWSTUDIO_PROVIDER_API_KEY".to_owned(),
+                "stage8-test-secret".to_owned(),
+            ),
+        ])
+    }
+
+    #[test]
+    fn provider_configuration_requires_explicit_safe_cloud_settings() {
+        let deterministic =
+            provider_from_lookup(|_| None).expect("deterministic Provider configuration");
+        assert!(deterministic.is_none());
+
+        let values = provider_values();
+        let configured = provider_from_lookup(|name| values.get(name).cloned())
+            .expect("valid OpenAI-compatible Provider configuration");
+        assert!(configured.is_some());
+
+        let mut invalid = provider_values();
+        invalid.insert(
+            "SHADOWSTUDIO_PROVIDER_BASE_URL".to_owned(),
+            "http://api.example.test/v1".to_owned(),
+        );
+        assert!(
+            provider_from_lookup(|name| invalid.get(name).cloned())
+                .err()
+                .expect("HTTP Provider URL must be rejected")
+                .contains("HTTPS")
+        );
+
+        let mut invalid = provider_values();
+        invalid.insert(
+            "SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS".to_owned(),
+            "other.example.test".to_owned(),
+        );
+        assert!(
+            provider_from_lookup(|name| invalid.get(name).cloned())
+                .err()
+                .expect("non-allowlisted Provider host must be rejected")
+                .contains("not allowlisted")
+        );
+
+        let mut invalid = provider_values();
+        invalid.remove("SHADOWSTUDIO_PROVIDER_API_KEY");
+        let error = provider_from_lookup(|name| invalid.get(name).cloned())
+            .err()
+            .expect("missing Provider key must be rejected");
+        assert!(error.contains("SHADOWSTUDIO_PROVIDER_API_KEY"));
+        assert!(!error.contains("stage8-test-secret"));
+    }
 
     #[test]
     fn real_asset_agent_slice_refreshes_proposes_and_confirms() {
@@ -671,6 +894,7 @@ mod tests {
             pi_working_directory: repo_root.join("services/pi-agent-core"),
             project_id: "shadowstudio-spike".to_owned(),
             source_id: "local-media".to_owned(),
+            provider: None,
         };
         let mut core = HostCore::open(config.clone()).expect("open host core");
 
@@ -798,6 +1022,7 @@ mod tests {
             pi_working_directory: repo_root.join("services/pi-agent-core"),
             project_id: "shadowstudio-search-context".to_owned(),
             source_id: "local-media".to_owned(),
+            provider: None,
         };
         let mut core = HostCore::open(config).expect("open host core");
         core.refresh(100).expect("refresh assets");
@@ -868,6 +1093,7 @@ mod tests {
             pi_working_directory: repo_root.join("services/pi-agent-core"),
             project_id: "shadowstudio-source-selection".to_owned(),
             source_id: "local-media".to_owned(),
+            provider: None,
         };
         let mut core = HostCore::open(config).expect("open host without source");
         let initial = core.projection().expect("read empty projection");

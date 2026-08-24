@@ -280,3 +280,32 @@ Date: 2026-08-24
   Stage 7 source diff.
 - Recorded Playwright/Vite and Pi verification PIDs exited; port `18768` is
   free. Port `18767` was not touched and had no listener at final cleanup.
+
+## Asset Agent Stage 8
+
+Date: 2026-08-24
+
+- Evidence: `docs/verification/EV-PA0-10-001.md`.
+- Task: `local:01M0S2D6QNVPRD62FY10YV3F0Q`.
+- Added one OpenAI-compatible Provider inside the existing Pi Agent Core engine
+  while retaining deterministic, network-free behavior as the default.
+- Rust owns Provider activation and validates HTTPS, the exact host allowlist,
+  model ID, `TEXT_METADATA`, process-scoped API key and bounded model limits.
+- The Pi child starts with a cleared environment and receives only a minimal
+  system allowlist plus validated Provider values.
+- Node and Rust normalize Provider failures; API keys, raw Provider messages,
+  full endpoint URLs and stderr do not cross IPC or reach React.
+- Real streamed Provider verification exercised `inspect_asset_context` and
+  `propose_virtual_organization` without external network access. Proposals
+  remain context-bound, virtual-only and approval-required.
+- Rust workspace: 40 tests passed. Focused Tauri: 4 tests passed. Playwright:
+  13 tests passed.
+- Workspace and Tauri fmt/clippy, Tauri release build, Pi verification, client
+  typecheck/build, `verify:all`, strict Gate D and `git diff --check` passed.
+- Strict Gate D remains `READY / FROZEN`, D1-D10 passed, 0 blockers. React,
+  frozen contracts/baselines, Journal, Adobe and the legacy Pi Spike have no
+  Stage 8 source diff.
+- Recorded Playwright/Vite and Pi verification PIDs exited; ports `18768` and
+  `18767` are free.
+- Windows Credential Manager persistence and a Provider settings UI remain
+  release hardening and are not claimed by Stage 8.

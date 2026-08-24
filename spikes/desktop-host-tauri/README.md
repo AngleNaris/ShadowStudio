@@ -18,8 +18,34 @@ Optional:
 - `SHADOWSTUDIO_SPIKE_SOURCE_ROOT` prebinds a source; otherwise choose one from
   `File -> 导入素材文件夹` after launch.
 
+The Agent Provider defaults to `deterministic`, which makes no network request.
+To explicitly enable one OpenAI-compatible Provider, set:
+
+- `SHADOWSTUDIO_PROVIDER_MODE=openai_compatible`
+- `SHADOWSTUDIO_PROVIDER_BASE_URL` to an HTTPS endpoint without query,
+  fragment or embedded credentials
+- `SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS` to a comma-separated exact host
+  allowlist containing the endpoint host
+- `SHADOWSTUDIO_PROVIDER_MODEL`
+- `SHADOWSTUDIO_PROVIDER_API_KEY`
+- `SHADOWSTUDIO_PROVIDER_DATA_LEVEL=TEXT_METADATA`
+
+Optional Provider values:
+
+- `SHADOWSTUDIO_PROVIDER_ID` (defaults to
+  `shadowstudio-openai-compatible`)
+- `SHADOWSTUDIO_PROVIDER_CONTEXT_WINDOW` (defaults to `128000`)
+- `SHADOWSTUDIO_PROVIDER_MAX_TOKENS` (defaults to `4096`)
+- `SHADOWSTUDIO_PROVIDER_MAX_RETRIES` must remain `0` in Stage 8
+
+The API key is process-scoped only. It is not written to config, Journal,
+Projection, React or logs. Windows Credential Manager persistence remains a
+release hardening item and is not claimed by this spike.
+
 The selected absolute path stays inside the Rust host for the current session.
 React and Pi receive only the bounded Projection and organization context.
+Real Provider mode sends only that bounded `TEXT_METADATA`; it does not send
+media bytes, thumbnails, audio, transcripts or Adobe project data.
 
 The Agent organization path is search-first:
 

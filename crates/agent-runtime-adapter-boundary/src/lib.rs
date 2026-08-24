@@ -4,13 +4,16 @@ use shadowstudio_domain_kernel::{
     VirtualCollectionId, VirtualCollectionProposal,
 };
 use shadowstudio_ports::{AssetContextPackage, AssetOrganizationAgent};
+use std::collections::BTreeMap;
+use std::env;
 use std::error::Error;
+use std::ffi::OsString;
 use std::fmt::{Display, Formatter};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Mutex, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -18,13 +21,61 @@ const PROTOCOL_VERSION: &str = "1";
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const DEFAULT_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+const PROVIDER_MODE_ENV: &str = "SHADOWSTUDIO_PROVIDER_MODE";
+const PROVIDER_ID_ENV: &str = "SHADOWSTUDIO_PROVIDER_ID";
+const PROVIDER_BASE_URL_ENV: &str = "SHADOWSTUDIO_PROVIDER_BASE_URL";
+const PROVIDER_MODEL_ENV: &str = "SHADOWSTUDIO_PROVIDER_MODEL";
+const PROVIDER_API_KEY_ENV: &str = "SHADOWSTUDIO_PROVIDER_API_KEY";
+const PROVIDER_ALLOWED_HOSTS_ENV: &str = "SHADOWSTUDIO_PROVIDER_ALLOWED_HOSTS";
+const PROVIDER_DATA_LEVEL_ENV: &str = "SHADOWSTUDIO_PROVIDER_DATA_LEVEL";
+const PROVIDER_CONTEXT_WINDOW_ENV: &str = "SHADOWSTUDIO_PROVIDER_CONTEXT_WINDOW";
+const PROVIDER_MAX_TOKENS_ENV: &str = "SHADOWSTUDIO_PROVIDER_MAX_TOKENS";
+
+#[derive(Clone)]
 pub struct PiAgentRuntimeConfig {
     node_program: PathBuf,
     host_script: PathBuf,
     working_directory: PathBuf,
     request_timeout: Duration,
     shutdown_timeout: Duration,
+    child_environment: BTreeMap<OsString, OsString>,
+}
+
+#[derive(Clone)]
+pub struct OpenAiCompatibleProviderConfig {
+    provider_id: String,
+    base_url: String,
+    model_id: String,
+    api_key: String,
+    allowed_hosts: String,
+    context_window: u64,
+    max_tokens: u64,
+}
+
+impl OpenAiCompatibleProviderConfig {
+    pub fn new(
+        provider_id: impl Into<String>,
+        base_url: impl Into<String>,
+        model_id: impl Into<String>,
+        api_key: impl Into<String>,
+        allowed_hosts: impl Into<String>,
+    ) -> Self {
+        Self {
+            provider_id: provider_id.into(),
+            base_url: base_url.into(),
+            model_id: model_id.into(),
+            api_key: api_key.into(),
+            allowed_hosts: allowed_hosts.into(),
+            context_window: 128_000,
+            max_tokens: 4_096,
+        }
+    }
+
+    pub fn with_limits(mut self, context_window: u64, max_tokens: u64) -> Self {
+        self.context_window = context_window;
+        self.max_tokens = max_tokens;
+        self
+    }
 }
 
 impl PiAgentRuntimeConfig {
@@ -39,6 +90,10 @@ impl PiAgentRuntimeConfig {
             working_directory: working_directory.into(),
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
             shutdown_timeout: DEFAULT_SHUTDOWN_TIMEOUT,
+            child_environment: BTreeMap::from([(
+                OsString::from(PROVIDER_MODE_ENV),
+                OsString::from("deterministic"),
+            )]),
         }
     }
 
@@ -49,6 +104,51 @@ impl PiAgentRuntimeConfig {
 
     pub fn with_shutdown_timeout(mut self, timeout: Duration) -> Self {
         self.shutdown_timeout = timeout;
+        self
+    }
+
+    pub fn with_openai_compatible_provider(
+        mut self,
+        provider: OpenAiCompatibleProviderConfig,
+    ) -> Self {
+        self.child_environment = BTreeMap::from([
+            (
+                OsString::from(PROVIDER_MODE_ENV),
+                OsString::from("openai_compatible"),
+            ),
+            (
+                OsString::from(PROVIDER_ID_ENV),
+                OsString::from(provider.provider_id),
+            ),
+            (
+                OsString::from(PROVIDER_BASE_URL_ENV),
+                OsString::from(provider.base_url),
+            ),
+            (
+                OsString::from(PROVIDER_MODEL_ENV),
+                OsString::from(provider.model_id),
+            ),
+            (
+                OsString::from(PROVIDER_API_KEY_ENV),
+                OsString::from(provider.api_key),
+            ),
+            (
+                OsString::from(PROVIDER_ALLOWED_HOSTS_ENV),
+                OsString::from(provider.allowed_hosts),
+            ),
+            (
+                OsString::from(PROVIDER_DATA_LEVEL_ENV),
+                OsString::from("TEXT_METADATA"),
+            ),
+            (
+                OsString::from(PROVIDER_CONTEXT_WINDOW_ENV),
+                OsString::from(provider.context_window.to_string()),
+            ),
+            (
+                OsString::from(PROVIDER_MAX_TOKENS_ENV),
+                OsString::from(provider.max_tokens.to_string()),
+            ),
+        ]);
         self
     }
 }
@@ -131,7 +231,6 @@ struct ManagedPiProcess {
     child: Child,
     stdin: ChildStdin,
     responses: mpsc::Receiver<Result<WireResponse, String>>,
-    stderr: Arc<Mutex<String>>,
     stdout_thread: Option<JoinHandle<()>>,
     stderr_thread: Option<JoinHandle<()>>,
     shutdown_timeout: Duration,
@@ -146,6 +245,27 @@ impl ManagedPiProcess {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        command.env_clear();
+        for name in [
+            "PATH",
+            "PATHEXT",
+            "SYSTEMROOT",
+            "WINDIR",
+            "TEMP",
+            "TMP",
+            "TMPDIR",
+            "HOME",
+            "USERPROFILE",
+            "APPDATA",
+            "LOCALAPPDATA",
+        ] {
+            if let Some(value) = env::var_os(name) {
+                command.env(name, value);
+            }
+        }
+        for (name, value) in &config.child_environment {
+            command.env(name, value);
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -182,8 +302,6 @@ impl ManagedPiProcess {
             }
         });
 
-        let stderr = Arc::new(Mutex::new(String::new()));
-        let stderr_target = Arc::clone(&stderr);
         let stderr_thread = thread::spawn(move || {
             let mut reader = BufReader::new(stderr_pipe);
             let mut line = String::new();
@@ -191,15 +309,7 @@ impl ManagedPiProcess {
                 line.clear();
                 match reader.read_line(&mut line) {
                     Ok(0) | Err(_) => break,
-                    Ok(_) => {
-                        if let Ok(mut output) = stderr_target.lock() {
-                            output.push_str(&line);
-                            if output.len() > 16_384 {
-                                let drain = output.len() - 16_384;
-                                output.drain(..drain);
-                            }
-                        }
-                    }
+                    Ok(_) => {}
                 }
             }
         });
@@ -208,7 +318,6 @@ impl ManagedPiProcess {
             child,
             stdin,
             responses,
-            stderr,
             stdout_thread: Some(stdout_thread),
             stderr_thread: Some(stderr_thread),
             shutdown_timeout: config.shutdown_timeout,
@@ -349,12 +458,7 @@ impl ManagedPiProcess {
             .flatten()
             .map(|status| status.to_string())
             .unwrap_or_else(|| "unknown".to_owned());
-        let stderr = self
-            .stderr
-            .lock()
-            .map(|output| output.trim().to_owned())
-            .unwrap_or_default();
-        PiAgentRuntimeError::ProcessExited { status, stderr }
+        PiAgentRuntimeError::ProcessExited { status }
     }
 }
 
@@ -484,7 +588,6 @@ struct WireResponse {
     ok: bool,
     cached: Option<bool>,
     code: Option<String>,
-    message: Option<String>,
     proposal: Option<WireProposal>,
 }
 
@@ -529,16 +632,11 @@ fn validate_response_envelope(
 }
 
 fn remote_error(response: &WireResponse) -> PiAgentRuntimeError {
-    PiAgentRuntimeError::Remote {
-        code: response
-            .code
-            .clone()
-            .unwrap_or_else(|| "UNKNOWN".to_owned()),
-        message: response
-            .message
-            .clone()
-            .unwrap_or_else(|| "Pi Agent request failed".to_owned()),
-    }
+    let code = response
+        .code
+        .clone()
+        .unwrap_or_else(|| "UNKNOWN".to_owned());
+    PiAgentRuntimeError::Remote { code }
 }
 
 fn proposal_from_response(
@@ -612,9 +710,9 @@ pub enum PiAgentRuntimeError {
     Io(String),
     Serialize(String),
     Protocol(String),
-    Remote { code: String, message: String },
+    Remote { code: String },
     Timeout(Duration),
-    ProcessExited { status: String, stderr: String },
+    ProcessExited { status: String },
     UnsafeProposal,
     ContextDigestMismatch,
     Domain(DomainError),
@@ -635,18 +733,20 @@ impl Display for PiAgentRuntimeError {
                 write!(formatter, "Pi Agent request failed to serialize: {message}")
             }
             Self::Protocol(message) => write!(formatter, "Pi Agent protocol error: {message}"),
-            Self::Remote { code, message } => write!(formatter, "Pi Agent error {code}: {message}"),
+            Self::Remote { code } => {
+                write!(
+                    formatter,
+                    "Pi Agent error {code}: {}",
+                    safe_remote_message(code)
+                )
+            }
             Self::Timeout(timeout) => write!(
                 formatter,
                 "Pi Agent request timed out after {} ms",
                 timeout.as_millis()
             ),
-            Self::ProcessExited { status, stderr } => {
-                write!(formatter, "Pi Agent process exited with {status}")?;
-                if !stderr.is_empty() {
-                    write!(formatter, ": {stderr}")?;
-                }
-                Ok(())
+            Self::ProcessExited { status } => {
+                write!(formatter, "Pi Agent process exited with {status}")
             }
             Self::UnsafeProposal => formatter
                 .write_str("Pi Agent returned a proposal outside the virtual-only boundary"),
@@ -659,6 +759,18 @@ impl Display for PiAgentRuntimeError {
 }
 
 impl Error for PiAgentRuntimeError {}
+
+fn safe_remote_message(code: &str) -> &'static str {
+    match code {
+        "CANCELLED" => "the request was cancelled",
+        "PROVIDER_CONFIGURATION_INVALID" => "the model Provider configuration is invalid",
+        "PROVIDER_REQUEST_FAILED" => "the configured model Provider request failed",
+        "INVALID_PAYLOAD" => "the Agent request payload is invalid",
+        "IDEMPOTENCY_KEY_REUSED" => "the Agent request conflicted with an earlier request",
+        "JOB_ALREADY_ACTIVE" | "JOB_NOT_ACTIVE" => "the Agent job state is invalid",
+        _ => "the Agent request failed",
+    }
+}
 
 pub struct AgentRuntimeAdapterBoundary;
 
@@ -679,7 +791,8 @@ pub fn default_service_config(
 #[cfg(test)]
 mod tests {
     use super::{
-        PiAgentRuntime, PiAgentRuntimeConfig, PiAgentRuntimeError, default_service_config,
+        PiAgentRuntime, PiAgentRuntimeConfig, PiAgentRuntimeError, WireResponse,
+        default_service_config, remote_error,
     };
     use shadowstudio_domain_kernel::{
         AssetAvailability, AssetDescriptor, AssetId, AssetKind, AssetSourceId, ContextDigest,
@@ -688,10 +801,12 @@ mod tests {
     use shadowstudio_ports::{AssetContextPackage, AssetOrganizationAgent, AssetSearchQuery};
     use std::fs;
     use std::path::PathBuf;
+    use std::sync::Mutex;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Duration;
 
     static NEXT_TEMP: AtomicU64 = AtomicU64::new(1);
+    static ENVIRONMENT_TEST_LOCK: Mutex<()> = Mutex::new(());
 
     fn context() -> AssetContextPackage {
         AssetContextPackage::new(
@@ -788,5 +903,101 @@ mod tests {
         assert_eq!(runtime.active_process_id(), None);
         drop(runtime);
         fs::remove_dir_all(&temp_root).expect("remove temp directory");
+    }
+
+    #[test]
+    fn child_process_does_not_inherit_unapproved_parent_secrets() {
+        let _guard = ENVIRONMENT_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let sentinel_name = "SHADOWSTUDIO_PARENT_SENTINEL";
+        unsafe {
+            std::env::set_var(sentinel_name, "stage8-parent-secret");
+        }
+
+        let temp_root = std::env::temp_dir().join(format!(
+            "shadowstudio-pi-environment-{}-{}",
+            std::process::id(),
+            NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&temp_root).expect("create temp directory");
+        let host_script = temp_root.join("environment-host.mjs");
+        fs::write(
+            &host_script,
+            r#"import readline from "node:readline";
+const input = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+input.on("line", (line) => {
+  const request = JSON.parse(line);
+  const leaked = process.env.SHADOWSTUDIO_PARENT_SENTINEL;
+  process.stdout.write(`${JSON.stringify({
+    protocolVersion: request.protocolVersion,
+    jobId: request.jobId,
+    correlationId: request.correlationId,
+    idempotencyKey: request.idempotencyKey,
+    type: "accepted",
+    ok: true
+  })}\n`);
+  process.stdout.write(`${JSON.stringify({
+    protocolVersion: request.protocolVersion,
+    jobId: request.jobId,
+    correlationId: request.correlationId,
+    idempotencyKey: request.idempotencyKey,
+    type: "error",
+    ok: false,
+    code: leaked ? "PARENT_SECRET_LEAKED" : "PARENT_SECRET_BLOCKED",
+    message: leaked ?? "blocked"
+  })}\n`);
+});
+"#,
+        )
+        .expect("write environment host");
+        let runtime = PiAgentRuntime::new(
+            PiAgentRuntimeConfig::new(node_program(), &host_script, &temp_root)
+                .with_request_timeout(Duration::from_secs(2))
+                .with_shutdown_timeout(Duration::from_millis(100)),
+        );
+
+        let result = runtime.propose_virtual_organization(&context());
+
+        assert_eq!(
+            result,
+            Err(PiAgentRuntimeError::Remote {
+                code: "PARENT_SECRET_BLOCKED".to_owned()
+            })
+        );
+        assert!(!format!("{:?}", result).contains("stage8-parent-secret"));
+        drop(runtime);
+        unsafe {
+            std::env::remove_var(sentinel_name);
+        }
+        fs::remove_dir_all(&temp_root).expect("remove temp directory");
+    }
+
+    #[test]
+    fn remote_error_ignores_untrusted_provider_messages() {
+        let response = WireResponse {
+            protocol_version: "1".to_owned(),
+            job_id: "job-1".to_owned(),
+            correlation_id: "correlation-1".to_owned(),
+            idempotency_key: "idempotency-1".to_owned(),
+            message_type: "error".to_owned(),
+            ok: false,
+            cached: None,
+            code: Some("PROVIDER_REQUEST_FAILED".to_owned()),
+            proposal: None,
+        };
+
+        let error = remote_error(&response);
+
+        assert_eq!(
+            error,
+            PiAgentRuntimeError::Remote {
+                code: "PROVIDER_REQUEST_FAILED".to_owned()
+            }
+        );
+        assert_eq!(
+            error.to_string(),
+            "Pi Agent error PROVIDER_REQUEST_FAILED: the configured model Provider request failed"
+        );
     }
 }

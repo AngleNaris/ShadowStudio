@@ -5,6 +5,10 @@ import {
   fauxAssistantMessage,
   fauxToolCall,
 } from "@earendil-works/pi-ai";
+import {
+  createOpenAiCompatibleRuntime,
+  readProviderConfiguration,
+} from "./provider.mjs";
 
 function inspectAssetContextTool(context) {
   const assetsById = new Map(context.assets.map((asset) => [asset.assetId, asset]));
@@ -101,7 +105,7 @@ function delayedResponse(delayMs, response) {
     });
 }
 
-export function createOrganizationRun(request) {
+function createDeterministicRuntime(request) {
   const context = structuredClone(request.payload.context);
   const assetIds = context.assets.map((asset) => asset.assetId);
   const faux = createFauxCore({
@@ -136,6 +140,35 @@ export function createOrganizationRun(request) {
   } else {
     faux.setResponses([inspectResponse, proposeResponse]);
   }
+  return {
+    mode: "deterministic",
+    model: faux.getModel(),
+    streamFn: faux.streamSimple,
+  };
+}
+
+function promptFor(request) {
+  const assetIds = request.payload.context.assets.map((asset) => asset.assetId);
+  return [
+    `Objective: ${request.payload.objective}`,
+    `Available assetIds: ${JSON.stringify(assetIds)}`,
+    "First call inspect_asset_context for the relevant available assetIds.",
+    "Then call propose_virtual_organization exactly once.",
+    "Do not modify physical files and do not return prose instead of the proposal tool.",
+  ].join("\n");
+}
+
+export function createOrganizationRun(request, options = {}) {
+  const context = structuredClone(request.payload.context);
+  const configuration = readProviderConfiguration(
+    options.environment ?? process.env,
+  );
+  const modelRuntime =
+    configuration.mode === "deterministic"
+      ? createDeterministicRuntime(request)
+      : createOpenAiCompatibleRuntime(configuration, {
+          fetch: options.fetch,
+        });
 
   const events = [];
   let proposal = null;
@@ -146,8 +179,8 @@ export function createOrganizationRun(request) {
   const agent = new Agent({
     initialState: {
       systemPrompt:
-        "Use only the supplied Asset Context Package. Propose virtual collections that require approval. Never modify physical files.",
-      model: faux.getModel(),
+        "Use only the supplied Asset Context Package. You must inspect supplied asset IDs before proposing. Propose virtual collections that require approval. Never modify physical files.",
+      model: modelRuntime.model,
       thinkingLevel: "off",
       tools: [
         inspectAssetContextTool(context),
@@ -155,7 +188,7 @@ export function createOrganizationRun(request) {
       ],
       messages: [],
     },
-    streamFn: faux.streamSimple,
+    streamFn: modelRuntime.streamFn,
     toolExecution: "sequential",
     async beforeToolCall(toolContext) {
       if (!allowedTools.has(toolContext.toolCall.name)) {
@@ -182,6 +215,7 @@ export function createOrganizationRun(request) {
   return {
     agent,
     events,
+    providerMode: modelRuntime.mode,
     getProposal: () => proposal,
     wasAborted: () => {
       const lastAssistant = [...agent.state.messages]
@@ -193,6 +227,6 @@ export function createOrganizationRun(request) {
         lastAssistant?.stopReason === "aborted"
       );
     },
-    run: () => agent.prompt(request.payload.objective),
+    run: () => agent.prompt(promptFor(request)),
   };
 }

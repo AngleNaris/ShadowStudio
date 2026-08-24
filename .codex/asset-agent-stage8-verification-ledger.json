@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0S2D6QNVPRD62FY10YV3F0Q"
+  },
+  "revision": 5,
+  "status": "passed",
+  "requirementsDigest": "sha256:b77ae21b7d6b6d2f2d7a4b3e8ba381a7ede6dcad87ab425385a85c69a0b72172",
+  "planVersion": 2,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0S7CQ2GXW8WX0JM7DWPQ3DR",
+      "criterionId": "01M0S2K0RE6TZ05CH80RKDMV5F",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0S7CQ2HWPVVG4YT8CA7HZQV",
+        "status": "passed",
+        "summary": "Pi service verification starts in deterministic mode by default, uses no external network, and preserves context-bound virtual-only proposals that require approval.",
+        "command": "npm run verify:pi-agent",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T06:30:12.816Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0S7CQ2JK66AGAWP4FFK9769",
+      "criterionId": "01M0S2K0RFW9780HTX56GKWTY7",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0S7CQ2KRNZNNQS03NH58J95",
+        "status": "passed",
+        "summary": "Node and Tauri tests construct the Pi OpenAI-compatible runtime and reject missing keys or models, invalid model identifiers, HTTP endpoints, non-allowlisted hosts and non-TEXT_METADATA data levels.",
+        "command": "npm run verify:pi-agent; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T06:30:12.816Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0S7CQ2MG29J32S0ZWF7CTQM",
+      "criterionId": "01M0S2K0RG13B0R5D6H9A46CGP",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0S7CQ2ND6SZAY5M48D20V2Q",
+        "status": "passed",
+        "summary": "The Rust child-environment sentinel test proves env_clear prevents arbitrary parent secrets from reaching Node while retaining the explicit minimal environment.",
+        "command": "cargo test --workspace --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T06:30:12.816Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0S7CQ2P6YADYX7DJ58PG18X",
+      "criterionId": "01M0S2K0RHSSZBJWWEY9JY6T7T",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0S7CQ2Q5154M8MGYWKF587J",
+        "status": "passed",
+        "summary": "Node safe-failure tests and Rust remote-error tests prove API keys, endpoint hosts, stderr and untrusted Provider messages are replaced by stable codes and safe text before Host or React exposure.",
+        "command": "npm run verify:pi-agent; cargo test --workspace --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T06:30:12.816Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0S7CQ2RC990TV299W05PP5H",
+      "criterionId": "01M0S2K0RJW8GAJZ848HKAFT7M",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0S7CQ2SCAZPV8NJG1SAPHW2",
+        "status": "passed",
+        "summary": "Injected SSE verification exercises inspect_asset_context then propose_virtual_organization through Pi, and the resulting proposal remains context-bound, physicalFileChanges=false and requiresApproval=true before Rust validation.",
+        "command": "npm run verify:pi-agent; cargo test --workspace --locked; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T06:30:12.816Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0S7CQ2T0BQHAE17Q5354A4E",
+      "criterionId": "01M0S2K0RK5CZ0VFED7J3RJ0QF",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0S7CQ2VB6T2QF4BTYDDTD1W",
+        "status": "passed",
+        "summary": "Workspace and Tauri fmt, test, clippy and release build, Pi verification, client typecheck/build, 13 Playwright tests, verify:all, strict Gate D, scope and diff checks pass; recorded PIDs exited and ports 18768 and 18767 are free.",
+        "command": "cargo fmt --all -- --check; cargo test --workspace --locked; cargo clippy --workspace --all-targets --locked -- -D warnings; cargo fmt --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml -- --check; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked; cargo clippy --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --all-targets --locked -- -D warnings; cargo build --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --release --locked; npm run verify:pi-agent; npm run typecheck:client; npm run verify:client:browser; npm run build:client; npm run verify:all; node scripts/verify-gate-d-readiness.mjs --require-ready; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T06:30:12.816Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:5b61ebe6ca31bc4cea1a03c84b48fc9391107cba5f83b50b1b8d1e06f23439a0",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-24T06:30:12.816Z"
+}

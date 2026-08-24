@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0S2D6QNVPRD62FY10YV3F0Q"
+  },
+  "revision": 4,
+  "status": "passed",
+  "depth": "full",
+  "requirementsDigest": "sha256:b77ae21b7d6b6d2f2d7a4b3e8ba381a7ede6dcad87ab425385a85c69a0b72172",
+  "planVersion": 2,
+  "requiredDomains": [
+    "quality",
+    "security"
+  ],
+  "domains": [
+    {
+      "domain": "quality",
+      "status": "passed",
+      "reportRef": null
+    },
+    {
+      "domain": "security",
+      "status": "passed",
+      "reportRef": null
+    }
+  ],
+  "blockers": [],
+  "remediationRound": 0,
+  "skip": null,
+  "legacySource": null,
+  "contentDigest": "sha256:b168900247386e44e569ff2ada6df194ec4d53c7a6255937e7d6e6119c71888f",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-24T06:30:12.816Z"
+}

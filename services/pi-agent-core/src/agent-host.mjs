@@ -41,10 +41,11 @@ function cacheCompleted(idempotencyKey, entry) {
 }
 
 async function executeOrganization(request, fingerprint) {
-  const run = createOrganizationRun(request);
-  active.set(request.jobId, run);
+  let run;
 
   try {
+    run = createOrganizationRun(request);
+    active.set(request.jobId, run);
     await run.run();
     if (run.wasAborted()) {
       return {
@@ -62,7 +63,19 @@ async function executeOrganization(request, fingerprint) {
       proposal.physicalFileChanges !== false ||
       proposal.requiresApproval !== true
     ) {
-      throw new Error("Agent run did not produce a safe organization proposal.");
+      return {
+        type: "error",
+        ok: false,
+        code:
+          run.providerMode === "openai_compatible"
+            ? "PROVIDER_REQUEST_FAILED"
+            : "AGENT_RUN_FAILED",
+        message:
+          run.providerMode === "openai_compatible"
+            ? "The configured model Provider could not produce a valid proposal."
+            : "Agent run did not produce a safe organization proposal.",
+        eventTypes: run.events,
+      };
     }
     const body = {
       type: "result",
@@ -75,15 +88,29 @@ async function executeOrganization(request, fingerprint) {
     return body;
   } catch (error) {
     const aborted =
-      run.agent.signal?.aborted ||
+      run?.agent.signal?.aborted ||
       error?.name === "AbortError" ||
       /aborted/i.test(String(error?.message));
+    const configurationError =
+      error?.code === "PROVIDER_CONFIGURATION_INVALID";
     return {
       type: aborted ? "cancelled" : "error",
       ok: false,
-      code: aborted ? "CANCELLED" : "AGENT_RUN_FAILED",
-      message: aborted ? "Agent run cancelled." : String(error?.message ?? error),
-      eventTypes: run.events,
+      code: aborted
+        ? "CANCELLED"
+        : configurationError
+          ? "PROVIDER_CONFIGURATION_INVALID"
+          : run?.providerMode === "openai_compatible"
+            ? "PROVIDER_REQUEST_FAILED"
+            : "AGENT_RUN_FAILED",
+      message: aborted
+        ? "Agent run cancelled."
+        : configurationError
+          ? "The model Provider configuration is invalid."
+          : run?.providerMode === "openai_compatible"
+            ? "The configured model Provider request failed."
+            : "Agent run failed.",
+      eventTypes: run?.events ?? [],
     };
   } finally {
     active.delete(request.jobId);
