@@ -39,6 +39,7 @@ export interface ShadowStudioHostBridge {
   };
   assets: {
     refresh(request?: AssetRefreshRequest): Promise<unknown>;
+    selectSource(request?: AssetRefreshRequest): Promise<unknown | null>;
     propose(
       request: OrganizationProposalRequest,
     ): Promise<OrganizationProposalView>;
@@ -72,6 +73,10 @@ export function installTauriHostBridge() {
     assets: {
       refresh: (request: AssetRefreshRequest = {}) =>
         invoke('asset_source_refresh', {
+          limit: request.limit ?? 10_000,
+        }),
+      selectSource: (request: AssetRefreshRequest = {}) =>
+        invoke<unknown | null>('asset_source_select_and_refresh', {
           limit: request.limit ?? 10_000,
         }),
       propose: (request: OrganizationProposalRequest) =>

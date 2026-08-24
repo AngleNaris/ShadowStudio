@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "goal": "让桌面宿主中的“导入素材文件夹”成为真实可用入口：由原生文件夹选择器建立本次会话的授权素材源，完成只读扫描和 SQLite Projection 刷新，并在 React 画布中立即回显。",
+  "confirmedScope": [
+    "F-1 interaction repository_fact：React 的导入入口在宿主存在时只调用 asset_source_refresh，无法选择或更换目录；浏览器模式仅打开隐藏 file input 并显示选择数量。",
+    "F-2 technical repository_fact：Tauri HostConfig 当前强制要求 SHADOWSTUDIO_SPIKE_SOURCE_ROOT，并在启动时只构造一次 AuthorizedFileSystemAssetSource，用户无法从应用内建立授权源。",
+    "F-3 technical repository_fact：Tauri 官方 dialog plugin 提供 Rust 侧 DialogExt 与 blocking_pick_folder，关闭对话框返回 None，可在自定义宿主命令内完成选择而不把路径交给 React 或 Pi。",
+    "新增宿主命令 asset_source_select_and_refresh，由 Tauri 原生文件夹选择器获取目录，并在 Rust 内部构造项目范围的 AuthorizedFileSystemAssetSource。",
+    "HostCore 允许在没有预绑定 source root 时启动并返回空或已持久化 Projection；选择目录后执行有界只读扫描、Journal/Projection 同事务刷新并回传最新快照。",
+    "只有授权源构造和 refresh_asset_index 成功后才替换当前会话的 source；取消选择返回 null，扫描失败保留旧 source 和 last-good Projection。",
+    "React host facade、Projection Provider 和文件菜单入口接入选择命令；选择成功立即回显真实素材，取消时提示已取消且不进入 degraded。",
+    "普通浏览器继续使用现有 webkitdirectory fallback，不把浏览器选择结果伪装为宿主索引。"
+  ],
+  "excludedScope": [
+    "不把 Tauri Spike 迁移为正式生产桌面包，不处理签名、安装器、更新器或发布渠道。",
+    "不持久化用户选择的绝对路径，不实现多素材源管理、最近目录、重新定位或启动时自动恢复目录授权。",
+    "不接受 React 或 Pi 传入任意文件系统路径，不向 Pi、Projection、日志或前端暴露物理绝对路径。",
+    "不修改素材字节，不移动、重命名、覆盖或删除物理素材。",
+    "不修改 Pi Agent 协议、组织算法、模型 Provider、网络能力或 Adobe 能力。",
+    "不修改冻结 Tier-1 契约、生成绑定、Gate D 基线或正式 Rust workspace 依赖图。"
+  ],
+  "technicalDecisions": [
+    "在隔离的 Tauri Host 中精确加入 tauri-plugin-dialog 2.7.2，并由 Rust 自定义 command 调用原生选择器；React 不直接调用 dialog plugin。",
+    "HostConfig.source_root 改为可选，HostCore.source 改为 Option；旧环境变量仍作为兼容的启动预绑定来源。",
+    "新增 HostCore::select_source_and_refresh，在临时 AuthorizedFileSystemAssetSource 上完成 refresh 后再提交为当前会话 source，避免失败后丢失旧授权源。",
+    "宿主命令返回 Option<ProjectionSnapshot>：Some 表示选择并刷新成功，None 表示用户取消；路径不进入序列化返回值。",
+    "Projection Provider 扩展 selectSourceFromHost，并复用现有 request generation、revision 防回退、last-good 与 ViewModel 校验逻辑。",
+    "Playwright 通过 window.__TAURI__.core.invoke 模拟选择成功、取消和失败；Rust focused tests覆盖无预绑定源启动、会话内选择、切换失败保留旧源和源文件不变。"
+  ],
+  "defaults": [
+    "文件菜单沿用现有“导入素材文件夹”命令和 pending 文案，不新增设置页或弹窗。",
+    "用户取消原生选择器时显示“已取消选择素材文件夹”，不修改 Projection 状态、revision 或当前选择。",
+    "没有预绑定素材源时 Projection 的 bins 为空；已有 SQLite 索引仍可只读回显。",
+    "单次扫描上限继续使用现有 10000 项，Projection 回读上限继续使用 200 项。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "实现位于现有 Windows Tauri 2 Host Spike 与 React 客户端，并保留普通浏览器 fallback。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "只增加用户选择授权素材源到现有索引/Projection 的入口，不扩展 Agent 或 Adobe 能力。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "沿用 Rust Core、Tauri 2、React Projection Provider，并在隔离宿主精确加入官方 tauri-plugin-dialog 2.7.2。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "素材索引继续写入现有 SQLite Journal/Projection；绝对路径授权只保留在当前 HostCore 会话，不新增路径持久化。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "继续使用现有有界全量扫描和 Projection 上限，不在本阶段建立大型媒体库性能门槛。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "保留 SHADOWSTUDIO_SPIKE_SOURCE_ROOT 预绑定、现有 asset_source_refresh、浏览器 fixture 和 last-good degraded 行为。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "路径由原生宿主选择器产生并只传入 Rust 授权 adapter，不接受 renderer/Pi 任意路径，也不跟随符号链接或修改源文件。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "Tauri Host 可在未设置 SHADOWSTUDIO_SPIKE_SOURCE_ROOT 时启动并读取 Projection；点击导入后由原生文件夹选择器选择目录并完成真实索引刷新。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-2",
+      "description": "选择成功后 React 立即显示回传 Projection 的真实素材、revision 和数量，且命令返回值不包含物理绝对路径。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "取消选择不改变当前 Projection、revision、素材选择或 host 状态；扫描失败保留 last-good Projection 和旧授权源。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "Rust 测试证明会话内授权源选择与切换保持只读、稳定 ID、SQLite revision 和源文件字节不变；React Playwright 覆盖成功、取消与失败。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "Tauri fmt/test/clippy/build、客户端 typecheck/Playwright/build、workspace tests、verify:all、strict Gate D 和 git diff --check 通过，冻结目录无差异。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

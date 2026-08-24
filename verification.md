@@ -227,3 +227,32 @@ Date: 2026-08-24
 - Client typecheck passed. Playwright: 10 tests passed. `verify:all` passed,
   including 37 Rust tests, Pi cleanup, the production client build and strict
   Gate D `READY / FROZEN` with 0 blockers.
+
+## Asset Agent Stage 6
+
+Date: 2026-08-24
+
+- Evidence: `docs/verification/EV-PA0-08-001.md`.
+- Task: `local:01M0RPRTHTX1A0X558ECZ753VY`.
+- The Tauri host can now start without a prebound source root and expose an
+  empty or persisted Projection.
+- The existing import command opens the native Windows folder chooser; Rust
+  creates the session authorization, performs the bounded read-only scan and
+  returns only the refreshed Projection.
+- Successful selection immediately updates React. Cancellation preserves the
+  current Projection, revision and selection. Scan failure retains the
+  last-good Projection and prior authorized source.
+- The browser retains its `webkitdirectory` fallback. React and Pi never receive
+  the selected absolute path.
+- Focused Tauri tests: 2 passed. Rust workspace: 37 tests passed. Playwright:
+  11 tests passed.
+- Tauri fmt/test/clippy/release build, client typecheck/build, `verify:all`,
+  strict Gate D and `git diff --check` passed.
+- Strict readiness remains `READY / FROZEN`, D1-D10 passed, 0 blockers; frozen
+  contract and excluded source surfaces have no Stage 6 diff.
+- Native release-window smoke opened the real folder chooser without
+  `SHADOWSTUDIO_SPIKE_SOURCE_ROOT`; cancelling with `Escape` preserved the empty
+  Projection and left the window interactive.
+- Recorded release-window and Pi PIDs exited, temporary SQLite directories were
+  removed, port `18768` is free, and the pre-existing preview on `18767` was not
+  modified.

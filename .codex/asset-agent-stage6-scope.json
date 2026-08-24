@@ -1,0 +1,33 @@
+{
+  "include": [
+    ".codex/asset-agent-stage6-*.json",
+    ".codex/asset-agent-stage6-*.md",
+    "apps/client/src/App.tsx",
+    "apps/client/src/host/tauriBridge.ts",
+    "apps/client/src/projection/AssetProjectionProvider.tsx",
+    "apps/client/tests/client-smoke.spec.ts",
+    "spikes/desktop-host-tauri/README.md",
+    "spikes/desktop-host-tauri/src-tauri/Cargo.lock",
+    "spikes/desktop-host-tauri/src-tauri/Cargo.toml",
+    "spikes/desktop-host-tauri/src-tauri/gen/schemas/acl-manifests.json",
+    "spikes/desktop-host-tauri/src-tauri/gen/schemas/desktop-schema.json",
+    "spikes/desktop-host-tauri/src-tauri/gen/schemas/windows-schema.json",
+    "spikes/desktop-host-tauri/src-tauri/src/lib.rs",
+    "docs/verification/EV-PA0-08-001.md",
+    "verification.md"
+  ],
+  "exclude": [
+    "contracts/**",
+    "contracts/baselines/**",
+    "crates/**",
+    "services/**",
+    "spikes/pi-agent-core/**",
+    "docs/adobe/**"
+  ],
+  "modules": [
+    "native-source-selection",
+    "tauri-host-authorization",
+    "projection-readback",
+    "client-browser-verification"
+  ]
+}

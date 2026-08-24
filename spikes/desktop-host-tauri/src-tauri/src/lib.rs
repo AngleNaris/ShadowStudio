@@ -19,6 +19,7 @@ use std::env;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::State;
+use tauri_plugin_dialog::DialogExt;
 
 const DEFAULT_PROJECT_ID: &str = "shadowstudio-spike";
 const DEFAULT_SOURCE_ID: &str = "local-media";
@@ -27,7 +28,7 @@ const MAX_PROJECTION_ITEMS: usize = 200;
 #[derive(Clone, Debug)]
 pub struct HostConfig {
     pub database_path: PathBuf,
-    pub source_root: PathBuf,
+    pub source_root: Option<PathBuf>,
     pub node_program: PathBuf,
     pub pi_host_script: PathBuf,
     pub pi_working_directory: PathBuf,
@@ -39,7 +40,7 @@ impl HostConfig {
     fn from_environment() -> Result<Self, String> {
         Ok(Self {
             database_path: required_path("SHADOWSTUDIO_SPIKE_DB")?,
-            source_root: required_path("SHADOWSTUDIO_SPIKE_SOURCE_ROOT")?,
+            source_root: env::var_os("SHADOWSTUDIO_SPIKE_SOURCE_ROOT").map(PathBuf::from),
             node_program: env::var_os("SHADOWSTUDIO_NODE_PROGRAM")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from("node")),
@@ -62,7 +63,7 @@ fn required_path(name: &'static str) -> Result<PathBuf, String> {
 pub struct HostCore {
     project_id: ProjectId,
     source_id: AssetSourceId,
-    source: AuthorizedFileSystemAssetSource,
+    source: Option<AuthorizedFileSystemAssetSource>,
     store: SqliteAssetStore,
     agent: PiAgentRuntime,
 }
@@ -71,12 +72,17 @@ impl HostCore {
     pub fn open(config: HostConfig) -> Result<Self, String> {
         let project_id = ProjectId::parse(config.project_id).map_err(display_error)?;
         let source_id = AssetSourceId::parse(config.source_id).map_err(display_error)?;
-        let source = AuthorizedFileSystemAssetSource::new([(
-            project_id.clone(),
-            source_id.clone(),
-            config.source_root,
-        )])
-        .map_err(display_error)?;
+        let source = config
+            .source_root
+            .map(|source_root| {
+                AuthorizedFileSystemAssetSource::new([(
+                    project_id.clone(),
+                    source_id.clone(),
+                    source_root,
+                )])
+            })
+            .transpose()
+            .map_err(display_error)?;
         let store = SqliteAssetStore::open(config.database_path).map_err(display_error)?;
         let agent = PiAgentRuntime::new(PiAgentRuntimeConfig::new(
             config.node_program,
@@ -93,12 +99,16 @@ impl HostCore {
     }
 
     pub fn refresh(&mut self, limit: usize) -> Result<ProjectionSnapshot, String> {
+        let source = self
+            .source
+            .as_ref()
+            .ok_or_else(|| "no authorized asset source is selected".to_owned())?;
         let revision = self
             .store
             .current_revision(&self.project_id)
             .map_err(display_error)?;
         refresh_asset_index(
-            &self.source,
+            source,
             &mut self.store,
             self.project_id.clone(),
             self.source_id.clone(),
@@ -106,6 +116,34 @@ impl HostCore {
             revision,
         )
         .map_err(display_error)?;
+        self.projection()
+    }
+
+    pub fn select_source_and_refresh(
+        &mut self,
+        source_root: PathBuf,
+        limit: usize,
+    ) -> Result<ProjectionSnapshot, String> {
+        let source = AuthorizedFileSystemAssetSource::new([(
+            self.project_id.clone(),
+            self.source_id.clone(),
+            source_root,
+        )])
+        .map_err(display_error)?;
+        let revision = self
+            .store
+            .current_revision(&self.project_id)
+            .map_err(display_error)?;
+        refresh_asset_index(
+            &source,
+            &mut self.store,
+            self.project_id.clone(),
+            self.source_id.clone(),
+            limit,
+            revision,
+        )
+        .map_err(display_error)?;
+        self.source = Some(source);
         self.projection()
     }
 
@@ -178,11 +216,15 @@ impl HostCore {
                     AssetView::from_projection(asset, virtual_bins)
                 })
                 .collect(),
-            bins: vec![BinView {
-                id: self.source_id.as_str().to_owned(),
-                label: "本地素材".to_owned(),
-                asset_ids,
-            }],
+            bins: if self.source.is_some() || !asset_ids.is_empty() {
+                vec![BinView {
+                    id: self.source_id.as_str().to_owned(),
+                    label: "本地素材".to_owned(),
+                    asset_ids,
+                }]
+            } else {
+                Vec::new()
+            },
             smart_bins: Vec::new(),
             default_user_bins,
             evidence: BTreeMap::new(),
@@ -463,6 +505,21 @@ fn asset_source_refresh(
 }
 
 #[tauri::command]
+async fn asset_source_select_and_refresh(
+    limit: usize,
+    app: tauri::AppHandle,
+    state: State<'_, HostState>,
+) -> Result<Option<ProjectionSnapshot>, String> {
+    let Some(source_root) = app.dialog().file().blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let source_root = source_root.into_path().map_err(display_error)?;
+    state
+        .with_core(|core| core.select_source_and_refresh(source_root, limit))
+        .map(Some)
+}
+
+#[tauri::command]
 fn asset_organization_propose(
     query: String,
     limit: usize,
@@ -483,10 +540,12 @@ fn asset_organization_confirm(
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(HostState::from_environment())
         .invoke_handler(tauri::generate_handler![
             projection_read,
             asset_source_refresh,
+            asset_source_select_and_refresh,
             asset_organization_propose,
             asset_organization_confirm
         ])
@@ -519,7 +578,7 @@ mod tests {
         let database_path = task_dir.join("project.sqlite3");
         let config = HostConfig {
             database_path: database_path.clone(),
-            source_root: media_root.clone(),
+            source_root: Some(media_root.clone()),
             node_program: PathBuf::from("node"),
             pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
             pi_working_directory: repo_root.join("services/pi-agent-core"),
@@ -608,6 +667,55 @@ mod tests {
             fs::read(media_root.join("notes.txt")).expect("read source notes"),
             b"notes"
         );
+        fs::remove_dir_all(&task_dir).expect("remove task directory");
+    }
+
+    #[test]
+    fn source_selection_starts_empty_and_keeps_last_good_source_after_failure() {
+        let task_dir = task_directory("source-selection");
+        let media_root = task_dir.join("media");
+        fs::create_dir_all(&media_root).expect("create media root");
+        fs::write(media_root.join("interview.mp4"), b"video").expect("write video");
+
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("..");
+        let config = HostConfig {
+            database_path: task_dir.join("project.sqlite3"),
+            source_root: None,
+            node_program: PathBuf::from("node"),
+            pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
+            pi_working_directory: repo_root.join("services/pi-agent-core"),
+            project_id: "shadowstudio-source-selection".to_owned(),
+            source_id: "local-media".to_owned(),
+        };
+        let mut core = HostCore::open(config).expect("open host without source");
+        let initial = core.projection().expect("read empty projection");
+        assert!(initial.assets.is_empty());
+        assert!(initial.bins.is_empty());
+
+        let selected = core
+            .select_source_and_refresh(media_root.clone(), 100)
+            .expect("select source");
+        assert_eq!(selected.assets.len(), 1);
+        assert_eq!(selected.bins.len(), 1);
+        assert_eq!(
+            fs::read(media_root.join("interview.mp4")).expect("read source after selection"),
+            b"video"
+        );
+
+        let missing_root = task_dir.join("missing");
+        assert!(core.select_source_and_refresh(missing_root, 100).is_err());
+        fs::write(media_root.join("broll.mov"), b"broll").expect("extend old source");
+        let refreshed = core.refresh(100).expect("refresh last good source");
+        assert_eq!(refreshed.assets.len(), 2);
+        assert_eq!(
+            fs::read(media_root.join("broll.mov")).expect("read appended source"),
+            b"broll"
+        );
+
+        drop(core);
         fs::remove_dir_all(&task_dir).expect("remove task directory");
     }
 

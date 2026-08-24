@@ -20,6 +20,7 @@ shadowstudio-domain-kernel = { path = "../../../crates/domain-kernel" }
 shadowstudio-journal-boundary = { path = "../../../crates/journal-boundary" }
 shadowstudio-ports = { path = "../../../crates/ports" }
 tauri = { version = "2.11.5", features = [] }
+tauri-plugin-dialog = "2.7.2"
 
 [lib]
 name = "shadowstudio_desktop_host_tauri_spike"

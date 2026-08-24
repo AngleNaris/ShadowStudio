@@ -43,6 +43,7 @@ interface AssetProjectionContextValue extends AssetProjectionSnapshot {
   hostSnapshotReady: boolean;
   reloadFromHost(): Promise<AssetProjectionSnapshot | null>;
   refreshFromHost(): Promise<AssetProjectionSnapshot | null>;
+  selectSourceFromHost(): Promise<AssetProjectionSnapshot | null>;
 }
 
 export const FIXTURE_PROJECTION: AssetProjectionSnapshot = {
@@ -239,6 +240,21 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
     return loadProjection(() => assetBridge.refresh());
   }, [assetBridge, loadProjection]);
 
+  const selectSourceFromHost = useCallback(async () => {
+    if (!assetBridge) return null;
+    try {
+      const selected = await assetBridge.selectSource();
+      if (selected === null) return null;
+      return loadProjection(() => Promise.resolve(selected));
+    } catch (reason: unknown) {
+      if (mountedRef.current) {
+        setStatus('degraded');
+        setError(reason instanceof Error ? reason.message : String(reason));
+      }
+      throw reason;
+    }
+  }, [assetBridge, loadProjection]);
+
   const value = useMemo(
     () => ({
       ...snapshot,
@@ -248,6 +264,7 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
       hostSnapshotReady,
       reloadFromHost,
       refreshFromHost,
+      selectSourceFromHost,
     }),
     [
       assetBridge,
@@ -255,6 +272,7 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
       hostSnapshotReady,
       refreshFromHost,
       reloadFromHost,
+      selectSourceFromHost,
       snapshot,
       status,
     ],

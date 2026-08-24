@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0RPRTHTX1A0X558ECZ753VY"
+  },
+  "revision": 10,
+  "status": "passed",
+  "requirementsDigest": "sha256:3a273d247f892279d8a189bcc201919bd72d102e73a71992a12ff82abcc3ca46",
+  "planVersion": 3,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0RRQMVNQT12XHW696KJENPG",
+      "criterionId": "01M0RQ9P8JQ102ETPYV4Q5HVBB",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "01M0RRQMVNMRTQKBW6Y2VT5X2Z",
+        "status": "passed",
+        "summary": "Two focused Tauri tests start HostCore without SHADOWSTUDIO_SPIKE_SOURCE_ROOT, read an empty Projection, select a session-authorized source, refresh SQLite, and retain the prior source after a failed switch.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:14:02.354Z"
+      },
+      "manual": {
+        "evidenceId": "01M0RRQMVNAV8XKDPK75M987PX",
+        "status": "passed",
+        "summary": "A Windows release-window smoke started with a fresh SQLite database and no prebound source, displayed 0 assets, opened the real native folder chooser from File > Import Asset Folder, cancelled with Escape without changing Projection, and reopened the menu afterward.",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-24T02:14:02.354Z"
+      }
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0RRQMVNYTNB8TDMDF4VRX0J",
+      "criterionId": "01M0RQ9P8KZ2FKY2WFTBM8WC2S",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RRQMVN5NSJHKS30CG4R8K9",
+        "status": "passed",
+        "summary": "Playwright simulates the Tauri select-and-refresh command, verifies immediate host Projection readback with the returned revision and asset count, and asserts the renderer command carries no filesystem path.",
+        "command": "npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:14:02.354Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0RRQMVN4YT2EAP3NEGTBNTC",
+      "criterionId": "01M0RQ9P8MFVAFMNXK98PH205Q",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RRQMVN1FZSYTVB48KKPKNR",
+        "status": "passed",
+        "summary": "Playwright proves cancellation preserves Projection, selection and host status while scan failure keeps the last-good Projection; Rust tests prove a failed source switch retains the prior authorized source.",
+        "command": "npm run verify:client:browser; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:14:02.354Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0RRQMVNPYS0JZJ00XVFPVRJ",
+      "criterionId": "01M0RQ9P8N756YER291WHQSJQK",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RRQMVNDTV13KAXNSB71JD8",
+        "status": "passed",
+        "summary": "Focused Rust tests cover session source selection, bounded read-only refresh, stable asset IDs, SQLite revision changes, failed-switch rollback and unchanged source bytes; Playwright covers success, cancellation and failure.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked; npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:14:02.354Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0RRQMVNR0XAE2FMRM1D6WZS",
+      "criterionId": "01M0RQ9P8PB45N8HX4CR2QHZ5V",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RRQMVNXTY27S2F96HPFPDV",
+        "status": "passed",
+        "summary": "Tauri fmt/test/clippy/release build, client typecheck/build and 11 Playwright tests, 37 Rust workspace tests, verify:all, strict Gate D, diff and frozen-surface checks pass; recorded PIDs exited and port 18768 is free.",
+        "command": "cargo fmt --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml -- --check; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked; cargo clippy --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --all-targets --locked -- -D warnings; cargo build --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --release --locked; npm run typecheck:client; npm run verify:client:browser; npm run build:client; cargo test --workspace --locked; npm run verify:all; node scripts/verify-gate-d-readiness.mjs --require-ready; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:14:02.354Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:e260a4b4693d973f0e5871bbf801742bbcf710ae037eed8e3f0023a1ed331134",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-24T02:14:02.354Z"
+}

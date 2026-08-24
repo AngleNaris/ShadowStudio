@@ -161,7 +161,7 @@ export default function App() {
     error: projectionError,
     hostAvailable,
     hostSnapshotReady,
-    refreshFromHost,
+    selectSourceFromHost,
   } = useAssetProjection();
   const [layout, setLayout] = useState<LayoutState>(readLayout);
   const [savedLayouts, setSavedLayouts] = useState<SavedLayout[]>(readSavedLayouts);
@@ -191,7 +191,7 @@ export default function App() {
   const [binDialogOpen, setBinDialogOpen] = useState(false);
   const [binName, setBinName] = useState('');
   const [assetRefreshPending, setAssetRefreshPending] = useState(false);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const [appSurface, setAppSurface] = useState<'open' | 'leaving' | 'closed' | 'entering'>(
     'open',
   );
@@ -205,6 +205,7 @@ export default function App() {
   } | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const execButtonRef = useRef<HTMLButtonElement | null>(null);
+  const toastSequenceRef = useRef(0);
 
   const selectedAsset = useMemo(
     () => assets.find((asset) => asset.id === selectedAssetId) ?? null,
@@ -281,7 +282,10 @@ export default function App() {
     setPreviewPosition(0);
   }, [selectedAssetId]);
 
-  const showToast = useCallback((message: string) => setToast(message), []);
+  const showToast = useCallback((message: string) => {
+    toastSequenceRef.current += 1;
+    setToast({ id: toastSequenceRef.current, message });
+  }, []);
 
   const openMenu = (key: MenuKey, anchor: HTMLElement) => {
     setMenu((current) => (current?.key === key ? null : { key, anchor }));
@@ -311,10 +315,14 @@ export default function App() {
     }
     setAssetRefreshPending(true);
     try {
-      const next = await refreshFromHost();
-      showToast(`已刷新授权素材源，共 ${next?.assets.length ?? 0} 项`);
+      const next = await selectSourceFromHost();
+      showToast(
+        next
+          ? `已导入授权素材源，共 ${next.assets.length} 项`
+          : '已取消选择素材文件夹',
+      );
     } catch {
-      showToast('素材刷新失败，已保留上一次可用投影');
+      showToast('素材导入失败，已保留上一次可用投影');
     } finally {
       setAssetRefreshPending(false);
     }
@@ -876,10 +884,11 @@ export default function App() {
       </Dialog>
 
       <Snackbar
+        key={toast?.id ?? 0}
         open={Boolean(toast)}
         autoHideDuration={2600}
-        onClose={() => setToast('')}
-        message={toast}
+        onClose={() => setToast(null)}
+        message={toast?.message ?? ''}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
       />
     </div>

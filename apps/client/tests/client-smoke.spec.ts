@@ -159,7 +159,9 @@ test('projection read failure keeps the fixture and exposes degraded state', asy
   ).toBeVisible();
 });
 
-test('file import refreshes the authorized host projection', async ({ page }) => {
+test('native folder selection refreshes the authorized host projection', async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     const makeSnapshot = (revision: number, names: string[]) => ({
       schemaVersion: 1,
@@ -198,7 +200,7 @@ test('file import refreshes the authorized host projection', async ({ page }) =>
       ),
     });
     const hostWindow = window as Window & {
-      __shadowHostCalls?: { refresh: number };
+      __shadowHostCalls?: { selectSource: number };
       __TAURI__?: {
         core?: {
           invoke<T>(
@@ -208,18 +210,18 @@ test('file import refreshes the authorized host projection', async ({ page }) =>
         };
       };
     };
-    hostWindow.__shadowHostCalls = { refresh: 0 };
+    hostWindow.__shadowHostCalls = { selectSource: 0 };
     hostWindow.__TAURI__ = {
       core: {
         invoke: async <T,>(command: string) => {
           if (command === 'projection_read') {
             return makeSnapshot(50, ['HOST_初始素材.mp4']) as T;
           }
-          if (command === 'asset_source_refresh') {
-            hostWindow.__shadowHostCalls!.refresh += 1;
+          if (command === 'asset_source_select_and_refresh') {
+            hostWindow.__shadowHostCalls!.selectSource += 1;
             return makeSnapshot(51, [
               'HOST_初始素材.mp4',
-              'HOST_刷新新增素材.mp4',
+              'HOST_选择新增素材.mp4',
             ]) as T;
           }
           throw new Error(`unexpected command: ${command}`);
@@ -234,6 +236,7 @@ test('file import refreshes the authorized host projection', async ({ page }) =>
   await page
     .getByRole('menuitem', { name: '导入素材文件夹', exact: true })
     .click();
+  await expect(page.getByText('已导入授权素材源，共 2 项', { exact: true })).toBeVisible();
 
   const root = page.locator('.desktop-root');
   await expect(root).toHaveAttribute('data-projection-status', 'host');
@@ -246,7 +249,7 @@ test('file import refreshes the authorized host projection', async ({ page }) =>
     .filter({ hasText: '授权素材源' })
     .click();
   await expect(
-    page.locator('.tree-file-row').filter({ hasText: 'HOST_刷新新增素材.mp4' }),
+    page.locator('.tree-file-row').filter({ hasText: 'HOST_选择新增素材.mp4' }),
   ).toBeVisible();
   await expect
     .poll(() =>
@@ -254,12 +257,106 @@ test('file import refreshes the authorized host projection', async ({ page }) =>
         () =>
           (
             window as Window & {
-              __shadowHostCalls?: { refresh: number };
+              __shadowHostCalls?: { selectSource: number };
             }
-          ).__shadowHostCalls?.refresh,
+          ).__shadowHostCalls?.selectSource,
       ),
     )
     .toBe(1);
+});
+
+test('native folder cancellation and failure preserve the last-good projection', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const snapshot = {
+      schemaVersion: 1,
+      revision: 60,
+      contextDigest: 'host:projection:60',
+      assets: [
+        {
+          id: 'host-stable',
+          name: 'HOST_稳定素材.mp4',
+          type: '视频',
+          duration: 12,
+          size: '未知',
+          resolution: '未知',
+          bins: ['host-bin'],
+          ng: 0,
+          people: [],
+          source: '授权素材源',
+          updated: '刚刚',
+          status: '待分析',
+        },
+      ],
+      bins: [
+        {
+          id: 'host-bin',
+          label: '授权素材源',
+          assetIds: ['host-stable'],
+        },
+      ],
+      smartBins: [],
+      defaultUserBins: [],
+      evidence: {},
+      chatHistory: [],
+      initialPositions: {
+        'host-stable': { x: 32, y: 32, z: 1 },
+      },
+    };
+    const hostWindow = window as Window & {
+      __shadowSourceMode?: 'cancel' | 'fail';
+      __TAURI__?: {
+        core?: {
+          invoke<T>(command: string): Promise<T>;
+        };
+      };
+    };
+    hostWindow.__shadowSourceMode = 'cancel';
+    hostWindow.__TAURI__ = {
+      core: {
+        invoke: async <T,>(command: string) => {
+          if (command === 'projection_read') return snapshot as T;
+          if (command === 'asset_source_select_and_refresh') {
+            if (hostWindow.__shadowSourceMode === 'cancel') return null as T;
+            throw new Error('selected source scan failed');
+          }
+          throw new Error(`unexpected command: ${command}`);
+        },
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const root = page.locator('.desktop-root');
+  const openImport = async () => {
+    await page.getByRole('button', { name: '文件', exact: true }).click();
+    await page
+      .getByRole('menuitem', { name: '导入素材文件夹', exact: true })
+      .click();
+  };
+
+  await openImport();
+  await expect(root).toHaveAttribute('data-projection-status', 'host');
+  await expect(root).toHaveAttribute('data-projection-revision', '60');
+  await expect(page.getByText('已取消选择素材文件夹', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-asset-id="host-stable"]')).toBeVisible();
+
+  await page.evaluate(() => {
+    (
+      window as Window & {
+        __shadowSourceMode?: 'cancel' | 'fail';
+      }
+    ).__shadowSourceMode = 'fail';
+  });
+  await openImport();
+  await expect(
+    page.getByText('素材导入失败，已保留上一次可用投影', { exact: true }),
+  ).toBeVisible();
+  await expect(root).toHaveAttribute('data-projection-status', 'degraded');
+  await expect(root).toHaveAttribute('data-projection-revision', '60');
+  await expect(page.locator('[data-asset-id="host-stable"]')).toBeVisible();
 });
 
 test('collection navigation scopes the canvas and clears stale host bins', async ({
@@ -339,7 +436,7 @@ test('collection navigation scopes the canvas and clears stale host bins', async
       core: {
         invoke: async <T,>(command: string) => {
           if (command === 'projection_read') return snapshot(70, true) as T;
-          if (command === 'asset_source_refresh') {
+          if (command === 'asset_source_select_and_refresh') {
             hostWindow.__shadowHostCalls!.refresh += 1;
             return snapshot(71, false) as T;
           }
