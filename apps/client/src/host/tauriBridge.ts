@@ -2,9 +2,16 @@ export interface AssetRefreshRequest {
   limit?: number;
 }
 
+export interface AssetSearchRequest {
+  query: string;
+  limit?: number;
+}
+
 export interface OrganizationProposalRequest {
   query: string;
   limit?: number;
+  expectedRevision: number;
+  contextDigest: string;
 }
 
 export interface OrganizationConfirmationRequest {
@@ -17,6 +24,21 @@ export interface OrganizationCollectionView {
   id: string;
   label: string;
   assetIds: string[];
+}
+
+export interface AssetSearchMatchView {
+  assetId: string;
+  displayName: string;
+  reasonCodes: ['DISPLAY_NAME_MATCH'];
+  evidenceRefs: string[];
+}
+
+export interface AssetSearchView {
+  query: string;
+  status: 'MATCHED' | 'EMPTY';
+  revision: number;
+  contextDigest: string;
+  matches: AssetSearchMatchView[];
 }
 
 export interface OrganizationProposalView {
@@ -40,6 +62,7 @@ export interface ShadowStudioHostBridge {
   assets: {
     refresh(request?: AssetRefreshRequest): Promise<unknown>;
     selectSource(request?: AssetRefreshRequest): Promise<unknown | null>;
+    search?(request: AssetSearchRequest): Promise<AssetSearchView>;
     propose(
       request: OrganizationProposalRequest,
     ): Promise<OrganizationProposalView>;
@@ -79,10 +102,17 @@ export function installTauriHostBridge() {
         invoke<unknown | null>('asset_source_select_and_refresh', {
           limit: request.limit ?? 10_000,
         }),
+      search: (request: AssetSearchRequest) =>
+        invoke<AssetSearchView>('asset_search', {
+          query: request.query,
+          limit: request.limit ?? 200,
+        }),
       propose: (request: OrganizationProposalRequest) =>
         invoke<OrganizationProposalView>('asset_organization_propose', {
           query: request.query,
           limit: request.limit ?? 200,
+          expectedRevision: request.expectedRevision,
+          contextDigest: request.contextDigest,
         }),
       confirm: (request: OrganizationConfirmationRequest) =>
         invoke<OrganizationConfirmationView>('asset_organization_confirm', {

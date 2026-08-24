@@ -159,6 +159,14 @@ where
             proposal,
             ..
         } => {
+            if context.projection_revision() != base_revision {
+                return Err(AssetCommandError::InvalidProposal(
+                    AssetProposalValidationError::ContextRevisionMismatch {
+                        expected: base_revision,
+                        actual: context.projection_revision(),
+                    },
+                ));
+            }
             validate_organization_proposal(&project_id, &context, &proposal)
                 .map_err(AssetCommandError::InvalidProposal)?;
             AssetEvent::OrganizationProposed {
@@ -316,6 +324,10 @@ fn validate_organization_proposal(
 #[derive(Debug, Eq, PartialEq)]
 pub enum AssetProposalValidationError {
     ContextProjectMismatch,
+    ContextRevisionMismatch {
+        expected: Revision,
+        actual: Revision,
+    },
     ContextDigestMismatch,
     UnknownAsset(AssetId),
 }
@@ -326,6 +338,12 @@ impl Display for AssetProposalValidationError {
             Self::ContextProjectMismatch => {
                 formatter.write_str("asset context belongs to another project")
             }
+            Self::ContextRevisionMismatch { expected, actual } => write!(
+                formatter,
+                "asset context projection revision {} does not match command revision {}",
+                actual.value(),
+                expected.value()
+            ),
             Self::ContextDigestMismatch => {
                 formatter.write_str("asset organization proposal used a different context digest")
             }
@@ -634,10 +652,14 @@ mod tests {
     }
 
     fn context() -> AssetContextPackage {
+        context_at(Revision::new(7))
+    }
+
+    fn context_at(revision: Revision) -> AssetContextPackage {
         AssetContextPackage::new(
             project_id(),
             AssetSearchQuery::new("interview".to_owned(), 10),
-            Revision::new(7),
+            revision,
             context_digest(),
             vec![asset()],
         )
@@ -846,7 +868,7 @@ mod tests {
             &pending_proposal_query(),
             AssetCommand::RecordOrganizationProposal {
                 project_id: project_id(),
-                context: context(),
+                context: context_at(Revision::new(3)),
                 proposal: proposal(),
                 base_revision: Revision::new(3),
             },
@@ -864,7 +886,7 @@ mod tests {
             &pending_proposal_query(),
             AssetCommand::RecordOrganizationProposal {
                 project_id: project_id(),
-                context: context(),
+                context: context_at(Revision::new(3)),
                 proposal: proposal_with(
                     context_digest(),
                     vec![AssetId::parse("asset-2").expect("valid asset id")],
@@ -884,6 +906,32 @@ mod tests {
     }
 
     #[test]
+    fn rejects_recording_a_proposal_from_a_stale_projection_revision() {
+        let mut store = FakeJournalStore::at_revision(Revision::new(8));
+        let result = handle_asset_command(
+            &mut store,
+            &pending_proposal_query(),
+            AssetCommand::RecordOrganizationProposal {
+                project_id: project_id(),
+                context: context_at(Revision::new(7)),
+                proposal: proposal(),
+                base_revision: Revision::new(8),
+            },
+        );
+
+        assert_eq!(
+            result,
+            Err(AssetCommandError::InvalidProposal(
+                AssetProposalValidationError::ContextRevisionMismatch {
+                    expected: Revision::new(8),
+                    actual: Revision::new(7),
+                }
+            ))
+        );
+        assert!(store.appended.is_empty());
+    }
+
+    #[test]
     fn rejects_recording_a_proposal_with_another_projects_context() {
         let mut store = FakeJournalStore::at_revision(Revision::new(3));
         let result = handle_asset_command(
@@ -891,7 +939,7 @@ mod tests {
             &pending_proposal_query(),
             AssetCommand::RecordOrganizationProposal {
                 project_id: ProjectId::parse("project-2").expect("valid project id"),
-                context: context(),
+                context: context_at(Revision::new(3)),
                 proposal: proposal(),
                 base_revision: Revision::new(3),
             },

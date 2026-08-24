@@ -495,13 +495,29 @@ test('Agent proposal requires explicit approval before host confirmation', async
 }) => {
   await page.addInitScript(() => {
     const hostWindow = window as Window & {
-      __shadowHostCalls?: { propose: number; confirm: number; read: number };
+      __shadowHostCalls?: {
+        search: number;
+        propose: number;
+        confirm: number;
+        read: number;
+        order: string[];
+        proposalRequest?: {
+          query: string;
+          expectedRevision: number;
+          contextDigest: string;
+        };
+      };
       __resolveInitialProjection?: () => void;
       shadowStudio?: {
         projection?: { read(): Promise<unknown> };
         assets?: {
           refresh(): Promise<unknown>;
-          propose(request: { query: string }): Promise<unknown>;
+          search(request: { query: string }): Promise<unknown>;
+          propose(request: {
+            query: string;
+            expectedRevision: number;
+            contextDigest: string;
+          }): Promise<unknown>;
           confirm(request: { proposalId: string }): Promise<unknown>;
         };
       };
@@ -512,7 +528,13 @@ test('Agent proposal requires explicit approval before host confirmation', async
         { id: 'manual-bin', label: '手工素材箱', assetIds: ['host-2'] },
       ]),
     );
-    hostWindow.__shadowHostCalls = { propose: 0, confirm: 0, read: 0 };
+    hostWindow.__shadowHostCalls = {
+      search: 0,
+      propose: 0,
+      confirm: 0,
+      read: 0,
+      order: [],
+    };
     const assets = [
       {
         id: 'host-1',
@@ -593,9 +615,50 @@ test('Agent proposal requires explicit approval before host confirmation', async
         refresh: async () => {
           throw new Error('not used');
         },
-        propose: async ({ query }) => {
-          hostWindow.__shadowHostCalls!.propose += 1;
+        search: async ({ query }) => {
+          hostWindow.__shadowHostCalls!.search += 1;
+          hostWindow.__shadowHostCalls!.order.push('search');
           if (query !== '按人物整理素材') throw new Error('unexpected query');
+          return {
+            query,
+            status: 'MATCHED',
+            revision: 7,
+            contextDigest: 'context-ui-1',
+            matches: [
+              {
+                assetId: 'host-1',
+                displayName: 'HOST_人物采访.mp4',
+                reasonCodes: ['DISPLAY_NAME_MATCH'],
+                evidenceRefs: [
+                  'projection:7:asset:host-1:display-name',
+                ],
+              },
+              {
+                assetId: 'host-2',
+                displayName: 'HOST_环境空镜.mp4',
+                reasonCodes: ['DISPLAY_NAME_MATCH'],
+                evidenceRefs: [
+                  'projection:7:asset:host-2:display-name',
+                ],
+              },
+            ],
+          };
+        },
+        propose: async ({ query, expectedRevision, contextDigest }) => {
+          hostWindow.__shadowHostCalls!.propose += 1;
+          hostWindow.__shadowHostCalls!.order.push('propose');
+          hostWindow.__shadowHostCalls!.proposalRequest = {
+            query,
+            expectedRevision,
+            contextDigest,
+          };
+          if (
+            query !== '按人物整理素材' ||
+            expectedRevision !== 7 ||
+            contextDigest !== 'context-ui-1'
+          ) {
+            throw new Error('unexpected proposal context');
+          }
           return {
             proposalId: 'proposal-ui-1',
             contextDigest: 'context-ui-1',
@@ -643,10 +706,25 @@ test('Agent proposal requires explicit approval before host confirmation', async
         () =>
           (
             window as Window & {
-              __shadowHostCalls?: { propose: number; confirm: number; read: number };
+              __shadowHostCalls?: {
+                search: number;
+                propose: number;
+                confirm: number;
+                order: string[];
+                proposalRequest?: {
+                  query: string;
+                  expectedRevision: number;
+                  contextDigest: string;
+                };
+              };
             }
           ).__shadowHostCalls
             ? {
+                search: (
+                  window as Window & {
+                    __shadowHostCalls?: { search: number };
+                  }
+                ).__shadowHostCalls!.search,
                 propose: (
                   window as Window & {
                     __shadowHostCalls?: {
@@ -665,11 +743,37 @@ test('Agent proposal requires explicit approval before host confirmation', async
                     };
                   }
                 ).__shadowHostCalls!.confirm,
+                order: (
+                  window as Window & {
+                    __shadowHostCalls?: { order: string[] };
+                  }
+                ).__shadowHostCalls!.order,
+                proposalRequest: (
+                  window as Window & {
+                    __shadowHostCalls?: {
+                      proposalRequest?: {
+                        query: string;
+                        expectedRevision: number;
+                        contextDigest: string;
+                      };
+                    };
+                  }
+                ).__shadowHostCalls!.proposalRequest,
               }
             : null,
       ),
     )
-    .toEqual({ propose: 1, confirm: 0 });
+    .toEqual({
+      search: 1,
+      propose: 1,
+      confirm: 0,
+      order: ['search', 'propose'],
+      proposalRequest: {
+        query: '按人物整理素材',
+        expectedRevision: 7,
+        contextDigest: 'context-ui-1',
+      },
+    });
 
   await approve.click();
   await expect(
@@ -688,10 +792,25 @@ test('Agent proposal requires explicit approval before host confirmation', async
         () =>
           (
             window as Window & {
-              __shadowHostCalls?: { propose: number; confirm: number; read: number };
+              __shadowHostCalls?: {
+                search: number;
+                propose: number;
+                confirm: number;
+                read: number;
+              };
             }
           ).__shadowHostCalls
             ? {
+                search: (
+                  window as Window & {
+                    __shadowHostCalls?: {
+                      search: number;
+                      propose: number;
+                      confirm: number;
+                      read: number;
+                    };
+                  }
+                ).__shadowHostCalls!.search,
                 propose: (
                   window as Window & {
                     __shadowHostCalls?: {
@@ -714,7 +833,7 @@ test('Agent proposal requires explicit approval before host confirmation', async
             : null,
       ),
     )
-    .toEqual({ propose: 1, confirm: 1 });
+    .toEqual({ search: 1, propose: 1, confirm: 1 });
   await page.evaluate(() => {
     (
       window as Window & {
@@ -734,12 +853,22 @@ test('confirmed proposal keeps last-good bins and retries failed Projection read
 }) => {
   await page.addInitScript(() => {
     const hostWindow = window as Window & {
-      __shadowHostCalls?: { propose: number; confirm: number; read: number };
+      __shadowHostCalls?: {
+        search: number;
+        propose: number;
+        confirm: number;
+        read: number;
+      };
       shadowStudio?: {
         projection?: { read(): Promise<unknown> };
         assets?: {
           refresh(): Promise<unknown>;
-          propose(request: { query: string }): Promise<unknown>;
+          search(request: { query: string }): Promise<unknown>;
+          propose(request: {
+            query: string;
+            expectedRevision: number;
+            contextDigest: string;
+          }): Promise<unknown>;
           confirm(request: { proposalId: string }): Promise<unknown>;
         };
       };
@@ -750,7 +879,12 @@ test('confirmed proposal keeps last-good bins and retries failed Projection read
         { id: 'manual-bin', label: '手工素材箱', assetIds: ['host-1'] },
       ]),
     );
-    hostWindow.__shadowHostCalls = { propose: 0, confirm: 0, read: 0 };
+    hostWindow.__shadowHostCalls = {
+      search: 0,
+      propose: 0,
+      confirm: 0,
+      read: 0,
+    };
     const projectionSnapshot = (confirmed: boolean) => ({
       schemaVersion: 1,
       revision: confirmed ? 8 : 7,
@@ -817,9 +951,35 @@ test('confirmed proposal keeps last-good bins and retries failed Projection read
         refresh: async () => {
           throw new Error('not used');
         },
-        propose: async ({ query }) => {
-          hostWindow.__shadowHostCalls!.propose += 1;
+        search: async ({ query }) => {
+          hostWindow.__shadowHostCalls!.search += 1;
           if (query !== '按人物整理素材') throw new Error('unexpected query');
+          return {
+            query,
+            status: 'MATCHED',
+            revision: 7,
+            contextDigest: 'context-ui-retry',
+            matches: [
+              {
+                assetId: 'host-1',
+                displayName: 'HOST_人物采访.mp4',
+                reasonCodes: ['DISPLAY_NAME_MATCH'],
+                evidenceRefs: [
+                  'projection:7:asset:host-1:display-name',
+                ],
+              },
+            ],
+          };
+        },
+        propose: async ({ query, expectedRevision, contextDigest }) => {
+          hostWindow.__shadowHostCalls!.propose += 1;
+          if (
+            query !== '按人物整理素材' ||
+            expectedRevision !== 7 ||
+            contextDigest !== 'context-ui-retry'
+          ) {
+            throw new Error('unexpected proposal context');
+          }
           return {
             proposalId: 'proposal-ui-retry',
             contextDigest: 'context-ui-retry',
@@ -894,6 +1054,156 @@ test('confirmed proposal keeps last-good bins and retries failed Projection read
       ),
     )
     .toBe(1);
+});
+
+test('empty filename search never starts organization proposal generation', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const hostWindow = window as Window & {
+      __shadowHostCalls?: { search: number; propose: number };
+    };
+    hostWindow.__shadowHostCalls = { search: 0, propose: 0 };
+    window.shadowStudio = {
+      projection: {
+        read: async () => {
+          throw new Error('fixture fallback');
+        },
+      },
+      assets: {
+        refresh: async () => {
+          throw new Error('not used');
+        },
+        selectSource: async () => null,
+        search: async ({ query }) => {
+          hostWindow.__shadowHostCalls!.search += 1;
+          return {
+            query,
+            status: 'EMPTY',
+            revision: 12,
+            contextDigest: 'context-empty-12',
+            matches: [],
+          };
+        },
+        propose: async () => {
+          hostWindow.__shadowHostCalls!.propose += 1;
+          throw new Error('propose must not be called');
+        },
+        confirm: async () => {
+          throw new Error('not used');
+        },
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  await page
+    .getByRole('textbox', { name: '对话输入' })
+    .fill('整理不存在的采访文件');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+
+  await expect(
+    page.getByText(/当前确定性搜索未找到.*匹配的文件名/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '批准虚拟整理', exact: true }),
+  ).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __shadowHostCalls?: { search: number; propose: number };
+            }
+          ).__shadowHostCalls,
+      ),
+    )
+    .toEqual({ search: 1, propose: 0 });
+});
+
+test('stale search context is reported as proposal generation failure', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const hostWindow = window as Window & {
+      __shadowHostCalls?: { search: number; propose: number };
+    };
+    hostWindow.__shadowHostCalls = { search: 0, propose: 0 };
+    window.shadowStudio = {
+      projection: {
+        read: async () => {
+          throw new Error('fixture fallback');
+        },
+      },
+      assets: {
+        refresh: async () => {
+          throw new Error('not used');
+        },
+        selectSource: async () => null,
+        search: async ({ query }) => {
+          hostWindow.__shadowHostCalls!.search += 1;
+          return {
+            query,
+            status: 'MATCHED',
+            revision: 12,
+            contextDigest: 'context-stale-12',
+            matches: [
+              {
+                assetId: 'host-1',
+                displayName: 'HOST_人物采访.mp4',
+                reasonCodes: ['DISPLAY_NAME_MATCH'],
+                evidenceRefs: [
+                  'projection:12:asset:host-1:display-name',
+                ],
+              },
+            ],
+          };
+        },
+        propose: async ({ expectedRevision, contextDigest }) => {
+          hostWindow.__shadowHostCalls!.propose += 1;
+          if (
+            expectedRevision !== 12 ||
+            contextDigest !== 'context-stale-12'
+          ) {
+            throw new Error('unexpected proposal context');
+          }
+          throw new Error(
+            'asset search context is stale: expected Projection revision 12, current revision 13',
+          );
+        },
+        confirm: async () => {
+          throw new Error('not used');
+        },
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  await page
+    .getByRole('textbox', { name: '对话输入' })
+    .fill('按人物整理素材');
+  await page.getByRole('button', { name: '发送', exact: true }).click();
+
+  await expect(
+    page.getByText(
+      /素材整理提案生成失败：asset search context is stale.*current revision 13/,
+    ),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __shadowHostCalls?: { search: number; propose: number };
+            }
+          ).__shadowHostCalls,
+      ),
+    )
+    .toEqual({ search: 1, propose: 1 });
 });
 
 test('Agent tabs and history menu have deterministic keyboard focus', async ({

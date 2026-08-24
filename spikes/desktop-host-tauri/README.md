@@ -21,6 +21,18 @@ Optional:
 The selected absolute path stays inside the Rust host for the current session.
 React and Pi receive only the bounded Projection and organization context.
 
+The Agent organization path is search-first:
+
+- `asset_search` performs bounded, case-insensitive display-name matching over
+  the SQLite Projection and returns `MATCHED` or `EMPTY`, the Projection
+  revision, context digest and deterministic `DISPLAY_NAME_MATCH` evidence.
+- `asset_organization_propose` requires that Host-issued revision and digest,
+  recompiles the same context, and rejects empty or stale searches before Pi
+  starts.
+- The recorded proposal must retain the same Projection revision as its
+  compiled context. Search does not currently claim semantic person, quality,
+  transcript or embedding matches.
+
 Run focused tests:
 
 ```powershell

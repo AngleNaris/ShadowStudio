@@ -256,3 +256,27 @@ Date: 2026-08-24
 - Recorded release-window and Pi PIDs exited, temporary SQLite directories were
   removed, port `18768` is free, and the pre-existing preview on `18767` was not
   modified.
+
+## Asset Agent Stage 7
+
+Date: 2026-08-24
+
+- Evidence: `docs/verification/EV-PA0-09-001.md`.
+- Task: `local:01M0RSKW88MMD7F31B8PN7FYZ2`.
+- Added bounded real SQLite display-name search to the Tauri Host and exposed a
+  typed `asset_search` ViewModel with `MATCHED / EMPTY`, revision, context
+  digest, deterministic reason codes and Projection name evidence references.
+- AgentPanel now searches before proposing, reports matched count and Projection
+  revision, and forwards the exact Host-issued revision/digest.
+- Empty searches show a filename-keyword state without starting Pi. Tampered or
+  stale contexts are rejected before Pi, and app-core independently rejects
+  ContextPackage/base revision mismatch before Journal append.
+- Rust workspace: 38 tests passed. Focused Tauri: 3 tests passed. Playwright:
+  13 tests passed.
+- Workspace and Tauri fmt/clippy, Tauri release build, client typecheck/build,
+  `verify:all`, strict Gate D and `git diff --check` passed.
+- Strict Gate D remains `READY / FROZEN`, D1-D10 passed, 0 blockers; frozen
+  contracts, baselines, Pi service, Adobe and excluded client surfaces have no
+  Stage 7 source diff.
+- Recorded Playwright/Vite and Pi verification PIDs exited; port `18768` is
+  free. Port `18767` was not touched and had no listener at final cleanup.

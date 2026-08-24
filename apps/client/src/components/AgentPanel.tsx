@@ -36,6 +36,7 @@ import {
   type PolicyActionId,
 } from '../../../../contracts/generated/typescript/client-policy';
 import type {
+  AssetSearchView,
   OrganizationConfirmationView,
   OrganizationProposalView,
 } from '../host/tauriBridge';
@@ -369,14 +370,17 @@ function policyReply(actionLabel: string, decision: PermissionDecision) {
   return messages[decision];
 }
 
-function proposalReply(proposal: OrganizationProposalView) {
+function proposalReply(
+  proposal: OrganizationProposalView,
+  search: AssetSearchView,
+) {
   const collections = proposal.collections
     .map(
       (collection) =>
         `「${collection.label}」${collection.assetIds.length} 项`,
     )
     .join('、');
-  return `已生成 ${proposal.collections.length} 个虚拟素材集合：${collections || '暂无匹配素材'}。不会移动、重命名或改写源文件，批准后只记录 ShadowStudio 内的虚拟整理结果。`;
+  return `在 Projection 修订 ${search.revision} 的 ${search.matches.length} 个文件名匹配中，已生成 ${proposal.collections.length} 个虚拟素材集合：${collections}。不会移动、重命名或改写源文件，批准后只记录 ShadowStudio 内的虚拟整理结果。`;
 }
 
 export default function AgentPanel({
@@ -667,8 +671,11 @@ export default function AgentPanel({
     }).decision;
     const actionLabel = actionLabels.get(actionId) ?? actionId;
     const assetBridge = window.shadowStudio?.assets;
+    const searchAssets = assetBridge?.search;
+    const proposeOrganization = assetBridge?.propose;
     const canUseOrganizationHost =
-      assetBridge &&
+      typeof searchAssets === 'function' &&
+      typeof proposeOrganization === 'function' &&
       (actionId === 'asset.read_analyze' ||
         actionId === 'domain.confirm_local_metadata') &&
       decision !== 'DENY';
@@ -676,7 +683,23 @@ export default function AgentPanel({
     if (canUseOrganizationHost) {
       setAgentRequestPending(true);
       try {
-        const proposal = await assetBridge.propose({ query: body });
+        const search = await searchAssets({ query: body });
+        if (search.status === 'EMPTY') {
+          setMessages((current) => [
+            ...current,
+            {
+              id: `a-${stamp}`,
+              author: 'agent',
+              body: `当前确定性搜索未找到与「${search.query}」匹配的文件名。请尝试更短或不同的文件名关键词；这次没有启动 Agent，也没有生成整理提案。`,
+            },
+          ]);
+          return;
+        }
+        const proposal = await proposeOrganization({
+          query: body,
+          expectedRevision: search.revision,
+          contextDigest: search.contextDigest,
+        });
         if (
           proposal.physicalFileChanges !== false ||
           proposal.requiresApproval !== true
@@ -688,7 +711,7 @@ export default function AgentPanel({
           {
             id: `a-${stamp}`,
             author: 'agent',
-            body: proposalReply(proposal),
+            body: proposalReply(proposal, search),
             policy: { actionLabel, decision: 'ASK' },
             proposal: { view: proposal, status: 'pending' },
           },

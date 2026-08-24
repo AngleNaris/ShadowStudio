@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "goal": "把真实 SQLite 素材搜索接入桌面宿主和 Agent 对话，使用户在生成整理提案前看到可审计的确定性命中结果，并用 Projection revision 与 contextDigest 锁定提案上下文；零命中不启动 Pi，过期上下文不得写入 Journal。",
+  "confirmedScope": [
+    "F-1 interaction repository_fact：AgentPanel 当前把整段用户输入直接交给 asset_organization_propose，没有先展示真实 SQLite 命中数量、素材或上下文修订；素材画布搜索仍是前端本地名称过滤。",
+    "F-2 technical repository_fact：execute_asset_query 允许构造零素材 AssetContextPackage，但 Pi 协议拒绝空 assets，最终只向用户显示通用提案生成失败。",
+    "F-3 risk repository_fact：HostCore::propose 在 Pi 返回后读取新的 current_revision 并作为 base_revision，未要求它等于最初 ContextPackage 的 projection_revision，可能把过期上下文记录在更新后的 Projection 上。",
+    "新增只读 asset_search 宿主命令，使用现有 AssetProjectionQuery 和 SQLite display_name LIKE 查询，返回 query、status、revision、contextDigest 和有界 matches。",
+    "每个搜索命中返回 assetId、displayName、reasonCodes 和 evidenceRefs；本阶段 reasonCodes 只允许 DISPLAY_NAME_MATCH，evidenceRefs 只引用当前 Projection revision 下的素材名称字段。",
+    "React host facade 和 AgentPanel 在调用 Pi 前先执行真实搜索；MATCHED 显示命中数量并把 expectedRevision/contextDigest 传给提案命令，EMPTY 显示可调整关键词的空态且不调用 Pi。",
+    "HostCore::propose 重新编译查询上下文并在启动 Pi 前校验 expectedRevision/contextDigest；Pi 返回后仍以该 revision 作为 command base_revision，由 app-core 和 JournalStore 再次拒绝并发漂移。",
+    "app-core 在 RecordOrganizationProposal 中强制 context.projection_revision 等于 base_revision，使所有调用方都不能以过期 ContextPackage 写入提案。",
+    "普通浏览器与 fixture 会话继续保留现有策略回退；只有存在宿主 search/propose 能力时才进入真实搜索与提案链路。"
+  ],
+  "excludedScope": [
+    "不实现 FTS5、embedding、向量数据库、人物/事件/镜头/质量语义搜索，也不把文件名匹配描述为语义理解。",
+    "不接入真实模型 Provider，不修改 Pi deterministic faux Provider、协议、取消机制或事件流。",
+    "不实现缩略图、Contact Sheet、媒体预览、FFprobe、ASR、OCR 或新的证据生成管线。",
+    "不改造素材画布现有本地搜索、筛选或排序交互；本阶段只接 Agent 对话中的真实宿主搜索。",
+    "不实现 Pending proposal 重启恢复、Agent 任务页真实事件流、审批身份系统或确认失败状态重构。",
+    "不修改冻结 Tier-1 contracts、generated bindings、Gate D baseline、Adobe 能力或物理素材文件。"
+  ],
+  "technicalDecisions": [
+    "AssetSearchView 作为 Tauri Spike 本地 ViewModel，字段为 query、status、revision、contextDigest、matches；不修改冻结跨语言契约。",
+    "搜索结果不缓存物理路径，也不接受 renderer 传入资产 ID 列表；提案请求只携带原始 query、expectedRevision 和 contextDigest，Rust 必须重新查询并验证。",
+    "零命中由 HostCore::search 返回 status EMPTY，AgentPanel 直接生成明确空态消息，不调用 asset_organization_propose。",
+    "HostCore::propose 在调用 Pi 前比较 expectedRevision/contextDigest 与重新编译的 ContextPackage；记录提案时 base_revision 固定使用 context.projection_revision。",
+    "app-core 新增 ContextRevisionMismatch 验证错误并在构造 OrganizationProposed 事件前拒绝不一致 revision。",
+    "Playwright 通过 window.shadowStudio mock 验证 search-before-propose、EMPTY 不调用 Pi、过期上下文错误回显；Rust tests 验证搜索 ViewModel、零命中无 Pi、成功锁定和 revision 冲突无 Journal 写入。"
+  ],
+  "defaults": [
+    "Agent 搜索上限继续使用现有 200 项。",
+    "MATCHED 消息显示命中数量和当前 Projection revision，不在对话中展开全部文件名。",
+    "EMPTY 文案明确提示当前只支持素材名称关键词，并建议缩短或更换关键词。",
+    "宿主缺少 search 方法时沿用现有 fixture/policy 回复，不伪装为真实搜索。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "实现位于 Windows Tauri 2 Host Spike、Rust app-core 与 React AgentPanel，普通浏览器保持 fixture 回退。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "只建立真实 SQLite 搜索到锁定 Agent ContextPackage 的纵向链路，并修复零命中和 revision 漂移。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "复用现有 Rust Ports/app-core/SQLite Journal、Tauri command facade 和 React，不引入新依赖。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "搜索只读 SQLite Projection；只有通过 revision/contextDigest 校验的提案才进入现有 Journal 事务。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "继续使用有界 200 项 LIKE 查询，本阶段不建立 FTS 或大型素材库性能基线。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "保留现有 projection/read/refresh/select/propose/confirm、浏览器 fixture 和已冻结 contract 行为。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "renderer 只能提交查询文本和宿主签发的 revision/digest，不能传路径、数据库语句或任意资产集合。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "Tauri asset_search 使用真实 SQLite Projection 返回 MATCHED 或 EMPTY，包含 query、revision、contextDigest 与有界匹配项；匹配项只声明 DISPLAY_NAME_MATCH 和 Projection 名称证据引用。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "AgentPanel 在真实宿主模式中严格先 search 后 propose；MATCHED 显示命中数量和 revision，并将 expectedRevision/contextDigest 传给提案命令。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "EMPTY 在 React 中显示可调整关键词的明确空态，Rust 不启动 Pi、不追加 proposal Journal，也不进入 degraded Projection。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "提案命令在 Pi 前校验查询、expectedRevision 和 contextDigest；app-core 强制 ContextPackage revision 等于 command base_revision，Projection 并发变化时不写入过期提案。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "普通浏览器与缺少 search 能力的宿主保持现有 fixture/policy 回退，冻结 contracts、Pi 服务和 Adobe 边界无修改。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-6",
+      "description": "Rust workspace/Tauri tests与 clippy、客户端 typecheck/Playwright/build、verify:all、strict Gate D、scope check 和 git diff --check 通过，无任务进程或测试端口残留。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

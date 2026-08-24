@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0RSKW88MMD7F31B8PN7FYZ2"
+  },
+  "revision": 5,
+  "status": "passed",
+  "requirementsDigest": "sha256:590dc71b4164cb463e9a6d6b6d5c04de8269e96675e42562bc0b13c6cbba3a96",
+  "planVersion": 2,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0RV7J5FF0MC22Y8FFHCSC12",
+      "criterionId": "01M0RSPGG2K1SP338YFY34F0M9",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RV7J5HCENCQFCS6BMQY7HJ",
+        "status": "passed",
+        "summary": "Tauri tests prove real bounded SQLite display-name search returns MATCHED or EMPTY with revision, context digest, DISPLAY_NAME_MATCH reasons and Projection display-name evidence references.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:57:00.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0RV7J5JKYCDTM39BWDQCBFS",
+      "criterionId": "01M0RSPGG3JGQ3NEN6ZTAEAP9Z",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RV7J5JYZC9FCMV99M806PP",
+        "status": "passed",
+        "summary": "Playwright records search before propose and verifies the exact Host-issued expectedRevision and contextDigest are forwarded; the Agent reply reports matched count and Projection revision.",
+        "command": "npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:57:00.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0RV7J5JY4XYQA2TGNCBJHSP",
+      "criterionId": "01M0RSPGG4NKGWQ14AABFWNH0Z",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RV7J5JJHZN01Z0XH0Q7V0Q",
+        "status": "passed",
+        "summary": "Rust and Playwright tests prove EMPTY returns an explicit filename-keyword state, calls search once, calls propose zero times, starts no Pi process and appends no proposal Journal event.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked; npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:57:00.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0RV7J5JY35DSV4BDXE8SG7K",
+      "criterionId": "01M0RSPGG5Y7796N66JTM046NJ",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RV7J5JXHQWYCPDXAR7RX53",
+        "status": "passed",
+        "summary": "Host tests reject tampered digests and stale revisions before Pi; app-core tests reject ContextPackage/base revision mismatch without append, while Journal revision checks remain the final concurrency guard.",
+        "command": "cargo test --workspace --locked; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:57:00.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0RV7J5JKA7WZC1ZBT7GRHTS",
+      "criterionId": "01M0RSPGG6WRJKKMPGBY74ANTX",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RV7J5J7XB5WPXYHFH7QXDY",
+        "status": "passed",
+        "summary": "The optional search facade preserves browser and older-host policy fallback; full verification confirms frozen contracts, Pi service and excluded Adobe/media-workspace surfaces have no Stage 7 diff.",
+        "command": "npm run verify:client:browser; npm run verify:all; node scripts/verify-gate-d-readiness.mjs --require-ready",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:57:00.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0RV7J5JE8ZSQ86H7Y613VWK",
+      "criterionId": "01M0RSPGG7W68RVTA2TQZPF3SZ",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0RV7J5J4VMXY0NRF9YF7HJB",
+        "status": "passed",
+        "summary": "Workspace and Tauri fmt/test/clippy, Tauri release build, client typecheck/build, 13 Playwright tests, verify:all, strict Gate D, scope and diff checks pass; recorded PIDs exited and port 18768 is free.",
+        "command": "cargo fmt --all -- --check; cargo test --workspace --locked; cargo clippy --workspace --all-targets --locked -- -D warnings; cargo fmt --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml -- --check; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked; cargo clippy --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --all-targets --locked -- -D warnings; cargo build --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --release --locked; npm run typecheck:client; npm run verify:client:browser; npm run build:client; npm run verify:all; node scripts/verify-gate-d-readiness.mjs --require-ready; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T02:57:00.000Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:17d1cd1506099233ae7a46461357005d857817734f3495465e11c7590ef442d3",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-24T02:57:00.000Z"
+}

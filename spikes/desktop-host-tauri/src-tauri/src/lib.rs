@@ -233,7 +233,8 @@ impl HostCore {
         })
     }
 
-    pub fn propose(&mut self, text: String, limit: usize) -> Result<ProposalView, String> {
+    pub fn search(&self, text: String, limit: usize) -> Result<AssetSearchView, String> {
+        let query = text.clone();
         let AssetQueryResult::Context(context) = execute_asset_query(
             &self.store,
             AssetQuery::CompileContext {
@@ -243,12 +244,67 @@ impl HostCore {
             },
         )
         .map_err(display_error)?;
+        let revision = context.projection_revision().value();
+        let context_digest = context.context_digest().as_str().to_owned();
+        let matches = context
+            .assets()
+            .iter()
+            .map(|asset| AssetSearchMatchView {
+                asset_id: asset.asset_id().as_str().to_owned(),
+                display_name: asset.display_name().to_owned(),
+                reason_codes: vec!["DISPLAY_NAME_MATCH"],
+                evidence_refs: vec![format!(
+                    "projection:{revision}:asset:{}:display-name",
+                    asset.asset_id().as_str()
+                )],
+            })
+            .collect::<Vec<_>>();
+        Ok(AssetSearchView {
+            query,
+            status: if matches.is_empty() {
+                "EMPTY"
+            } else {
+                "MATCHED"
+            },
+            revision,
+            context_digest,
+            matches,
+        })
+    }
+
+    pub fn propose(
+        &mut self,
+        text: String,
+        limit: usize,
+        expected_revision: u64,
+        context_digest: String,
+    ) -> Result<ProposalView, String> {
+        let AssetQueryResult::Context(context) = execute_asset_query(
+            &self.store,
+            AssetQuery::CompileContext {
+                project_id: self.project_id.clone(),
+                text,
+                limit,
+            },
+        )
+        .map_err(display_error)?;
+        if context.assets().is_empty() {
+            return Err(
+                "asset search returned no filename matches; choose another keyword".to_owned(),
+            );
+        }
+        let actual_revision = context.projection_revision();
+        if actual_revision.value() != expected_revision {
+            return Err(format!(
+                "asset search context is stale: expected Projection revision {expected_revision}, current revision {}",
+                actual_revision.value()
+            ));
+        }
+        if context.context_digest().as_str() != context_digest {
+            return Err("asset search context digest no longer matches the Projection".to_owned());
+        }
         let proposal =
             request_organization_proposal(&self.agent, &context).map_err(display_error)?;
-        let current_revision = self
-            .store
-            .current_revision(&self.project_id)
-            .map_err(display_error)?;
         handle_asset_command(
             &mut self.store,
             &StoredProposalQuery { state: None },
@@ -256,7 +312,7 @@ impl HostCore {
                 project_id: self.project_id.clone(),
                 context,
                 proposal: proposal.clone(),
-                base_revision: current_revision,
+                base_revision: actual_revision,
             },
         )
         .map_err(display_error)?;
@@ -424,6 +480,25 @@ pub struct ProposalView {
     collections: Vec<CollectionView>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetSearchView {
+    query: String,
+    status: &'static str,
+    revision: u64,
+    context_digest: String,
+    matches: Vec<AssetSearchMatchView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AssetSearchMatchView {
+    asset_id: String,
+    display_name: String,
+    reason_codes: Vec<&'static str>,
+    evidence_refs: Vec<String>,
+}
+
 impl From<&OrganizationProposal> for ProposalView {
     fn from(proposal: &OrganizationProposal) -> Self {
         Self {
@@ -523,9 +598,20 @@ async fn asset_source_select_and_refresh(
 fn asset_organization_propose(
     query: String,
     limit: usize,
+    expected_revision: u64,
+    context_digest: String,
     state: State<'_, HostState>,
 ) -> Result<ProposalView, String> {
-    state.with_core(|core| core.propose(query, limit))
+    state.with_core(|core| core.propose(query, limit, expected_revision, context_digest))
+}
+
+#[tauri::command]
+fn asset_search(
+    query: String,
+    limit: usize,
+    state: State<'_, HostState>,
+) -> Result<AssetSearchView, String> {
+    state.with_core(|core| core.search(query, limit))
 }
 
 #[tauri::command]
@@ -546,6 +632,7 @@ pub fn run() {
             projection_read,
             asset_source_refresh,
             asset_source_select_and_refresh,
+            asset_search,
             asset_organization_propose,
             asset_organization_confirm
         ])
@@ -589,8 +676,29 @@ mod tests {
 
         let projection = core.refresh(100).expect("refresh assets");
         assert_eq!(projection.assets.len(), 2);
+        let search = core
+            .search("interview".to_owned(), 20)
+            .expect("search assets");
+        assert_eq!(search.query, "interview");
+        assert_eq!(search.status, "MATCHED");
+        assert_eq!(search.revision, projection.revision);
+        assert_eq!(search.matches.len(), 1);
+        assert_eq!(search.matches[0].display_name, "interview.mp4");
+        assert_eq!(search.matches[0].reason_codes, ["DISPLAY_NAME_MATCH"]);
+        assert_eq!(
+            search.matches[0].evidence_refs,
+            [format!(
+                "projection:{}:asset:{}:display-name",
+                search.revision, search.matches[0].asset_id
+            )]
+        );
         let proposal = core
-            .propose("interview".to_owned(), 20)
+            .propose(
+                "interview".to_owned(),
+                20,
+                search.revision,
+                search.context_digest,
+            )
             .expect("create proposal");
         assert!(!proposal.physical_file_changes);
         assert!(proposal.requires_approval);
@@ -667,6 +775,77 @@ mod tests {
             fs::read(media_root.join("notes.txt")).expect("read source notes"),
             b"notes"
         );
+        fs::remove_dir_all(&task_dir).expect("remove task directory");
+    }
+
+    #[test]
+    fn search_context_blocks_empty_and_stale_proposals_before_pi() {
+        let task_dir = task_directory("search-context");
+        let media_root = task_dir.join("media");
+        fs::create_dir_all(&media_root).expect("create media root");
+        fs::write(media_root.join("interview.mp4"), b"video").expect("write video");
+
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("..");
+        let database_path = task_dir.join("project.sqlite3");
+        let config = HostConfig {
+            database_path: database_path.clone(),
+            source_root: Some(media_root.clone()),
+            node_program: PathBuf::from("node"),
+            pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
+            pi_working_directory: repo_root.join("services/pi-agent-core"),
+            project_id: "shadowstudio-search-context".to_owned(),
+            source_id: "local-media".to_owned(),
+        };
+        let mut core = HostCore::open(config).expect("open host core");
+        core.refresh(100).expect("refresh assets");
+
+        let empty = core.search("missing".to_owned(), 20).expect("empty search");
+        assert_eq!(empty.status, "EMPTY");
+        assert!(empty.matches.is_empty());
+        let empty_error = core
+            .propose(empty.query, 20, empty.revision, empty.context_digest)
+            .err()
+            .expect("empty context must be rejected");
+        assert!(empty_error.contains("no filename matches"));
+        assert!(core.active_pi_process_id().is_none());
+
+        let matched = core
+            .search("interview".to_owned(), 20)
+            .expect("matched search");
+        let digest_error = core
+            .propose(
+                matched.query.clone(),
+                20,
+                matched.revision,
+                "sha256:tampered".to_owned(),
+            )
+            .err()
+            .expect("mismatched digest must be rejected");
+        assert!(digest_error.contains("digest no longer matches"));
+        assert!(core.active_pi_process_id().is_none());
+
+        fs::write(media_root.join("broll.mov"), b"broll").expect("extend source");
+        core.refresh(100).expect("advance Projection");
+        let stale_error = core
+            .propose(matched.query, 20, matched.revision, matched.context_digest)
+            .err()
+            .expect("stale context must be rejected");
+        assert!(stale_error.contains("context is stale"));
+        assert!(core.active_pi_process_id().is_none());
+        drop(core);
+
+        let store = SqliteAssetStore::open(&database_path).expect("reopen store");
+        let project_id = ProjectId::parse("shadowstudio-search-context").expect("valid project id");
+        assert_eq!(
+            store
+                .journal_entry_count(&project_id)
+                .expect("journal count"),
+            2
+        );
+        drop(store);
         fs::remove_dir_all(&task_dir).expect("remove task directory");
     }
 
