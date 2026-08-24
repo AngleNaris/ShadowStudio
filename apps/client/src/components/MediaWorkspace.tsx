@@ -314,7 +314,7 @@ export default function MediaWorkspace({
   command,
   activeBin,
 }: MediaWorkspaceProps) {
-  const { assets, bins, initialPositions } = useAssetProjection();
+  const { assets, bins, initialPositions, thumbnailUrls } = useAssetProjection();
   const knownAssetIds = useMemo(
     () => new Set(assets.map((asset) => asset.id)),
     [assets],
@@ -1516,7 +1516,13 @@ export default function MediaWorkspace({
                       className="asset-thumbnail"
                       style={{ height: Math.round(thumbSize * 0.58) }}
                     >
-                      {asset.media ? <img src={asset.media} alt="" draggable={false} /> : fileIcon(asset)}
+                      {thumbnailUrls[asset.id] || asset.media ? (
+                        <img
+                          src={thumbnailUrls[asset.id] ?? asset.media}
+                          alt=""
+                          draggable={false}
+                        />
+                      ) : fileIcon(asset)}
                       <span className="asset-type-icon">{fileIcon(asset)}</span>
                       {asset.status === '离线' ? <span className="offline-label">离线</span> : null}
                     </div>
@@ -1578,7 +1584,9 @@ export default function MediaWorkspace({
                 onClick={(event) => selectAsset(asset.id, event.shiftKey)}
               >
                 <span className="grid-thumb" style={{ height: Math.round(thumbSize * 0.58) }}>
-                  {asset.media ? <img src={asset.media} alt="" /> : fileIcon(asset)}
+                  {thumbnailUrls[asset.id] || asset.media ? (
+                    <img src={thumbnailUrls[asset.id] ?? asset.media} alt="" />
+                  ) : fileIcon(asset)}
                 </span>
                 <strong>{asset.name}</strong>
                 <small>{asset.type} · {asset.size}</small>

@@ -1,3 +1,7 @@
+mod media;
+
+pub use media::{MediaPipeline, MediaPipelineConfig, read_cached_thumbnail};
+
 use sha2::{Digest, Sha256};
 use shadowstudio_domain_kernel::{
     AssetDescriptor, AssetId, AssetKind, AssetSourceId, DomainError, ProjectId,
@@ -8,6 +12,7 @@ use std::error::Error;
 use std::fmt::{Display, Formatter};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 pub struct AssetSourceAdapterBoundary;
 
@@ -92,6 +97,8 @@ impl From<DomainError> for FileSystemAssetSourceError {
 #[derive(Debug)]
 pub struct AuthorizedFileSystemAssetSource {
     roots: HashMap<(ProjectId, AssetSourceId), PathBuf>,
+    media_pipeline: Option<MediaPipeline>,
+    max_media_probes: usize,
 }
 
 impl AuthorizedFileSystemAssetSource {
@@ -120,7 +127,21 @@ impl AuthorizedFileSystemAssetSource {
                 });
             }
         }
-        Ok(Self { roots })
+        Ok(Self {
+            roots,
+            media_pipeline: None,
+            max_media_probes: 0,
+        })
+    }
+
+    pub fn with_media_pipeline(
+        mut self,
+        media_pipeline: MediaPipeline,
+        max_media_probes: usize,
+    ) -> Self {
+        self.media_pipeline = Some(media_pipeline);
+        self.max_media_probes = max_media_probes;
+        self
     }
 
     fn scan_root(
@@ -129,7 +150,7 @@ impl AuthorizedFileSystemAssetSource {
         root: &Path,
         limit: usize,
     ) -> Result<Vec<AssetDescriptor>, FileSystemAssetSourceError> {
-        let mut assets = Vec::new();
+        let mut discovered = Vec::new();
         let mut pending = vec![root.to_path_buf()];
         while let Some(directory) = pending.pop() {
             let mut entries = fs::read_dir(&directory)?.collect::<Result<Vec<_>, _>>()?;
@@ -144,7 +165,7 @@ impl AuthorizedFileSystemAssetSource {
                     pending.push(path);
                     continue;
                 }
-                if !metadata.is_file() || assets.len() >= limit {
+                if !metadata.is_file() || discovered.len() >= limit {
                     continue;
                 }
                 let relative_path = path
@@ -156,26 +177,101 @@ impl AuthorizedFileSystemAssetSource {
                     .file_name()
                     .map(|name| name.to_string_lossy().into_owned())
                     .unwrap_or_else(|| normalized_relative_path.clone());
-                assets.push(AssetDescriptor::new(
+                let modified_unix_ms = metadata
+                    .modified()
+                    .ok()
+                    .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
+                    .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
+                    .unwrap_or(0);
+                discovered.push(DiscoveredAsset {
                     asset_id,
-                    source_id.clone(),
+                    path,
+                    relative_path: normalized_relative_path,
                     display_name,
-                    classify_asset_kind(&path),
-                    None,
-                )?);
+                    kind: classify_asset_kind(&entry.path()),
+                    file_size_bytes: metadata.len(),
+                    modified_unix_ms,
+                });
             }
-            if assets.len() >= limit {
+            if discovered.len() >= limit {
                 break;
             }
         }
-        assets.sort_by(|left, right| {
-            left.display_name()
+        discovered.sort_by(|left, right| {
+            left.display_name
                 .to_lowercase()
-                .cmp(&right.display_name().to_lowercase())
-                .then_with(|| left.asset_id().as_str().cmp(right.asset_id().as_str()))
+                .cmp(&right.display_name.to_lowercase())
+                .then_with(|| left.asset_id.as_str().cmp(right.asset_id.as_str()))
         });
+        let mut assets = Vec::with_capacity(discovered.len());
+        for (index, file) in discovered.into_iter().enumerate() {
+            let inspection = self
+                .media_pipeline
+                .as_ref()
+                .filter(|_| {
+                    index < self.max_media_probes
+                        && matches!(
+                            file.kind,
+                            AssetKind::Video | AssetKind::Audio | AssetKind::Image
+                        )
+                })
+                .map(|pipeline| {
+                    pipeline.inspect(
+                        source_id,
+                        &file.relative_path,
+                        &file.path,
+                        file.kind,
+                        file.file_size_bytes,
+                        file.modified_unix_ms,
+                    )
+                });
+            let mut asset = AssetDescriptor::new(
+                file.asset_id,
+                source_id.clone(),
+                file.display_name,
+                file.kind,
+                inspection.as_ref().and_then(|value| value.duration_us),
+            )?
+            .with_source_facts(
+                file.relative_path,
+                file.file_size_bytes,
+                file.modified_unix_ms,
+            )?;
+            asset = match inspection {
+                Some(inspection) => match inspection.safe_error_code {
+                    Some(code) => asset.with_media_failed_details(
+                        code,
+                        inspection.pixel_width,
+                        inspection.pixel_height,
+                        inspection.audio_sample_rate_hz,
+                    )?,
+                    None => asset.with_media_ready(
+                        inspection.pixel_width,
+                        inspection.pixel_height,
+                        inspection.audio_sample_rate_hz,
+                        inspection.thumbnail_key,
+                    ),
+                },
+                None if matches!(file.kind, AssetKind::Document | AssetKind::Other) => {
+                    asset.with_media_not_applicable()
+                }
+                None => asset,
+            };
+            assets.push(asset);
+        }
         Ok(assets)
     }
+}
+
+#[derive(Debug)]
+struct DiscoveredAsset {
+    asset_id: AssetId,
+    path: PathBuf,
+    relative_path: String,
+    display_name: String,
+    kind: AssetKind,
+    file_size_bytes: u64,
+    modified_unix_ms: u64,
 }
 
 impl AssetSourcePort for AuthorizedFileSystemAssetSource {

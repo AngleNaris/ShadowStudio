@@ -1,0 +1,41 @@
+{
+  "include": [
+    ".codex/asset-agent-stage10-*.json",
+    ".codex/asset-agent-stage10-*.md",
+    "apps/client/src/components/MediaWorkspace.tsx",
+    "apps/client/src/components/SourceMonitor.tsx",
+    "apps/client/src/data.ts",
+    "apps/client/src/host/tauriBridge.ts",
+    "apps/client/src/projection/AssetProjectionProvider.tsx",
+    "apps/client/src/styles.css",
+    "apps/client/tests/client-smoke.spec.ts",
+    "crates/asset-source-adapter-boundary/Cargo.toml",
+    "crates/asset-source-adapter-boundary/src/lib.rs",
+    "crates/asset-source-adapter-boundary/src/media.rs",
+    "crates/domain-kernel/src/asset.rs",
+    "crates/journal-boundary/src/lib.rs",
+    "docs/verification/EV-PA0-12-001.md",
+    "spikes/desktop-host-tauri/README.md",
+    "spikes/desktop-host-tauri/src-tauri/Cargo.lock",
+    "spikes/desktop-host-tauri/src-tauri/Cargo.toml",
+    "spikes/desktop-host-tauri/src-tauri/src/lib.rs",
+    "verification.md"
+  ],
+  "exclude": [
+    "contracts/**",
+    "contracts/baselines/**",
+    "contracts/generated/**",
+    "crates/app-core/**",
+    "crates/ports/**",
+    "crates/agent-runtime-adapter-boundary/**",
+    "services/pi-agent-core/**",
+    "docs/adobe/**"
+  ],
+  "modules": [
+    "asset-media-metadata",
+    "ffmpeg-derived-cache",
+    "sqlite-projection-migration",
+    "tauri-thumbnail-facade",
+    "react-host-thumbnail-rendering"
+  ]
+}

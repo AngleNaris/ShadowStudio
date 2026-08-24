@@ -52,6 +52,111 @@ pub enum AssetAvailability {
     Offline,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum MediaAnalysisStatus {
+    Pending,
+    Ready,
+    Failed,
+    NotApplicable,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct AssetMediaMetadata {
+    status: MediaAnalysisStatus,
+    safe_error_code: Option<String>,
+    pixel_width: Option<u32>,
+    pixel_height: Option<u32>,
+    audio_sample_rate_hz: Option<u32>,
+    thumbnail_key: Option<String>,
+}
+
+impl AssetMediaMetadata {
+    pub fn pending() -> Self {
+        Self {
+            status: MediaAnalysisStatus::Pending,
+            safe_error_code: None,
+            pixel_width: None,
+            pixel_height: None,
+            audio_sample_rate_hz: None,
+            thumbnail_key: None,
+        }
+    }
+
+    pub fn ready(
+        pixel_width: Option<u32>,
+        pixel_height: Option<u32>,
+        audio_sample_rate_hz: Option<u32>,
+        thumbnail_key: Option<String>,
+    ) -> Self {
+        Self {
+            status: MediaAnalysisStatus::Ready,
+            safe_error_code: None,
+            pixel_width,
+            pixel_height,
+            audio_sample_rate_hz,
+            thumbnail_key,
+        }
+    }
+
+    pub fn failed(
+        safe_error_code: impl Into<String>,
+        pixel_width: Option<u32>,
+        pixel_height: Option<u32>,
+        audio_sample_rate_hz: Option<u32>,
+    ) -> Result<Self, DomainError> {
+        let safe_error_code = safe_error_code.into();
+        if safe_error_code.trim().is_empty() {
+            return Err(DomainError::EmptyValue("media safe error code"));
+        }
+        if safe_error_code.trim() != safe_error_code {
+            return Err(DomainError::SurroundingWhitespace("media safe error code"));
+        }
+        Ok(Self {
+            status: MediaAnalysisStatus::Failed,
+            safe_error_code: Some(safe_error_code),
+            pixel_width,
+            pixel_height,
+            audio_sample_rate_hz,
+            thumbnail_key: None,
+        })
+    }
+
+    pub fn not_applicable() -> Self {
+        Self {
+            status: MediaAnalysisStatus::NotApplicable,
+            safe_error_code: None,
+            pixel_width: None,
+            pixel_height: None,
+            audio_sample_rate_hz: None,
+            thumbnail_key: None,
+        }
+    }
+
+    pub const fn status(&self) -> MediaAnalysisStatus {
+        self.status
+    }
+
+    pub fn safe_error_code(&self) -> Option<&str> {
+        self.safe_error_code.as_deref()
+    }
+
+    pub const fn pixel_width(&self) -> Option<u32> {
+        self.pixel_width
+    }
+
+    pub const fn pixel_height(&self) -> Option<u32> {
+        self.pixel_height
+    }
+
+    pub const fn audio_sample_rate_hz(&self) -> Option<u32> {
+        self.audio_sample_rate_hz
+    }
+
+    pub fn thumbnail_key(&self) -> Option<&str> {
+        self.thumbnail_key.as_deref()
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetDescriptor {
     asset_id: AssetId,
@@ -60,6 +165,10 @@ pub struct AssetDescriptor {
     kind: AssetKind,
     duration_us: Option<u64>,
     availability: AssetAvailability,
+    source_relative_path: Option<String>,
+    file_size_bytes: Option<u64>,
+    modified_unix_ms: Option<u64>,
+    media_metadata: Box<AssetMediaMetadata>,
 }
 
 impl AssetDescriptor {
@@ -102,7 +211,79 @@ impl AssetDescriptor {
             kind,
             duration_us,
             availability,
+            source_relative_path: None,
+            file_size_bytes: None,
+            modified_unix_ms: None,
+            media_metadata: Box::new(AssetMediaMetadata::pending()),
         })
+    }
+
+    pub fn with_source_facts(
+        mut self,
+        source_relative_path: impl Into<String>,
+        file_size_bytes: u64,
+        modified_unix_ms: u64,
+    ) -> Result<Self, DomainError> {
+        let source_relative_path = source_relative_path.into();
+        if source_relative_path.trim().is_empty() {
+            return Err(DomainError::EmptyValue("asset source relative path"));
+        }
+        if source_relative_path.trim() != source_relative_path {
+            return Err(DomainError::SurroundingWhitespace(
+                "asset source relative path",
+            ));
+        }
+        self.source_relative_path = Some(source_relative_path);
+        self.file_size_bytes = Some(file_size_bytes);
+        self.modified_unix_ms = Some(modified_unix_ms);
+        Ok(self)
+    }
+
+    fn with_media_metadata(mut self, media_metadata: AssetMediaMetadata) -> Self {
+        self.media_metadata = Box::new(media_metadata);
+        self
+    }
+
+    pub fn with_media_ready(
+        self,
+        pixel_width: Option<u32>,
+        pixel_height: Option<u32>,
+        audio_sample_rate_hz: Option<u32>,
+        thumbnail_key: Option<String>,
+    ) -> Self {
+        self.with_media_metadata(AssetMediaMetadata::ready(
+            pixel_width,
+            pixel_height,
+            audio_sample_rate_hz,
+            thumbnail_key,
+        ))
+    }
+
+    pub fn with_media_failed(
+        self,
+        safe_error_code: impl Into<String>,
+    ) -> Result<Self, DomainError> {
+        self.with_media_failed_details(safe_error_code, None, None, None)
+    }
+
+    pub fn with_media_failed_details(
+        self,
+        safe_error_code: impl Into<String>,
+        pixel_width: Option<u32>,
+        pixel_height: Option<u32>,
+        audio_sample_rate_hz: Option<u32>,
+    ) -> Result<Self, DomainError> {
+        AssetMediaMetadata::failed(
+            safe_error_code,
+            pixel_width,
+            pixel_height,
+            audio_sample_rate_hz,
+        )
+        .map(|metadata| self.with_media_metadata(metadata))
+    }
+
+    pub fn with_media_not_applicable(self) -> Self {
+        self.with_media_metadata(AssetMediaMetadata::not_applicable())
     }
 
     pub fn asset_id(&self) -> &AssetId {
@@ -127,6 +308,47 @@ impl AssetDescriptor {
 
     pub const fn availability(&self) -> AssetAvailability {
         self.availability
+    }
+
+    pub fn source_relative_path(&self) -> Option<&str> {
+        self.source_relative_path.as_deref()
+    }
+
+    pub const fn file_size_bytes(&self) -> Option<u64> {
+        self.file_size_bytes
+    }
+
+    pub const fn modified_unix_ms(&self) -> Option<u64> {
+        self.modified_unix_ms
+    }
+
+    pub const fn media_status_code(&self) -> &'static str {
+        match self.media_metadata.status() {
+            MediaAnalysisStatus::Pending => "PENDING",
+            MediaAnalysisStatus::Ready => "READY",
+            MediaAnalysisStatus::Failed => "FAILED",
+            MediaAnalysisStatus::NotApplicable => "NOT_APPLICABLE",
+        }
+    }
+
+    pub fn media_safe_error_code(&self) -> Option<&str> {
+        self.media_metadata.safe_error_code()
+    }
+
+    pub const fn pixel_width(&self) -> Option<u32> {
+        self.media_metadata.pixel_width()
+    }
+
+    pub const fn pixel_height(&self) -> Option<u32> {
+        self.media_metadata.pixel_height()
+    }
+
+    pub const fn audio_sample_rate_hz(&self) -> Option<u32> {
+        self.media_metadata.audio_sample_rate_hz()
+    }
+
+    pub fn thumbnail_key(&self) -> Option<&str> {
+        self.media_metadata.thumbnail_key()
     }
 }
 

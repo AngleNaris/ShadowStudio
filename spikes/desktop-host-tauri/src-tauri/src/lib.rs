@@ -8,9 +8,11 @@ use shadowstudio_app_core::{
     AssetCommand, AssetQuery, AssetQueryResult, execute_asset_query, handle_asset_command,
     refresh_asset_index, request_organization_proposal,
 };
-use shadowstudio_asset_source_adapter_boundary::AuthorizedFileSystemAssetSource;
+use shadowstudio_asset_source_adapter_boundary::{
+    AuthorizedFileSystemAssetSource, MediaPipeline, MediaPipelineConfig, read_cached_thumbnail,
+};
 use shadowstudio_domain_kernel::{
-    ApprovalEvidence, ApprovalId, ApproverId, AssetAvailability, AssetKind, AssetSourceId,
+    ApprovalEvidence, ApprovalId, ApproverId, AssetAvailability, AssetId, AssetKind, AssetSourceId,
     OrganizationProposal, ProjectId, ProposalId,
 };
 use shadowstudio_journal_boundary::SqliteAssetStore;
@@ -22,6 +24,7 @@ use std::collections::BTreeMap;
 use std::env;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::Duration;
 use tauri::State;
 use tauri_plugin_dialog::DialogExt;
 
@@ -30,6 +33,8 @@ use secret_store::{PlatformSecretStore, SecretStore, SecretStoreError, SecretVal
 const DEFAULT_PROJECT_ID: &str = "shadowstudio-spike";
 const DEFAULT_SOURCE_ID: &str = "local-media";
 const MAX_PROJECTION_ITEMS: usize = 200;
+const MAX_MEDIA_PROBES: usize = 200;
+const MEDIA_TOOL_TIMEOUT: Duration = Duration::from_secs(8);
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -146,6 +151,9 @@ impl ProviderActivation {
 pub struct HostConfig {
     pub database_path: PathBuf,
     pub source_root: Option<PathBuf>,
+    pub media_cache_root: PathBuf,
+    pub ffprobe_program: PathBuf,
+    pub ffmpeg_program: PathBuf,
     pub node_program: PathBuf,
     pub pi_host_script: PathBuf,
     pub pi_working_directory: PathBuf,
@@ -160,9 +168,26 @@ pub struct HostConfig {
 impl HostConfig {
     fn from_environment_with(secret_store: &dyn SecretStore) -> Result<Self, String> {
         let activation = provider_from_lookup(|name| env::var(name).ok(), secret_store);
+        let database_path = required_path("SHADOWSTUDIO_SPIKE_DB")?;
+        let media_cache_root = env::var_os("SHADOWSTUDIO_MEDIA_CACHE_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                database_path
+                    .parent()
+                    .unwrap_or_else(|| std::path::Path::new("."))
+                    .join("shadowstudio-derived")
+                    .join("media-v1")
+            });
         Ok(Self {
-            database_path: required_path("SHADOWSTUDIO_SPIKE_DB")?,
+            database_path,
             source_root: env::var_os("SHADOWSTUDIO_SPIKE_SOURCE_ROOT").map(PathBuf::from),
+            media_cache_root,
+            ffprobe_program: env::var_os("SHADOWSTUDIO_FFPROBE_PROGRAM")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("ffprobe")),
+            ffmpeg_program: env::var_os("SHADOWSTUDIO_FFMPEG_PROGRAM")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("ffmpeg")),
             node_program: env::var_os("SHADOWSTUDIO_NODE_PROGRAM")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from("node")),
@@ -481,6 +506,8 @@ pub struct HostCore {
     store: SqliteAssetStore,
     agent: PiAgentRuntime,
     provider_status: ProviderStatusView,
+    media_pipeline: MediaPipeline,
+    media_cache_root: PathBuf,
 }
 
 impl HostCore {
@@ -490,6 +517,12 @@ impl HostCore {
         }
         let project_id = ProjectId::parse(config.project_id).map_err(display_error)?;
         let source_id = AssetSourceId::parse(config.source_id).map_err(display_error)?;
+        let media_pipeline = MediaPipeline::new(MediaPipelineConfig {
+            ffprobe_program: config.ffprobe_program,
+            ffmpeg_program: config.ffmpeg_program,
+            cache_root: config.media_cache_root.clone(),
+            timeout: MEDIA_TOOL_TIMEOUT,
+        });
         let source = config
             .source_root
             .map(|source_root| {
@@ -498,6 +531,7 @@ impl HostCore {
                     source_id.clone(),
                     source_root,
                 )])
+                .map(|source| source.with_media_pipeline(media_pipeline.clone(), MAX_MEDIA_PROBES))
             })
             .transpose()
             .map_err(display_error)?;
@@ -518,6 +552,8 @@ impl HostCore {
             store,
             agent,
             provider_status: config.provider_status,
+            media_pipeline,
+            media_cache_root: config.media_cache_root,
         })
     }
 
@@ -552,7 +588,8 @@ impl HostCore {
             self.source_id.clone(),
             source_root,
         )])
-        .map_err(display_error)?;
+        .map_err(display_error)?
+        .with_media_pipeline(self.media_pipeline.clone(), MAX_MEDIA_PROBES);
         let revision = self
             .store
             .current_revision(&self.project_id)
@@ -788,6 +825,27 @@ impl HostCore {
     pub fn provider_status(&self) -> ProviderStatusView {
         self.provider_status.clone()
     }
+
+    pub fn thumbnail(&self, asset_id: String) -> Result<AssetThumbnailView, String> {
+        let asset_id = AssetId::parse(asset_id).map_err(|_| "ASSET_ID_INVALID".to_owned())?;
+        let asset = self
+            .store
+            .asset_by_id(&self.project_id, &asset_id)
+            .map_err(|_| "THUMBNAIL_UNAVAILABLE".to_owned())?
+            .ok_or_else(|| "ASSET_NOT_FOUND".to_owned())?;
+        if asset.availability() != AssetAvailability::Online {
+            return Err("ASSET_OFFLINE".to_owned());
+        }
+        let thumbnail_key = asset
+            .thumbnail_key()
+            .ok_or_else(|| "THUMBNAIL_NOT_AVAILABLE".to_owned())?;
+        let bytes =
+            read_cached_thumbnail(&self.media_cache_root, thumbnail_key).map_err(str::to_owned)?;
+        Ok(AssetThumbnailView {
+            mime_type: "image/webp",
+            bytes,
+        })
+    }
 }
 
 struct StoredProposalQuery {
@@ -837,14 +895,17 @@ struct AssetView {
     #[serde(rename = "type")]
     asset_type: &'static str,
     duration: f64,
-    size: &'static str,
-    resolution: &'static str,
+    size: String,
+    resolution: String,
     bins: Vec<String>,
     ng: u8,
     people: Vec<String>,
     source: String,
     updated: &'static str,
     status: &'static str,
+    media_status: &'static str,
+    media_error_code: Option<String>,
+    thumbnail_available: bool,
 }
 
 impl AssetView {
@@ -863,20 +924,66 @@ impl AssetView {
                 AssetKind::Image => "图片",
                 AssetKind::Document | AssetKind::Other => "文档",
             },
-            duration: asset.duration_us().unwrap_or(0) as f64 / 1_000_000.0,
-            size: "未知",
-            resolution: "未知",
+            duration: asset.duration_us().unwrap_or(0) as f64 / 1_000_000.0 * 25.0,
+            size: format_file_size(asset.file_size_bytes()),
+            resolution: format_media_resolution(&asset),
             bins,
             ng: 0,
             people: Vec::new(),
             source: asset.source_id().as_str().to_owned(),
-            updated: "刚刚",
+            updated: "已索引",
             status: match asset.availability() {
+                AssetAvailability::Online if asset.media_status_code() == "READY" => "已分析",
                 AssetAvailability::Online => "待分析",
                 AssetAvailability::Offline => "离线",
             },
+            media_status: asset.media_status_code(),
+            media_error_code: asset.media_safe_error_code().map(str::to_owned),
+            thumbnail_available: asset.thumbnail_key().is_some(),
         }
     }
+}
+
+fn format_file_size(value: Option<u64>) -> String {
+    let Some(bytes) = value else {
+        return "未知".to_owned();
+    };
+    const KIB: f64 = 1024.0;
+    const MIB: f64 = KIB * 1024.0;
+    const GIB: f64 = MIB * 1024.0;
+    let bytes = bytes as f64;
+    if bytes >= GIB {
+        format!("{:.1} GB", bytes / GIB)
+    } else if bytes >= MIB {
+        format!("{:.1} MB", bytes / MIB)
+    } else if bytes >= KIB {
+        format!("{:.1} KB", bytes / KIB)
+    } else {
+        format!("{} B", bytes as u64)
+    }
+}
+
+fn format_media_resolution(asset: &shadowstudio_domain_kernel::AssetDescriptor) -> String {
+    match (asset.pixel_width(), asset.pixel_height()) {
+        (Some(width), Some(height)) => format!("{width}x{height}"),
+        _ => asset
+            .audio_sample_rate_hz()
+            .map(|sample_rate| {
+                if sample_rate % 1_000 == 0 {
+                    format!("{} kHz", sample_rate / 1_000)
+                } else {
+                    format!("{:.1} kHz", sample_rate as f64 / 1_000.0)
+                }
+            })
+            .unwrap_or_else(|| "未知".to_owned()),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetThumbnailView {
+    mime_type: &'static str,
+    bytes: Vec<u8>,
 }
 
 #[derive(Serialize)]
@@ -1056,6 +1163,10 @@ impl HostState {
         Ok(runtime.provider_status.clone())
     }
 
+    fn thumbnail(&self, asset_id: String) -> Result<AssetThumbnailView, String> {
+        self.with_core(|core| core.thumbnail(asset_id))
+    }
+
     fn store_provider_credential(
         &self,
         api_key: SecretValue,
@@ -1125,6 +1236,14 @@ fn asset_source_refresh(
     state: State<'_, HostState>,
 ) -> Result<ProjectionSnapshot, String> {
     state.with_core(|core| core.refresh(limit))
+}
+
+#[tauri::command]
+fn asset_thumbnail_read(
+    asset_id: String,
+    state: State<'_, HostState>,
+) -> Result<AssetThumbnailView, String> {
+    state.thumbnail(asset_id)
 }
 
 #[tauri::command]
@@ -1198,6 +1317,7 @@ pub fn run() {
             projection_read,
             asset_source_refresh,
             asset_source_select_and_refresh,
+            asset_thumbnail_read,
             asset_search,
             asset_organization_propose,
             asset_organization_confirm,
@@ -1219,6 +1339,7 @@ mod tests {
     use std::collections::BTreeMap;
     use std::fs;
     use std::path::PathBuf;
+    use std::process::Command;
     use std::sync::Mutex;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -1368,6 +1489,9 @@ mod tests {
         let runtime = HostRuntimeState::from_config(HostConfig {
             database_path: task_dir.join("project.sqlite3"),
             source_root: None,
+            media_cache_root: task_dir.join("media-cache"),
+            ffprobe_program: PathBuf::from("ffprobe"),
+            ffmpeg_program: PathBuf::from("ffmpeg"),
             node_program: PathBuf::from("node"),
             pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
             pi_working_directory: repo_root.join("services/pi-agent-core"),
@@ -1416,6 +1540,9 @@ mod tests {
         let config = HostConfig {
             database_path: database_path.clone(),
             source_root: Some(media_root.clone()),
+            media_cache_root: task_dir.join("media-cache"),
+            ffprobe_program: PathBuf::from("ffprobe"),
+            ffmpeg_program: PathBuf::from("ffmpeg"),
             node_program: PathBuf::from("node"),
             pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
             pi_working_directory: repo_root.join("services/pi-agent-core"),
@@ -1547,6 +1674,9 @@ mod tests {
         let config = HostConfig {
             database_path: database_path.clone(),
             source_root: Some(media_root.clone()),
+            media_cache_root: task_dir.join("media-cache"),
+            ffprobe_program: PathBuf::from("ffprobe"),
+            ffmpeg_program: PathBuf::from("ffmpeg"),
             node_program: PathBuf::from("node"),
             pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
             pi_working_directory: repo_root.join("services/pi-agent-core"),
@@ -1621,6 +1751,9 @@ mod tests {
         let config = HostConfig {
             database_path: task_dir.join("project.sqlite3"),
             source_root: None,
+            media_cache_root: task_dir.join("media-cache"),
+            ffprobe_program: PathBuf::from("ffprobe"),
+            ffmpeg_program: PathBuf::from("ffmpeg"),
             node_program: PathBuf::from("node"),
             pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
             pi_working_directory: repo_root.join("services/pi-agent-core"),
@@ -1658,6 +1791,125 @@ mod tests {
 
         drop(core);
         fs::remove_dir_all(&task_dir).expect("remove task directory");
+    }
+
+    #[test]
+    fn configured_media_tools_persist_real_metadata_and_serve_thumbnail_by_asset_id() {
+        let Some(ffmpeg_program) = std::env::var_os("SHADOWSTUDIO_TEST_FFMPEG").map(PathBuf::from)
+        else {
+            return;
+        };
+        let Some(ffprobe_program) =
+            std::env::var_os("SHADOWSTUDIO_TEST_FFPROBE").map(PathBuf::from)
+        else {
+            return;
+        };
+        let task_dir = task_directory("real-media");
+        let media_root = task_dir.join("media");
+        fs::create_dir_all(&media_root).expect("create media root");
+        let clip_path = media_root.join("synthetic.mp4");
+        fs::write(media_root.join("corrupt.mp4"), b"not a media file")
+            .expect("write corrupt media");
+        let status = Command::new(&ffmpeg_program)
+            .args([
+                "-v",
+                "error",
+                "-nostdin",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=160x90:rate=25",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=1000:sample_rate=48000",
+                "-t",
+                "1",
+                "-c:v",
+                "mpeg4",
+                "-c:a",
+                "aac",
+                "-shortest",
+            ])
+            .arg(&clip_path)
+            .status()
+            .expect("run configured ffmpeg");
+        assert!(
+            status.success(),
+            "configured ffmpeg must generate the fixture"
+        );
+
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("..");
+        let config = HostConfig {
+            database_path: task_dir.join("project.sqlite3"),
+            source_root: Some(media_root),
+            media_cache_root: task_dir.join("media-cache"),
+            ffprobe_program,
+            ffmpeg_program,
+            node_program: PathBuf::from("node"),
+            pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
+            pi_working_directory: repo_root.join("services/pi-agent-core"),
+            project_id: "shadowstudio-real-media".to_owned(),
+            source_id: "local-media".to_owned(),
+            provider: None,
+            provider_status: ProviderStatusView::deterministic(),
+            provider_credential_target: None,
+            provider_initialization_error: None,
+        };
+        let mut core = HostCore::open(config.clone()).expect("open host core");
+        let projection = core.refresh(100).expect("refresh real media");
+        assert_eq!(projection.assets.len(), 2);
+        let asset = projection
+            .assets
+            .iter()
+            .find(|asset| asset.name == "synthetic.mp4")
+            .expect("synthetic asset");
+        assert_eq!(asset.name, "synthetic.mp4");
+        assert_eq!(asset.resolution, "160x90");
+        assert_ne!(asset.size, "未知");
+        assert_eq!(asset.media_status, "READY");
+        assert_eq!(asset.media_error_code, None);
+        assert!(asset.thumbnail_available);
+        assert!((22.5..=27.5).contains(&asset.duration));
+        let corrupt = projection
+            .assets
+            .iter()
+            .find(|asset| asset.name == "corrupt.mp4")
+            .expect("corrupt asset");
+        assert_eq!(corrupt.media_status, "FAILED");
+        assert_eq!(
+            corrupt.media_error_code.as_deref(),
+            Some("MEDIA_PROBE_FAILED")
+        );
+        assert!(!corrupt.thumbnail_available);
+        let asset_id = asset.id.clone();
+        let thumbnail = core.thumbnail(asset_id.clone()).expect("read thumbnail");
+        assert_eq!(thumbnail.mime_type, "image/webp");
+        assert_eq!(&thumbnail.bytes[0..4], b"RIFF");
+        assert_eq!(&thumbnail.bytes[8..12], b"WEBP");
+        drop(core);
+
+        let core = HostCore::open(config).expect("reopen host core");
+        let persisted = core.projection().expect("read persisted projection");
+        let persisted_asset = persisted
+            .assets
+            .iter()
+            .find(|asset| asset.id == asset_id)
+            .expect("persisted asset");
+        assert_eq!(persisted_asset.media_status, "READY");
+        assert_eq!(persisted_asset.resolution, "160x90");
+        assert!(core.thumbnail(asset_id).is_ok());
+        let unknown_error = match core.thumbnail("unknown-asset".to_owned()) {
+            Ok(_) => panic!("unknown asset must not return a thumbnail"),
+            Err(error) => error,
+        };
+        assert_eq!(unknown_error, "ASSET_NOT_FOUND");
+        drop(core);
+        fs::remove_dir_all(task_dir).expect("remove task directory");
     }
 
     fn task_directory(label: &str) -> PathBuf {

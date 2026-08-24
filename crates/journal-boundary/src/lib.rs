@@ -1,4 +1,4 @@
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use shadowstudio_domain_kernel::{
@@ -43,6 +43,7 @@ pub enum SqliteAssetStoreError {
     NumericOutOfRange(&'static str),
     UnknownAssetKind(String),
     UnknownAvailability(String),
+    UnknownMediaStatus(String),
     UnknownProposalStatus(String),
 }
 
@@ -94,6 +95,9 @@ impl Display for SqliteAssetStoreError {
             Self::UnknownAssetKind(value) => write!(formatter, "unknown asset kind {value}"),
             Self::UnknownAvailability(value) => {
                 write!(formatter, "unknown asset availability {value}")
+            }
+            Self::UnknownMediaStatus(value) => {
+                write!(formatter, "unknown asset media status {value}")
             }
             Self::UnknownProposalStatus(value) => {
                 write!(formatter, "unknown organization proposal status {value}")
@@ -157,6 +161,15 @@ impl SqliteAssetStore {
                 kind TEXT NOT NULL,
                 duration_us INTEGER,
                 availability TEXT NOT NULL,
+                source_relative_path TEXT,
+                file_size_bytes INTEGER,
+                modified_unix_ms INTEGER,
+                media_status TEXT NOT NULL DEFAULT 'PENDING',
+                media_error_code TEXT,
+                pixel_width INTEGER,
+                pixel_height INTEGER,
+                audio_sample_rate_hz INTEGER,
+                thumbnail_key TEXT,
                 revision INTEGER NOT NULL CHECK (revision > 0),
                 PRIMARY KEY (project_id, asset_id)
             );
@@ -232,6 +245,7 @@ impl SqliteAssetStore {
                 ON virtual_collection_membership(project_id, asset_id, collection_id);
             ",
         )?;
+        ensure_asset_projection_columns(&connection)?;
         Ok(Self { connection })
     }
 
@@ -251,6 +265,30 @@ impl SqliteAssetStore {
             |row| row.get::<_, i64>(0),
         )?;
         u64::try_from(count).map_err(|_| SqliteAssetStoreError::NumericOutOfRange("journal count"))
+    }
+
+    pub fn asset_by_id(
+        &self,
+        project_id: &ProjectId,
+        asset_id: &AssetId,
+    ) -> Result<Option<AssetDescriptor>, SqliteAssetStoreError> {
+        let row = self
+            .connection
+            .query_row(
+                "
+                SELECT
+                    asset_id, source_id, display_name, kind, duration_us, availability,
+                    source_relative_path, file_size_bytes, modified_unix_ms, media_status,
+                    media_error_code, pixel_width, pixel_height, audio_sample_rate_hz,
+                    thumbnail_key
+                FROM asset_projection
+                WHERE project_id = ?1 AND asset_id = ?2
+                ",
+                params![project_id.as_str(), asset_id.as_str()],
+                read_asset_projection_row,
+            )
+            .optional()?;
+        row.map(decode_asset_projection_row).transpose()
     }
 
     fn transaction_revision(
@@ -306,18 +344,40 @@ impl SqliteAssetStore {
             .duration_us()
             .map(|value| to_i64(value, "asset duration"))
             .transpose()?;
+        let file_size_bytes = asset
+            .file_size_bytes()
+            .map(|value| to_i64(value, "asset file size"))
+            .transpose()?;
+        let modified_unix_ms = asset
+            .modified_unix_ms()
+            .map(|value| to_i64(value, "asset modified time"))
+            .transpose()?;
         transaction.execute(
             "
             INSERT INTO asset_projection (
                 project_id, asset_id, source_id, display_name, kind,
-                duration_us, availability, revision
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                duration_us, availability, source_relative_path, file_size_bytes,
+                modified_unix_ms, media_status, media_error_code, pixel_width,
+                pixel_height, audio_sample_rate_hz, thumbnail_key, revision
+            ) VALUES (
+                ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+                ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17
+            )
             ON CONFLICT(project_id, asset_id) DO UPDATE SET
                 source_id = excluded.source_id,
                 display_name = excluded.display_name,
                 kind = excluded.kind,
                 duration_us = excluded.duration_us,
                 availability = excluded.availability,
+                source_relative_path = excluded.source_relative_path,
+                file_size_bytes = excluded.file_size_bytes,
+                modified_unix_ms = excluded.modified_unix_ms,
+                media_status = excluded.media_status,
+                media_error_code = excluded.media_error_code,
+                pixel_width = excluded.pixel_width,
+                pixel_height = excluded.pixel_height,
+                audio_sample_rate_hz = excluded.audio_sample_rate_hz,
+                thumbnail_key = excluded.thumbnail_key,
                 revision = excluded.revision
             ",
             params![
@@ -328,6 +388,15 @@ impl SqliteAssetStore {
                 asset_kind_wire(asset.kind()),
                 duration_us,
                 availability_wire(asset.availability()),
+                asset.source_relative_path(),
+                file_size_bytes,
+                modified_unix_ms,
+                asset.media_status_code(),
+                asset.media_safe_error_code(),
+                asset.pixel_width(),
+                asset.pixel_height(),
+                asset.audio_sample_rate_hz(),
+                asset.thumbnail_key(),
                 to_i64(resulting_revision.value(), "resulting revision")?
             ],
         )?;
@@ -454,6 +523,107 @@ impl SqliteAssetStore {
     }
 }
 
+struct AssetProjectionRecord {
+    asset_id: String,
+    source_id: String,
+    display_name: String,
+    kind: String,
+    duration_us: Option<i64>,
+    availability: String,
+    source_relative_path: Option<String>,
+    file_size_bytes: Option<i64>,
+    modified_unix_ms: Option<i64>,
+    media_status: String,
+    media_error_code: Option<String>,
+    pixel_width: Option<i64>,
+    pixel_height: Option<i64>,
+    audio_sample_rate_hz: Option<i64>,
+    thumbnail_key: Option<String>,
+}
+
+fn read_asset_projection_row(row: &Row<'_>) -> rusqlite::Result<AssetProjectionRecord> {
+    Ok(AssetProjectionRecord {
+        asset_id: row.get(0)?,
+        source_id: row.get(1)?,
+        display_name: row.get(2)?,
+        kind: row.get(3)?,
+        duration_us: row.get(4)?,
+        availability: row.get(5)?,
+        source_relative_path: row.get(6)?,
+        file_size_bytes: row.get(7)?,
+        modified_unix_ms: row.get(8)?,
+        media_status: row.get(9)?,
+        media_error_code: row.get(10)?,
+        pixel_width: row.get(11)?,
+        pixel_height: row.get(12)?,
+        audio_sample_rate_hz: row.get(13)?,
+        thumbnail_key: row.get(14)?,
+    })
+}
+
+fn decode_asset_projection_row(
+    row: AssetProjectionRecord,
+) -> Result<AssetDescriptor, SqliteAssetStoreError> {
+    let mut asset = AssetDescriptor::new_with_availability(
+        AssetId::parse(row.asset_id)?,
+        AssetSourceId::parse(row.source_id)?,
+        row.display_name.clone(),
+        parse_asset_kind(&row.kind)?,
+        optional_u64(row.duration_us, "asset duration")?,
+        parse_availability(&row.availability)?,
+    )?;
+    if let (Some(relative_path), Some(file_size_bytes), Some(modified_unix_ms)) = (
+        row.source_relative_path,
+        optional_u64(row.file_size_bytes, "asset file size")?,
+        optional_u64(row.modified_unix_ms, "asset modified time")?,
+    ) {
+        asset = asset.with_source_facts(relative_path, file_size_bytes, modified_unix_ms)?;
+    }
+    asset = match row.media_status.as_str() {
+        "PENDING" => asset,
+        "READY" => asset.with_media_ready(
+            optional_u32(row.pixel_width, "asset pixel width")?,
+            optional_u32(row.pixel_height, "asset pixel height")?,
+            optional_u32(row.audio_sample_rate_hz, "asset audio sample rate")?,
+            row.thumbnail_key,
+        ),
+        "FAILED" => asset.with_media_failed(
+            row.media_error_code
+                .unwrap_or_else(|| "MEDIA_PROBE_FAILED".to_owned()),
+        )?,
+        "NOT_APPLICABLE" => asset.with_media_not_applicable(),
+        value => return Err(SqliteAssetStoreError::UnknownMediaStatus(value.to_owned())),
+    };
+    Ok(asset)
+}
+
+fn ensure_asset_projection_columns(connection: &Connection) -> Result<(), SqliteAssetStoreError> {
+    let mut statement = connection.prepare("PRAGMA table_info(asset_projection)")?;
+    let columns = statement
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<Result<std::collections::HashSet<_>, _>>()?;
+    let additions = [
+        ("source_relative_path", "TEXT"),
+        ("file_size_bytes", "INTEGER"),
+        ("modified_unix_ms", "INTEGER"),
+        ("media_status", "TEXT NOT NULL DEFAULT 'PENDING'"),
+        ("media_error_code", "TEXT"),
+        ("pixel_width", "INTEGER"),
+        ("pixel_height", "INTEGER"),
+        ("audio_sample_rate_hz", "INTEGER"),
+        ("thumbnail_key", "TEXT"),
+    ];
+    for (column, definition) in additions {
+        if !columns.contains(column) {
+            connection.execute(
+                &format!("ALTER TABLE asset_projection ADD COLUMN {column} {definition}"),
+                [],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 impl JournalStore for SqliteAssetStore {
     type Error = SqliteAssetStoreError;
 
@@ -577,7 +747,11 @@ impl AssetProjectionQuery for SqliteAssetStore {
         let pattern = format!("%{}%", escape_like(query.text()));
         let mut statement = self.connection.prepare(
             "
-            SELECT asset_id, source_id, display_name, kind, duration_us, availability
+            SELECT
+                asset_id, source_id, display_name, kind, duration_us, availability,
+                source_relative_path, file_size_bytes, modified_unix_ms, media_status,
+                media_error_code, pixel_width, pixel_height, audio_sample_rate_hz,
+                thumbnail_key
             FROM asset_projection
             WHERE project_id = ?1
               AND display_name LIKE ?2 ESCAPE '\\' COLLATE NOCASE
@@ -594,33 +768,11 @@ impl AssetProjectionQuery for SqliteAssetStore {
                 pattern,
                 to_i64(query.limit() as u64, "query limit")?
             ],
-            |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, Option<i64>>(4)?,
-                    row.get::<_, String>(5)?,
-                ))
-            },
+            read_asset_projection_row,
         )?;
         let mut assets = Vec::new();
         for row in rows {
-            let (asset_id, source_id, display_name, kind, duration_us, availability) = row?;
-            assets.push(AssetDescriptor::new_with_availability(
-                shadowstudio_domain_kernel::AssetId::parse(asset_id)?,
-                shadowstudio_domain_kernel::AssetSourceId::parse(source_id)?,
-                display_name,
-                parse_asset_kind(&kind)?,
-                duration_us
-                    .map(|value| {
-                        u64::try_from(value)
-                            .map_err(|_| SqliteAssetStoreError::NumericOutOfRange("asset duration"))
-                    })
-                    .transpose()?,
-                parse_availability(&availability)?,
-            )?);
+            assets.push(decode_asset_projection_row(row?)?);
         }
         let digest = projection_digest(project_id, revision, &assets)?;
         Ok(AssetProjectionSlice::new(revision, digest, assets))
@@ -926,7 +1078,16 @@ fn asset_json(asset: &AssetDescriptor) -> Result<Value, SqliteAssetStoreError> {
         "displayName": asset.display_name(),
         "kind": asset_kind_wire(asset.kind()),
         "durationUs": duration_us,
-        "availability": availability_wire(asset.availability())
+        "availability": availability_wire(asset.availability()),
+        "sourceRelativePath": asset.source_relative_path(),
+        "fileSizeBytes": asset.file_size_bytes(),
+        "modifiedUnixMs": asset.modified_unix_ms(),
+        "mediaStatus": asset.media_status_code(),
+        "mediaErrorCode": asset.media_safe_error_code(),
+        "pixelWidth": asset.pixel_width(),
+        "pixelHeight": asset.pixel_height(),
+        "audioSampleRateHz": asset.audio_sample_rate_hz(),
+        "thumbnailKey": asset.thumbnail_key()
     }))
 }
 
@@ -949,6 +1110,23 @@ fn projection_digest(
         digest.update([asset_kind_code(asset.kind())]);
         digest.update([availability_code(asset.availability())]);
         digest.update(asset.duration_us().unwrap_or(u64::MAX).to_le_bytes());
+        digest.update([0]);
+        digest.update(asset.source_relative_path().unwrap_or_default().as_bytes());
+        digest.update(asset.file_size_bytes().unwrap_or(u64::MAX).to_le_bytes());
+        digest.update(asset.modified_unix_ms().unwrap_or(u64::MAX).to_le_bytes());
+        digest.update(asset.media_status_code().as_bytes());
+        digest.update([0]);
+        digest.update(asset.media_safe_error_code().unwrap_or_default().as_bytes());
+        digest.update(asset.pixel_width().unwrap_or(u32::MAX).to_le_bytes());
+        digest.update(asset.pixel_height().unwrap_or(u32::MAX).to_le_bytes());
+        digest.update(
+            asset
+                .audio_sample_rate_hz()
+                .unwrap_or(u32::MAX)
+                .to_le_bytes(),
+        );
+        digest.update([0]);
+        digest.update(asset.thumbnail_key().unwrap_or_default().as_bytes());
     }
     Ok(ContextDigest::parse(format!(
         "sha256:{}",
@@ -1039,9 +1217,32 @@ fn to_i64(value: u64, field: &'static str) -> Result<i64, SqliteAssetStoreError>
     i64::try_from(value).map_err(|_| SqliteAssetStoreError::NumericOutOfRange(field))
 }
 
+fn optional_u64(
+    value: Option<i64>,
+    field: &'static str,
+) -> Result<Option<u64>, SqliteAssetStoreError> {
+    value
+        .map(|value| {
+            u64::try_from(value).map_err(|_| SqliteAssetStoreError::NumericOutOfRange(field))
+        })
+        .transpose()
+}
+
+fn optional_u32(
+    value: Option<i64>,
+    field: &'static str,
+) -> Result<Option<u32>, SqliteAssetStoreError> {
+    value
+        .map(|value| {
+            u32::try_from(value).map_err(|_| SqliteAssetStoreError::NumericOutOfRange(field))
+        })
+        .transpose()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{SqliteAssetStore, SqliteAssetStoreError};
+    use rusqlite::Connection;
     use shadowstudio_app_core::{
         AssetQuery, AssetQueryResult, execute_asset_query, refresh_asset_index,
     };
@@ -1094,6 +1295,73 @@ mod tests {
             ApproverId::parse("tester").expect("valid approver id"),
             ContextDigest::parse(format!("sha256:{proposal_id}")).expect("valid context digest"),
         )
+    }
+
+    #[test]
+    fn opening_a_legacy_projection_adds_media_columns_without_losing_assets() {
+        let task_dir = temp_dir("legacy-media-migration");
+        let database_path = task_dir.join("project.sqlite3");
+        let connection = Connection::open(&database_path).expect("open legacy database");
+        connection
+            .execute_batch(
+                "
+                CREATE TABLE asset_projection (
+                    project_id TEXT NOT NULL,
+                    asset_id TEXT NOT NULL,
+                    source_id TEXT NOT NULL,
+                    display_name TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    duration_us INTEGER,
+                    availability TEXT NOT NULL,
+                    revision INTEGER NOT NULL CHECK (revision > 0),
+                    PRIMARY KEY (project_id, asset_id)
+                );
+                INSERT INTO asset_projection (
+                    project_id, asset_id, source_id, display_name, kind,
+                    duration_us, availability, revision
+                ) VALUES (
+                    'legacy-project', 'legacy-asset', 'legacy-source',
+                    'legacy.mp4', 'VIDEO', 1000000, 'ONLINE', 1
+                );
+                ",
+            )
+            .expect("create legacy projection");
+        drop(connection);
+
+        let store = SqliteAssetStore::open(&database_path).expect("migrate legacy database");
+        let columns = store
+            .connection
+            .prepare("PRAGMA table_info(asset_projection)")
+            .expect("prepare table info")
+            .query_map([], |row| row.get::<_, String>(1))
+            .expect("query table info")
+            .collect::<Result<std::collections::HashSet<_>, _>>()
+            .expect("collect columns");
+        for column in [
+            "source_relative_path",
+            "file_size_bytes",
+            "modified_unix_ms",
+            "media_status",
+            "media_error_code",
+            "pixel_width",
+            "pixel_height",
+            "audio_sample_rate_hz",
+            "thumbnail_key",
+        ] {
+            assert!(columns.contains(column), "missing migrated column {column}");
+        }
+        let asset = store
+            .asset_by_id(
+                &ProjectId::parse("legacy-project").expect("project id"),
+                &AssetId::parse("legacy-asset").expect("asset id"),
+            )
+            .expect("query migrated asset")
+            .expect("migrated asset");
+        assert_eq!(asset.display_name(), "legacy.mp4");
+        assert_eq!(asset.media_status_code(), "PENDING");
+        assert_eq!(asset.source_relative_path(), None);
+        drop(store);
+        fs::remove_dir_all(task_dir).expect("remove test directory");
     }
 
     #[test]

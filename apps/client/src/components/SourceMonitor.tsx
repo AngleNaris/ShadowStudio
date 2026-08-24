@@ -58,7 +58,11 @@ export default function SourceMonitor({
   onPositionChange,
   onToast,
 }: SourceMonitorProps) {
-  const { assets, evidence: evidenceByAsset } = useAssetProjection();
+  const {
+    assets,
+    evidence: evidenceByAsset,
+    thumbnailUrls,
+  } = useAssetProjection();
   const [playing, setPlaying] = useState(false);
   const [proxy, setProxy] = useState(true);
   const [isScrubbing, setIsScrubbing] = useState(false);
@@ -84,11 +88,20 @@ export default function SourceMonitor({
   const stripAssets = useMemo(
     () =>
       asset
-        ? [asset, ...assets.filter((candidate) => candidate.id !== asset.id && candidate.media)]
-            .filter((candidate) => candidate.media)
+        ? [
+            asset,
+            ...assets.filter(
+              (candidate) =>
+                candidate.id !== asset.id &&
+                Boolean(thumbnailUrls[candidate.id] ?? candidate.media),
+            ),
+          ]
+            .filter((candidate) =>
+              Boolean(thumbnailUrls[candidate.id] ?? candidate.media),
+            )
             .slice(0, 5)
         : [],
-    [asset, assets],
+    [asset, assets, thumbnailUrls],
   );
   const marks: SourceMarks = asset
     ? marksByAsset[asset.id] ?? { in: null, out: null, markers: [], notes: [] }
@@ -190,8 +203,12 @@ export default function SourceMonitor({
       />
 
       <div className="source-preview">
-        {asset.media ? (
-          <img src={asset.media} alt="" draggable={false} />
+        {thumbnailUrls[asset.id] || asset.media ? (
+          <img
+            src={thumbnailUrls[asset.id] ?? asset.media}
+            alt=""
+            draggable={false}
+          />
         ) : (
           <div className="source-audio-placeholder">AUDIO</div>
         )}

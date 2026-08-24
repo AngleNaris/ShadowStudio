@@ -1,5 +1,10 @@
 export type AssetType = '视频' | '音频' | '图片' | '文档';
 export type AssetStatus = '已分析' | '待分析' | '离线';
+export type MediaAnalysisStatus =
+  | 'PENDING'
+  | 'READY'
+  | 'FAILED'
+  | 'NOT_APPLICABLE';
 
 export interface Asset {
   id: string;
@@ -14,6 +19,9 @@ export interface Asset {
   source: string;
   updated: string;
   status: AssetStatus;
+  mediaStatus?: MediaAnalysisStatus;
+  mediaErrorCode?: string | null;
+  thumbnailAvailable?: boolean;
   media?: string;
 }
 

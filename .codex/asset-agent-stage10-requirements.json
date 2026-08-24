@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "goal": "完成素材 Agent Stage 10 的真实媒体元数据与缩略图纵向切片：在已授权本地素材范围内由 Rust Host 使用 ffprobe/ffmpeg 提取可复现的媒体信息和缓存缩略图，持久化到 SQLite Projection，并让现有 React 素材画布与源监视器读取真实派生结果。",
+  "confirmedScope": [
+    "F-1 scope repository_fact：Stage 1-9 已完成目录授权、只读扫描、SQLite Journal/Projection、Pi 组织提案、Tauri Host、React 回读和 Provider 激活，但真实 Host AssetView 的 size、resolution 与 media 仍为未知或缺失。",
+    "F-2 acceptance repository_fact：项目计划 M1-03 明确要求 ffprobe 元数据、缩略图与失败错误码/降级；用户此前也明确指出缩略图显示问题必须在真实交互中继续复核。",
+    "F-3 technical repository_fact：Rust Host 拥有文件系统、Journal、Projection 与外部进程；React 不应获得绝对源路径，也不应直接启动 ffprobe/ffmpeg。",
+    "已授权目录扫描记录相对路径、文件大小与修改时间，并对有界数量的受支持视频、音频和图片执行媒体探测。",
+    "媒体探测提取 duration、视频/图片像素尺寸和音频采样率；支持的视频与图片生成有界缓存缩略图。",
+    "媒体派生结果、稳定状态和安全错误码进入 SQLite Projection，并参与 Projection revision 与 context digest。",
+    "Tauri 通过 Asset ID 读取已缓存缩略图字节；命令只允许读取 Host 管理缓存中的已登记文件。",
+    "React Host Projection 展示真实大小、分辨率、时长、分析状态与缩略图，Web fixture 行为保持不变。"
+  ],
+  "excludedScope": [
+    "不做 ASR、NG 检测、人物识别、Embedding、Contact Sheet、波形或代理文件。",
+    "不扫描未授权目录，不返回绝对源路径，不移动、重命名、覆盖或删除源素材。",
+    "不把 ffprobe/ffmpeg stderr、命令行、绝对路径或底层 IO 错误直接返回 React、Agent 或日志。",
+    "不修改冻结 contracts、baselines、generated bindings、Gate D 状态、Pi 工具协议或 Adobe 能力。",
+    "不引入后台常驻 Worker、文件监听器、任务队列或新的 Agent 引擎。",
+    "不解决发布安装包中的 ffmpeg 分发与许可证清单；本阶段只验证可配置的本机工具路径。"
+  ],
+  "technicalDecisions": [
+    "沿用唯一 Pi Agent Core；媒体探测属于 Rust infrastructure，不进入 Pi 工具执行或模型输入。",
+    "在 asset-source adapter 内新增可注入的媒体工具 runner；生产实现使用 std::process::Command 直接传参，不经过 shell。",
+    "ffprobe/ffmpeg 程序默认从 PATH 解析，并允许 SHADOWSTUDIO_FFPROBE_PROGRAM、SHADOWSTUDIO_FFMPEG_PROGRAM 显式覆盖。",
+    "派生缓存默认位于数据库同级的 shadowstudio-derived/media-v1 目录，可由 SHADOWSTUDIO_MEDIA_CACHE_DIR 覆盖。",
+    "缓存键绑定 sourceId、相对路径、文件大小和修改时间；缓存文件名只使用固定十六进制摘要和受控扩展名。",
+    "元数据作为 AssetDescriptor 的内部可选 MediaMetadata 持久化；探测失败使用稳定 safe error code 并保留可导入资产。",
+    "Projection 继续是 React 业务状态真源；缩略图本体不进入 SQLite、Journal JSON、Agent context 或 Projection JSON，只持久化缓存键并通过窄 Tauri 命令读取。"
+  ],
+  "defaults": [
+    "每次刷新最多探测 200 个已排序的受支持媒体文件；其余资产保持 PENDING，避免 10000 项目录导入被外部进程无限放大。",
+    "单个 ffprobe/ffmpeg 进程最长运行 8 秒，超时后终止并等待退出；失败不阻断其他资产或整个刷新。",
+    "视频缩略图取约 10% 时长且限制在前 30 秒，图片缩略图直接缩放；输出为最大 640x360、保持比例且不裁切的 WebP。",
+    "缓存命中时不重新启动 ffprobe/ffmpeg；源文件大小或修改时间变化会产生新缓存键。",
+    "文档与未知格式标记 NOT_APPLICABLE，不执行媒体工具；音频记录时长和采样率但不生成缩略图。",
+    "Web 预览没有 Host 时继续使用现有 fixture 图片，不伪造真实媒体探测结果。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标平台为 Windows 11 x64，真实执行由 Tauri Rust Host 完成；核心解析与缓存单测保持跨平台可编译。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围只覆盖 M1-03 的首个元数据与缩略图切片，并接入现有 Projection/UI。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "沿用 Rust、SQLite、Tauri、React、MUI 与 Lucide；媒体处理使用成熟 ffprobe/ffmpeg。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "结构化元数据和缓存键进入 SQLite Projection，缩略图字节只保存在 Host 管理的派生缓存目录。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "探测数量、进程时限、输出尺寸与缓存命中均有硬边界；不增加常驻后台进程。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "现有数据库通过幂等增列迁移兼容；fixture、deterministic Provider、Pi 提案和浏览器预览保持可用。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "只处理已授权根目录内的相对路径，外部程序不经 shell，缓存读取按登记键校验，绝对路径和原始错误不跨 IPC。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "真实 ffprobe/ffmpeg 可从测试视频或图片提取 duration、尺寸与受限 WebP 缩略图；缓存命中不重复执行工具，损坏媒体返回稳定错误码且不阻断刷新。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "SQLite 可从旧数据库幂等迁移并持久化 relative path、size、modified time、media status、safe error、尺寸、采样率和 thumbnail key；Projection revision/digest 随元数据变化。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "Tauri Projection 返回真实格式化 size/resolution/duration/status，缩略图命令只能按已登记 Asset ID 读取缓存，未知、离线、无缩略图或路径越界返回稳定安全错误。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "React 对 Host 资产按需加载并回收缩略图 Object URL；素材画布和源监视器完整显示 contain 缩略图，失败时保持现有类型图标且不破坏选择、筛选、缩放和播放头交互。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-5",
+      "description": "现有素材扫描、搜索、Pi 虚拟整理、审批、Provider 凭据、fixture 与 degraded 路径保持通过，默认测试不访问外部网络。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-6",
+      "description": "Rust workspace 与 Tauri fmt/test/clippy/build、client typecheck/build/e2e、verify:all、strict Gate D 和 git diff 检查通过；测试进程和临时端口清理，用户要求的 18767 预览继续运行。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0SCJDJ6EZPYPTCG7HVRAYYK"
+  },
+  "revision": 4,
+  "status": "passed",
+  "requirementsDigest": "sha256:dc6cf9042983018830f985e414722b767fc9e2fe138a8d492d2a54abad2c613f",
+  "planVersion": 2,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0SFDKQYK75CZFBW4QTN1MWA",
+      "criterionId": "01M0SCWGHSTBYZNGZCBQB8BYEY",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0SFDKQZ2N53E4JJPC499PQW",
+        "status": "passed",
+        "summary": "Real Hermes ffprobe/ffmpeg extraction, flat-output parsing, deterministic cache invalidation, bounded WebP validation and corrupt-media isolation passed in adapter and Tauri tests.",
+        "command": "cargo test --workspace --locked; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T08:50:30.780Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0SFDKQZFEWJWPZ7NN9RC26P",
+      "criterionId": "01M0SCWGHTE2705SHQCZ0R8G2Z",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0SFDKQZSG7TMYSE921GAV6C",
+        "status": "passed",
+        "summary": "SQLite legacy migration, media-column persistence, Projection reopen and revision/digest coverage passed.",
+        "command": "cargo test --workspace --locked; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T08:50:30.780Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0SFDKQZMMYRMN83TC8NEQEZ",
+      "criterionId": "01M0SCWGHV8DYE9VD4NET8XWVE",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0SFDKQZCQYAEX4QFNC4PGC2",
+        "status": "passed",
+        "summary": "Tauri maps real media facts and serves WebP bytes only for registered Asset IDs; unknown and unavailable thumbnail paths return stable safe errors.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T08:50:30.780Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0SFDKQZAP0FWVRFXFW9DE71",
+      "criterionId": "01M0SCWGHWSVQV4HDS24RDV12B",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "01M0SFDKQZQEEHJNX7E7P45Z2N",
+        "status": "passed",
+        "summary": "Playwright proves Host thumbnail bytes render in both canvas and source monitor with existing interaction paths preserved.",
+        "command": "npm run verify:client:browser",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T08:50:30.780Z"
+      },
+      "manual": {
+        "evidenceId": "01M0SFDKQZ8N7NHW5MN58BJEC7",
+        "status": "passed",
+        "summary": "The live preview was visually checked after Host thumbnail integration: contain rendering is complete and the existing workspace remains usable.",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-24T08:50:30.780Z"
+      }
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0SFDKQZAR9FWWSTD2MBE8PM",
+      "criterionId": "01M0SCWGHXT6TK6BH3GAK7NYJ3",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0SFDKQZ2073H1DEXR5QXVS3",
+        "status": "passed",
+        "summary": "Full verification preserves scan, search, Pi proposal and approval, Provider credentials, fixture and degraded paths without external network.",
+        "command": "npm run verify:all",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T08:50:30.780Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0SFDKQZGWVFTNW2ZZ6JYRMD",
+      "criterionId": "01M0SCWGHY0F4YQ34BHNANDQM6",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0SFDKQZW350H57RWPC8VWDR",
+        "status": "passed",
+        "summary": "Workspace and Tauri fmt/test/clippy/build, 17 Playwright tests, verify:all, strict Gate D, diff and port checks passed; preview PID 37980 remains on 18767 and 18768 is free.",
+        "command": "cargo fmt --all -- --check; cargo clippy --workspace --all-targets --all-features -- -D warnings; cargo build --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --release --locked; npm run verify:client:browser; npm run verify:all; npm run verify:gate-d:readiness -- --require-ready; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-24T08:50:30.780Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:f9ae9dcb16043aad6124ea0fc87430fcad28a294f3c813c48809b1af6e7f0bbe",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-24T08:50:30.780Z"
+}

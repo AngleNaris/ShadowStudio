@@ -343,3 +343,31 @@ Date: 2026-08-24
 - The existing Provider runtime still uses short-lived ordinary
   `String`/`OsString` key copies while configuring the owned Pi child; erasing
   those process-memory copies remains a later production hardening gate.
+
+## Asset Agent Stage 10
+
+Date: 2026-08-24
+
+- Evidence: `docs/verification/EV-PA0-12-001.md`.
+- Task: `local:01M0SCJDJ6EZPYPTCG7HVRAYYK`.
+- Added a bounded real `ffprobe`/`ffmpeg` pipeline to the authorized filesystem
+  adapter with direct process arguments, timeout cleanup, deterministic cache
+  keys, atomic WebP writes and safe normalized errors.
+- SQLite now migrates and persists source-relative file facts, duration,
+  dimensions, audio sample rate, media analysis status, safe error code and
+  thumbnail key while keeping thumbnail bytes outside the database and Journal.
+- Tauri exposes real formatted media facts and serves cached thumbnail bytes only
+  for registered Asset IDs.
+- React loads and revokes managed thumbnail Object URLs, and the canvas and source
+  monitor render complete contain thumbnails with fixture and icon fallbacks.
+- Rust workspace: 45 tests passed. Focused Tauri host: 9 tests passed using the
+  configured Hermes `ffmpeg` and `ffprobe`. Playwright: 17 tests passed.
+- Workspace and Tauri fmt/clippy, Tauri release build, `verify:all`, strict Gate D
+  and `git diff --check` passed.
+- Strict Gate D remains `READY / FROZEN`, D1-D10 passed, 0 blockers; frozen
+  contracts, baselines, generated bindings, Pi protocol and Adobe surfaces have
+  no Stage 10 source diff.
+- Corrupt media remains indexed with `MEDIA_PROBE_FAILED` and does not block valid
+  assets. Absolute paths, raw stderr and low-level IO errors do not cross IPC.
+- Test port `18768` is free. The live preview remains intentionally available on
+  `127.0.0.1:18767`, PID `37980`, for ongoing review.

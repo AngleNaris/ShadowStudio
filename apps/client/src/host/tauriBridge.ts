@@ -7,6 +7,11 @@ export interface AssetSearchRequest {
   limit?: number;
 }
 
+export interface AssetThumbnailView {
+  mimeType: 'image/webp';
+  bytes: number[];
+}
+
 export interface OrganizationProposalRequest {
   query: string;
   limit?: number;
@@ -80,6 +85,7 @@ export interface ShadowStudioHostBridge {
   assets: {
     refresh(request?: AssetRefreshRequest): Promise<unknown>;
     selectSource(request?: AssetRefreshRequest): Promise<unknown | null>;
+    thumbnail?(assetId: string): Promise<AssetThumbnailView>;
     search?(request: AssetSearchRequest): Promise<AssetSearchView>;
     propose(
       request: OrganizationProposalRequest,
@@ -131,6 +137,8 @@ export function installTauriHostBridge() {
           invoke<unknown | null>('asset_source_select_and_refresh', {
             limit: request.limit ?? 10_000,
           }),
+        thumbnail: (assetId: string) =>
+          invoke<AssetThumbnailView>('asset_thumbnail_read', { assetId }),
         search: (request: AssetSearchRequest) =>
           invoke<AssetSearchView>('asset_search', {
             query: request.query,

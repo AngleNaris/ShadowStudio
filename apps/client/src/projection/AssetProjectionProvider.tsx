@@ -41,6 +41,7 @@ interface AssetProjectionContextValue extends AssetProjectionSnapshot {
   error: string | null;
   hostAvailable: boolean;
   hostSnapshotReady: boolean;
+  thumbnailUrls: Record<string, string>;
   reloadFromHost(): Promise<AssetProjectionSnapshot | null>;
   refreshFromHost(): Promise<AssetProjectionSnapshot | null>;
   selectSourceFromHost(): Promise<AssetProjectionSnapshot | null>;
@@ -62,6 +63,12 @@ export const FIXTURE_PROJECTION: AssetProjectionSnapshot = {
 const ProjectionContext = createContext<AssetProjectionContextValue | null>(null);
 const ASSET_TYPES = new Set(['视频', '音频', '图片', '文档']);
 const ASSET_STATUSES = new Set(['已分析', '待分析', '离线']);
+const MEDIA_STATUSES = new Set([
+  'PENDING',
+  'READY',
+  'FAILED',
+  'NOT_APPLICABLE',
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -86,6 +93,13 @@ function isAsset(value: unknown): value is Asset {
     typeof value.source === 'string' &&
     typeof value.updated === 'string' &&
     ASSET_STATUSES.has(String(value.status)) &&
+    (value.mediaStatus === undefined ||
+      MEDIA_STATUSES.has(String(value.mediaStatus))) &&
+    (value.mediaErrorCode === undefined ||
+      value.mediaErrorCode === null ||
+      typeof value.mediaErrorCode === 'string') &&
+    (value.thumbnailAvailable === undefined ||
+      typeof value.thumbnailAvailable === 'boolean') &&
     (value.media === undefined || typeof value.media === 'string')
   );
 }
@@ -174,9 +188,12 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
   );
   const [error, setError] = useState<string | null>(null);
   const [hostSnapshotReady, setHostSnapshotReady] = useState(false);
+  const [thumbnailUrls, setThumbnailUrls] = useState<Record<string, string>>({});
   const snapshotRef = useRef(FIXTURE_PROJECTION);
   const hostSnapshotReadyRef = useRef(false);
   const requestGenerationRef = useRef(0);
+  const thumbnailGenerationRef = useRef(0);
+  const thumbnailUrlsRef = useRef<Record<string, string>>({});
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -184,8 +201,57 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
     return () => {
       mountedRef.current = false;
       requestGenerationRef.current += 1;
+      thumbnailGenerationRef.current += 1;
+      Object.values(thumbnailUrlsRef.current).forEach(URL.revokeObjectURL);
+      thumbnailUrlsRef.current = {};
     };
   }, []);
+
+  useEffect(() => {
+    const readThumbnail = assetBridge?.thumbnail;
+    if (!hostSnapshotReady || !readThumbnail) return;
+
+    const generation = ++thumbnailGenerationRef.current;
+    const candidates = snapshot.assets.filter(
+      (asset) => asset.thumbnailAvailable && !asset.media,
+    );
+    void Promise.all(
+      candidates.map(async (asset) => {
+        try {
+          const thumbnail = await readThumbnail(asset.id);
+          if (
+            thumbnail.mimeType !== 'image/webp' ||
+            !Array.isArray(thumbnail.bytes) ||
+            thumbnail.bytes.length === 0
+          ) {
+            return null;
+          }
+          const url = URL.createObjectURL(
+            new Blob([Uint8Array.from(thumbnail.bytes)], {
+              type: thumbnail.mimeType,
+            }),
+          );
+          return [asset.id, url] as const;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((entries) => {
+      const nextUrls = Object.fromEntries(
+        entries.filter((entry): entry is readonly [string, string] => entry !== null),
+      );
+      if (
+        !mountedRef.current ||
+        generation !== thumbnailGenerationRef.current
+      ) {
+        Object.values(nextUrls).forEach(URL.revokeObjectURL);
+        return;
+      }
+      Object.values(thumbnailUrlsRef.current).forEach(URL.revokeObjectURL);
+      thumbnailUrlsRef.current = nextUrls;
+      setThumbnailUrls(nextUrls);
+    });
+  }, [assetBridge, hostSnapshotReady, snapshot.assets]);
 
   const loadProjection = useCallback(async (load: () => Promise<unknown>) => {
     const requestGeneration = ++requestGenerationRef.current;
@@ -206,6 +272,7 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
         setStatus('host');
         return snapshotRef.current;
       }
+      thumbnailGenerationRef.current += 1;
       snapshotRef.current = next;
       hostSnapshotReadyRef.current = true;
       setSnapshot(next);
@@ -262,6 +329,7 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
       error,
       hostAvailable: Boolean(assetBridge),
       hostSnapshotReady,
+      thumbnailUrls,
       reloadFromHost,
       refreshFromHost,
       selectSourceFromHost,
@@ -275,6 +343,7 @@ export function AssetProjectionProvider({ children }: { children: ReactNode }) {
       selectSourceFromHost,
       snapshot,
       status,
+      thumbnailUrls,
     ],
   );
 

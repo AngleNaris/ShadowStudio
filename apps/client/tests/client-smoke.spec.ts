@@ -121,6 +121,97 @@ test('host projection replaces fixture assets across the client workspace', asyn
   await expect(page.getByText('A001_C002_侧面采访.mp4', { exact: true })).toHaveCount(0);
 });
 
+test('host thumbnail bytes render in the canvas and source monitor', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const hostWindow = window as Window & {
+      __thumbnailCalls?: number;
+    };
+    hostWindow.__thumbnailCalls = 0;
+    hostWindow.shadowStudio = {
+      projection: {
+        read: async () => ({
+          schemaVersion: 1,
+          revision: 43,
+          contextDigest: 'host:projection:43',
+          assets: [
+            {
+              id: 'host-thumb',
+              name: 'HOST_真实缩略图.mp4',
+              type: '视频',
+              duration: 250,
+              size: '1.2 MB',
+              resolution: '640x360',
+              bins: ['host-bin'],
+              ng: 0,
+              people: [],
+              source: '宿主索引',
+              updated: '已索引',
+              status: '已分析',
+              mediaStatus: 'READY',
+              mediaErrorCode: null,
+              thumbnailAvailable: true,
+            },
+          ],
+          bins: [
+            {
+              id: 'host-bin',
+              label: '宿主素材',
+              assetIds: ['host-thumb'],
+            },
+          ],
+          smartBins: [],
+          defaultUserBins: [],
+          evidence: {},
+          chatHistory: [],
+          initialPositions: {
+            'host-thumb': { x: 64, y: 52, z: 1 },
+          },
+        }),
+      },
+      assets: {
+        refresh: async () => {
+          throw new Error('not used');
+        },
+        selectSource: async () => null,
+        thumbnail: async () => {
+          hostWindow.__thumbnailCalls = (hostWindow.__thumbnailCalls ?? 0) + 1;
+          const response = await fetch('/media/interview-main.webp');
+          return {
+            mimeType: 'image/webp',
+            bytes: Array.from(new Uint8Array(await response.arrayBuffer())),
+          };
+        },
+        propose: async () => {
+          throw new Error('not used');
+        },
+        confirm: async () => {
+          throw new Error('not used');
+        },
+      },
+    };
+  });
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const canvasImage = page.locator('[data-asset-id="host-thumb"] .asset-thumbnail img');
+  await expect(canvasImage).toBeVisible();
+  await expect
+    .poll(() => canvasImage.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(canvasImage).toHaveCSS('object-fit', 'contain');
+  expect(await canvasImage.getAttribute('src')).toMatch(/^blob:/);
+  expect(await page.evaluate(() => window.__thumbnailCalls)).toBe(1);
+
+  await page
+    .getByRole('button', { name: '选择素材 HOST_真实缩略图.mp4' })
+    .click();
+  const monitorImage = page.locator('.source-preview img');
+  await expect(monitorImage).toBeVisible();
+  expect(await monitorImage.getAttribute('src')).toMatch(/^blob:/);
+});
+
 test('projection read failure keeps the fixture and exposes degraded state', async ({
   page,
 }) => {
