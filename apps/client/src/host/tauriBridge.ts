@@ -37,6 +37,76 @@ export interface AssetThumbnailView {
   bytes: number[];
 }
 
+export interface FrameEvidenceView {
+  probeId: string;
+  probeIndex: number;
+  timestampUs: number;
+  state: string;
+  instantHistogramPpm: number;
+  instantSsimLossPpm: number;
+  cumulativeHistogramPpm: number;
+  cumulativeSsimLossPpm: number;
+  changeScorePpm: number;
+  retained: boolean;
+  retentionReason: string;
+}
+
+export interface StateTransitionView {
+  probeId: string;
+  timestampUs: number;
+  from: string;
+  to: string;
+  triggerScorePpm: number;
+  thresholdPpm: number;
+  sampleRateMillihz: number;
+  pipelineVersion: string;
+}
+
+export interface ContactSheetFrameView {
+  frameId: string;
+  probeId: string;
+  probeIndex: number;
+  timestampUs: number;
+  timecode: string;
+}
+
+export interface FrameTimeMappingView {
+  frameId: string;
+  timestampUs: number;
+}
+
+export interface SamplingManifestView {
+  samplingRunId: string;
+  cacheKey: string;
+  assetId: string;
+  sourceId: string;
+  sourceRelativePath: string;
+  sourceFileSizeBytes: number;
+  sourceModifiedUnixMs: number;
+  durationUs: number;
+  pipelineVersion: string;
+  profile: string;
+  mode: string;
+  probeIntervalUs: number;
+  frameWidth: number;
+  frameHeight: number;
+  frames: FrameEvidenceView[];
+  transitions: StateTransitionView[];
+  contactSheetFrames: ContactSheetFrameView[];
+  frameTimeMapping: FrameTimeMappingView[];
+  contactSheetKey: string;
+  contactSheetSha256: string;
+  contactSheetWidth: number;
+  contactSheetHeight: number;
+  degradationFlags: string[];
+  cacheHit: boolean;
+}
+
+export interface AssetContactSheetView {
+  mimeType: 'image/webp';
+  bytes: number[];
+}
+
 export interface OrganizationProposalRequest {
   query: string;
   assetKinds?: AssetKindFilter[];
@@ -128,6 +198,8 @@ export interface ShadowStudioHostBridge {
     refresh(request?: AssetRefreshRequest): Promise<unknown>;
     selectSource(request?: AssetRefreshRequest): Promise<unknown | null>;
     thumbnail?(assetId: string): Promise<AssetThumbnailView>;
+    samplingRun?(assetId: string): Promise<SamplingManifestView>;
+    contactSheet?(assetId: string): Promise<AssetContactSheetView>;
     search?(request: AssetSearchRequest): Promise<AssetSearchView>;
     propose(
       request: OrganizationProposalRequest,
@@ -181,6 +253,10 @@ export function installTauriHostBridge() {
           }),
         thumbnail: (assetId: string) =>
           invoke<AssetThumbnailView>('asset_thumbnail_read', { assetId }),
+        samplingRun: (assetId: string) =>
+          invoke<SamplingManifestView>('asset_sampling_run', { assetId }),
+        contactSheet: (assetId: string) =>
+          invoke<AssetContactSheetView>('asset_contact_sheet_read', { assetId }),
         search: (request: AssetSearchRequest) =>
           invoke<AssetSearchView>('asset_search', {
             query: request.query,

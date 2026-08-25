@@ -2,6 +2,106 @@ import { expect, test, type Page } from '@playwright/test';
 
 const pageIssues = new WeakMap<Page, string[]>();
 
+function makeSamplingManifest(assetId: string, cacheHit = false) {
+  const contactSheetFrames = Array.from({ length: 12 }, (_, index) => ({
+    frameId: `${assetId}:frame:${index}`,
+    probeId: `${assetId}:probe:${index}`,
+    probeIndex: index,
+    timestampUs: index * 500_000,
+    timecode: `00:00:${String(Math.floor(index / 2)).padStart(2, '0')}:${String(
+      (index % 2) * 12,
+    ).padStart(2, '0')}`,
+  }));
+  return {
+    samplingRunId: `${assetId}:sampling-run`,
+    cacheKey: `${assetId}:cache-key`,
+    assetId,
+    sourceId: 'host-source',
+    sourceRelativePath: `${assetId}.mp4`,
+    sourceFileSizeBytes: 1_048_576,
+    sourceModifiedUnixMs: 1_770_000_000_000,
+    durationUs: 6_000_000,
+    pipelineVersion: 'adaptive-sampling-v1',
+    profile: 'GENERIC',
+    mode: 'ADAPTIVE',
+    probeIntervalUs: 500_000,
+    frameWidth: 320,
+    frameHeight: 180,
+    frames: [],
+    transitions: [],
+    contactSheetFrames,
+    frameTimeMapping: contactSheetFrames.map(({ frameId, timestampUs }) => ({
+      frameId,
+      timestampUs,
+    })),
+    contactSheetKey: `${assetId}:contact-sheet`,
+    contactSheetSha256: 'a'.repeat(64),
+    contactSheetWidth: 1280,
+    contactSheetHeight: 612,
+    degradationFlags: [],
+    cacheHit,
+  };
+}
+
+function makeSamplingProjection() {
+  return {
+    schemaVersion: 1,
+    revision: 44,
+    contextDigest: 'host:projection:44',
+    assets: [
+      {
+        id: 'host-sample',
+        name: 'HOST_自适应采样.mp4',
+        type: '视频',
+        duration: 250,
+        size: '1.2 MB',
+        resolution: '640x360',
+        bins: ['host-bin'],
+        ng: 0,
+        people: [],
+        source: '宿主索引',
+        updated: '已索引',
+        status: '已分析',
+        mediaStatus: 'READY',
+        mediaErrorCode: null,
+        thumbnailAvailable: true,
+      },
+      {
+        id: 'host-other',
+        name: 'HOST_第二段.mp4',
+        type: '视频',
+        duration: 300,
+        size: '1.6 MB',
+        resolution: '640x360',
+        bins: ['host-bin'],
+        ng: 0,
+        people: [],
+        source: '宿主索引',
+        updated: '已索引',
+        status: '已分析',
+        mediaStatus: 'READY',
+        mediaErrorCode: null,
+        thumbnailAvailable: false,
+      },
+    ],
+    bins: [
+      {
+        id: 'host-bin',
+        label: '宿主素材',
+        assetIds: ['host-sample', 'host-other'],
+      },
+    ],
+    smartBins: [],
+    defaultUserBins: [],
+    evidence: {},
+    chatHistory: [],
+    initialPositions: {
+      'host-sample': { x: 64, y: 52, z: 1 },
+      'host-other': { x: 300, y: 52, z: 2 },
+    },
+  };
+}
+
 test.beforeEach(async ({ page }) => {
   const issues: string[] = [];
   pageIssues.set(page, issues);
@@ -43,6 +143,15 @@ test('projection provider preserves the deterministic browser fixture', async ({
       exact: true,
     }),
   ).toBeVisible();
+  await page
+    .getByRole('button', {
+      name: '选择素材 A001_C001_采访开场.mp4',
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole('button', { name: '自适应采样需要桌面 Host' }),
+  ).toBeDisabled();
 });
 
 test('host projection replaces fixture assets across the client workspace', async ({
@@ -210,6 +319,472 @@ test('host thumbnail bytes render in the canvas and source monitor', async ({
   const monitorImage = page.locator('.source-preview img');
   await expect(monitorImage).toBeVisible();
   expect(await monitorImage.getAttribute('src')).toMatch(/^blob:/);
+});
+
+test('Tauri bridge forwards Asset ID only to sampling commands', async ({ page }) => {
+  await page.addInitScript(
+    ({ manifest }) => {
+      const hostWindow = window as Window & {
+        __tauriSamplingCalls?: Array<{
+          command: string;
+          args?: Record<string, unknown>;
+        }>;
+      };
+      hostWindow.__tauriSamplingCalls = [];
+      hostWindow.__TAURI__ = {
+        core: {
+          invoke: async <T,>(
+            command: string,
+            args?: Record<string, unknown>,
+          ) => {
+            if (command === 'projection_read') {
+              return {
+                schemaVersion: 1,
+                revision: 1,
+                contextDigest: 'host:projection:bridge',
+                assets: [],
+                bins: [],
+                smartBins: [],
+                defaultUserBins: [],
+                evidence: {},
+                chatHistory: [],
+                initialPositions: {},
+              } as T;
+            }
+            if (
+              command === 'asset_sampling_run' ||
+              command === 'asset_contact_sheet_read'
+            ) {
+              hostWindow.__tauriSamplingCalls!.push({ command, args });
+            }
+            if (command === 'asset_sampling_run') return manifest as T;
+            if (command === 'asset_contact_sheet_read') {
+              return { mimeType: 'image/webp', bytes: [82, 73, 70, 70] } as T;
+            }
+            throw new Error(`unexpected command: ${command}`);
+          },
+        },
+      };
+    },
+    { manifest: makeSamplingManifest('host-sample') },
+  );
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const result = await page.evaluate(async () => {
+    const assets = window.shadowStudio?.assets;
+    if (!assets?.samplingRun || !assets.contactSheet) {
+      throw new Error('sampling bridge was not installed');
+    }
+    const manifest = await assets.samplingRun('host-sample');
+    const sheet = await assets.contactSheet('host-sample');
+    return {
+      calls: (
+        window as Window & {
+          __tauriSamplingCalls?: Array<{
+            command: string;
+            args?: Record<string, unknown>;
+          }>;
+        }
+      ).__tauriSamplingCalls,
+      assetId: manifest.assetId,
+      sourceRelativePath: manifest.sourceRelativePath,
+      cacheHit: manifest.cacheHit,
+      mimeType: sheet.mimeType,
+    };
+  });
+
+  expect(result).toEqual({
+    calls: [
+      {
+        command: 'asset_sampling_run',
+        args: { assetId: 'host-sample' },
+      },
+      {
+        command: 'asset_contact_sheet_read',
+        args: { assetId: 'host-sample' },
+      },
+    ],
+    assetId: 'host-sample',
+    sourceRelativePath: 'host-sample.mp4',
+    cacheHit: false,
+    mimeType: 'image/webp',
+  });
+});
+
+test('source monitor renders Contact Sheet cache and safe failure states', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ({ manifest, projection }) => {
+      const hostWindow = window as Window & {
+        __samplingCalls?: number;
+        __contactSheetCalls?: number;
+        __samplingFailure?: boolean;
+        __revokedBlobUrls?: string[];
+      };
+      hostWindow.__samplingCalls = 0;
+      hostWindow.__contactSheetCalls = 0;
+      hostWindow.__samplingFailure = false;
+      hostWindow.__revokedBlobUrls = [];
+      const revokeObjectUrl = URL.revokeObjectURL.bind(URL);
+      URL.revokeObjectURL = (url) => {
+        hostWindow.__revokedBlobUrls!.push(url);
+        revokeObjectUrl(url);
+      };
+      hostWindow.shadowStudio = {
+        projection: {
+          read: async () => projection,
+        },
+        assets: {
+          refresh: async () => projection,
+          selectSource: async () => null,
+          thumbnail: async () => {
+            const response = await fetch('/media/interview-main.webp');
+            return {
+              mimeType: 'image/webp',
+              bytes: Array.from(new Uint8Array(await response.arrayBuffer())),
+            };
+          },
+          samplingRun: async () => {
+            hostWindow.__samplingCalls = (hostWindow.__samplingCalls ?? 0) + 1;
+            await new Promise((resolve) => window.setTimeout(resolve, 80));
+            if (hostWindow.__samplingFailure) {
+              throw new Error(
+                'CONTACT_SHEET_NOT_AVAILABLE: C:\\private\\source.mp4',
+              );
+            }
+            return {
+              ...manifest,
+              cacheHit: (hostWindow.__samplingCalls ?? 0) > 1,
+            };
+          },
+          contactSheet: async () => {
+            hostWindow.__contactSheetCalls =
+              (hostWindow.__contactSheetCalls ?? 0) + 1;
+            const response = await fetch('/media/interview-main.webp');
+            return {
+              mimeType: 'image/webp',
+              bytes: Array.from(new Uint8Array(await response.arrayBuffer())),
+            };
+          },
+          propose: async () => {
+            throw new Error('not used');
+          },
+          confirm: async () => {
+            throw new Error('not used');
+          },
+        },
+      };
+    },
+    {
+      manifest: makeSamplingManifest('host-sample'),
+      projection: makeSamplingProjection(),
+    },
+  );
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  await page
+    .getByRole('button', { name: '选择素材 HOST_自适应采样.mp4' })
+    .click();
+  const runButton = page.getByRole('button', { name: '运行自适应采样' });
+  await expect(runButton).toBeEnabled();
+  await runButton.evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await expect(
+    page.getByRole('button', { name: '正在生成 Temporal Contact Sheet' }),
+  ).toBeDisabled();
+
+  const sheet = page.locator(
+    '.source-preview img[data-contact-sheet="true"]',
+  );
+  await expect(sheet).toBeVisible();
+  await expect
+    .poll(() => sheet.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(sheet).toHaveCSS('object-fit', 'contain');
+  await expect(page.locator('.source-sampling-status')).toContainText(
+    '12 帧 · GENERIC · ADAPTIVE · 新生成',
+  );
+  expect(
+    await page.evaluate(
+      () => (window as Window & { __samplingCalls?: number }).__samplingCalls,
+    ),
+  ).toBe(1);
+
+  const firstSheetSrc = await sheet.getAttribute('src');
+  await page.getByRole('button', { name: '重新运行自适应采样' }).click();
+  await expect(page.locator('.source-sampling-status')).toContainText('缓存命中');
+  const lastGoodSrc = await sheet.getAttribute('src');
+  expect(lastGoodSrc).toMatch(/^blob:/);
+  expect(lastGoodSrc).not.toBe(firstSheetSrc);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as Window & { __revokedBlobUrls?: string[] })
+          .__revokedBlobUrls,
+    ),
+  ).toContain(firstSheetSrc);
+
+  await page.evaluate(() => {
+    (
+      window as Window & {
+        __samplingFailure?: boolean;
+      }
+    ).__samplingFailure = true;
+  });
+  await page.getByRole('button', { name: '重新运行自适应采样' }).click();
+  const samplingAlert = page.locator('.source-sampling-status .error');
+  await expect(samplingAlert).toHaveText(
+    'CONTACT_SHEET_NOT_AVAILABLE',
+  );
+  await expect(samplingAlert).not.toContainText('private');
+  expect(await sheet.getAttribute('src')).toBe(lastGoodSrc);
+  expect(
+    await page.evaluate(() => ({
+      sampling: (window as Window & { __samplingCalls?: number }).__samplingCalls,
+      contactSheet: (window as Window & { __contactSheetCalls?: number })
+        .__contactSheetCalls,
+    })),
+  ).toEqual({ sampling: 3, contactSheet: 2 });
+});
+
+test('source monitor rejects malformed and unknown sampling responses safely', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ({ projection }) => {
+      const hostWindow = window as Window & {
+        __samplingMode?: 'wrong-asset' | 'unknown-error';
+      };
+      hostWindow.__samplingMode = 'wrong-asset';
+      hostWindow.shadowStudio = {
+        projection: {
+          read: async () => projection,
+        },
+        assets: {
+          refresh: async () => projection,
+          selectSource: async () => null,
+          samplingRun: async () => {
+            if (hostWindow.__samplingMode === 'unknown-error') {
+              throw new Error('C:\\PRIVATE\\source.mp4 failed unexpectedly');
+            }
+            return {
+              assetId: 'another-asset',
+              profile: 'GENERIC',
+              mode: 'ADAPTIVE',
+              cacheHit: false,
+              frames: [],
+              transitions: [],
+              contactSheetFrames: [],
+              frameTimeMapping: [],
+              degradationFlags: [],
+            } as never;
+          },
+          contactSheet: async () => {
+            throw new Error('must not read malformed manifest');
+          },
+          propose: async () => {
+            throw new Error('not used');
+          },
+          confirm: async () => {
+            throw new Error('not used');
+          },
+        },
+      };
+    },
+    { projection: makeSamplingProjection() },
+  );
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  await page
+    .getByRole('button', { name: '选择素材 HOST_自适应采样.mp4' })
+    .click();
+  await page.getByRole('button', { name: '运行自适应采样' }).click();
+  const samplingAlert = page.locator('.source-sampling-status .error');
+  await expect(samplingAlert).toHaveText('SAMPLING_UNAVAILABLE');
+
+  await page.evaluate(() => {
+    (
+      window as Window & {
+        __samplingMode?: 'wrong-asset' | 'unknown-error';
+      }
+    ).__samplingMode = 'unknown-error';
+  });
+  await page.getByRole('button', { name: '运行自适应采样' }).click();
+  await expect(samplingAlert).toHaveText('SAMPLING_UNAVAILABLE');
+  await expect(samplingAlert).not.toContainText('PRIVATE');
+  await expect(
+    page.locator('.source-preview img[data-contact-sheet="true"]'),
+  ).toHaveCount(0);
+});
+
+test('source monitor ignores a stale sampling result after asset switch', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ({ manifest, projection }) => {
+      const hostWindow = window as Window & {
+        __resolveSampling?: () => void;
+        __samplingSettled?: boolean;
+        __contactSheetCalls?: number;
+      };
+      hostWindow.__samplingSettled = false;
+      hostWindow.__contactSheetCalls = 0;
+      hostWindow.shadowStudio = {
+        projection: {
+          read: async () => projection,
+        },
+        assets: {
+          refresh: async () => projection,
+          selectSource: async () => null,
+          samplingRun: async () =>
+            new Promise<typeof manifest>((resolve) => {
+              hostWindow.__resolveSampling = () => {
+                hostWindow.__samplingSettled = true;
+                resolve(manifest);
+              };
+            }),
+          contactSheet: async () => {
+            hostWindow.__contactSheetCalls =
+              (hostWindow.__contactSheetCalls ?? 0) + 1;
+            return { mimeType: 'image/webp', bytes: [82, 73, 70, 70] };
+          },
+          propose: async () => {
+            throw new Error('not used');
+          },
+          confirm: async () => {
+            throw new Error('not used');
+          },
+        },
+      };
+    },
+    {
+      manifest: makeSamplingManifest('host-sample'),
+      projection: makeSamplingProjection(),
+    },
+  );
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  await page
+    .getByRole('button', { name: '选择素材 HOST_自适应采样.mp4' })
+    .click();
+  await page.getByRole('button', { name: '运行自适应采样' }).click();
+  await expect(
+    page.getByRole('button', { name: '正在生成 Temporal Contact Sheet' }),
+  ).toBeDisabled();
+
+  await page
+    .getByRole('button', { name: '选择素材 HOST_第二段.mp4' })
+    .click();
+  await expect(page.locator('.source-title')).toContainText('HOST_第二段.mp4');
+  await page.evaluate(() => {
+    (
+      window as Window & {
+        __resolveSampling?: () => void;
+      }
+    ).__resolveSampling?.();
+  });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (window as Window & { __samplingSettled?: boolean })
+              .__samplingSettled,
+        ),
+    )
+    .toBe(true);
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+
+  await expect(
+    page.locator('.source-preview img[data-contact-sheet="true"]'),
+  ).toHaveCount(0);
+  await expect(page.locator('.source-sampling-status')).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as Window & { __contactSheetCalls?: number })
+          .__contactSheetCalls,
+    ),
+  ).toBe(0);
+});
+
+test('source monitor blocks sampling for non-video and offline assets', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ({ projection }) => {
+      const hostWindow = window as Window & {
+        __samplingCalls?: number;
+      };
+      hostWindow.__samplingCalls = 0;
+      hostWindow.shadowStudio = {
+        projection: {
+          read: async () => projection,
+        },
+        assets: {
+          refresh: async () => projection,
+          selectSource: async () => null,
+          samplingRun: async () => {
+            hostWindow.__samplingCalls = (hostWindow.__samplingCalls ?? 0) + 1;
+            throw new Error('sampling must remain disabled');
+          },
+          contactSheet: async () => {
+            throw new Error('contact sheet must remain disabled');
+          },
+          propose: async () => {
+            throw new Error('not used');
+          },
+          confirm: async () => {
+            throw new Error('not used');
+          },
+        },
+      };
+    },
+    {
+      projection: {
+        ...makeSamplingProjection(),
+        assets: [
+          {
+            ...makeSamplingProjection().assets[0],
+            type: '图片',
+            name: 'HOST_静帧.webp',
+          },
+          {
+            ...makeSamplingProjection().assets[1],
+            status: '离线',
+          },
+        ],
+      },
+    },
+  );
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  await page
+    .getByRole('button', { name: '选择素材 HOST_静帧.webp' })
+    .click();
+  await expect(
+    page.getByRole('button', { name: '仅视频素材支持自适应采样' }),
+  ).toBeDisabled();
+
+  await page
+    .getByRole('button', { name: '选择素材 HOST_第二段.mp4' })
+    .click();
+  await expect(
+    page.getByRole('button', { name: '离线素材无法采样' }),
+  ).toBeDisabled();
+  expect(
+    await page.evaluate(
+      () => (window as Window & { __samplingCalls?: number }).__samplingCalls,
+    ),
+  ).toBe(0);
 });
 
 test('projection read failure keeps the fixture and exposes degraded state', async ({

@@ -461,3 +461,37 @@ Date: 2026-08-25
   `127.0.0.1:18767`, PID `37980`.
 - Existing local path TOCTOU and stronger hostile-cache manifest authentication
   remain later production hardening.
+
+## Asset Agent Stage 14
+
+Date: 2026-08-25
+
+- Evidence: `docs/verification/EV-PA0-16-001.md`.
+- Task: `local:01M0WM1MMPP8GZ9BBJ3TYWM5ZK`.
+- The TypeScript Host bridge now exposes optional Asset-ID-only adaptive
+  sampling and Contact Sheet readback methods with the complete Stage 13 wire
+  types.
+- Source Monitor owns the transient sampling lifecycle: capability gating,
+  explicit sequential run/readback, duplicate-submit protection, manifest and
+  WebP validation, stale-result isolation and Blob URL cleanup.
+- A validated Contact Sheet replaces the preview without cropping and exposes
+  frame count, profile, mode, generated/cache-hit state and degradation flags.
+  A later failed run preserves the last verified image.
+- Stable allowlisted Host codes remain visible. Unknown, malformed or
+  path-bearing failures collapse to `SAMPLING_UNAVAILABLE`.
+- Playwright covers exact bridge forwarding, success/cache/Blob replacement,
+  safe failures, stale asset switching and disabled Fixture/non-video/offline
+  states.
+- Client typecheck and production build passed. The final full Playwright suite
+  passed with no console warnings/errors, page errors or failed requests.
+- `npm run verify:all` passed, including 57 Rust workspace tests, Pi Agent
+  verification and cleanup, frozen baselines, client build and strict Gate D
+  `READY / FROZEN`, D1-D10, zero blockers.
+- `git diff --check` and scope inspection passed; Rust, Tauri, contracts,
+  generated bindings, Pi, SQLite, Journal, Domain and Adobe have no Stage 14
+  diff.
+- Playwright/Pi temporary processes exited, port `18768` is free, and the live
+  preview remains intentionally available on `127.0.0.1:18767`, root PID
+  `20016`, listener PID `20240`.
+- Contact Sheets remain screening evidence rather than identity, final-frame
+  or measured-recall evidence.

@@ -1,0 +1,28 @@
+{
+  "include": [
+    ".codex/asset-agent-stage14-*.json",
+    ".codex/asset-agent-stage14-*.md",
+    "apps/client/src/host/tauriBridge.ts",
+    "apps/client/src/components/SourceMonitor.tsx",
+    "apps/client/src/styles.css",
+    "apps/client/tests/client-smoke.spec.ts",
+    "docs/verification/EV-PA0-16-001.md",
+    "verification.md"
+  ],
+  "exclude": [
+    "spikes/desktop-host-tauri/**",
+    "crates/**",
+    "contracts/**",
+    "contracts/baselines/**",
+    "contracts/generated/**",
+    "services/pi-agent-core/**",
+    "docs/adobe/**"
+  ],
+  "modules": [
+    "sampling-ts-bridge",
+    "source-monitor-sampling-state",
+    "temporal-contact-sheet-preview",
+    "sampling-ui-browser-contract",
+    "stage14-verification"
+  ]
+}

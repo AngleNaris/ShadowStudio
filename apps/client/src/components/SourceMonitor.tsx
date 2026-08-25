@@ -2,14 +2,17 @@ import {
   Brackets,
   Film,
   Flag,
+  LoaderCircle,
   MessageSquarePlus,
   Pause,
   Play,
+  ScanSearch,
   SkipBack,
   SkipForward,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Asset } from '../data';
+import { type SamplingManifestView } from '../host/tauriBridge';
 import { useAssetProjection } from '../projection/AssetProjectionProvider';
 import { PanelHeader, ToolButton } from './Controls';
 
@@ -27,6 +30,23 @@ interface SourceMarks {
   notes: number[];
 }
 
+type SamplingStatus = 'idle' | 'running' | 'success' | 'error';
+
+const SAMPLING_ERROR_CODES = new Set([
+  'ASSET_SOURCE_NOT_SELECTED',
+  'ASSET_NOT_FOUND',
+  'ASSET_OFFLINE',
+  'ASSET_NOT_VIDEO',
+  'ASSET_SOURCE_MISMATCH',
+  'ASSET_SOURCE_FACTS_MISSING',
+  'CONTACT_SHEET_NOT_AVAILABLE',
+  'MEDIA_TOOL_NOT_CONFIGURED',
+  'MEDIA_TOOL_UNAVAILABLE',
+  'MEDIA_TOOL_TIMEOUT',
+  'MEDIA_TOOL_FAILED',
+  'SAMPLING_UNAVAILABLE',
+]);
+
 const INITIAL_MARKS_BY_ASSET: Record<string, SourceMarks> = {
   a2: {
     in: null,
@@ -38,6 +58,74 @@ const INITIAL_MARKS_BY_ASSET: Record<string, SourceMarks> = {
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
+}
+
+function samplingIdentity(asset: Asset | null) {
+  return asset
+    ? [
+        asset.id,
+        asset.name,
+        asset.source,
+        asset.updated,
+        asset.status,
+        asset.mediaStatus ?? '',
+        asset.duration,
+        asset.size,
+      ].join('\0')
+    : '';
+}
+
+function isSamplingManifestForAsset(
+  value: unknown,
+  assetId: string,
+): value is SamplingManifestView {
+  if (!value || typeof value !== 'object') return false;
+  const manifest = value as Partial<SamplingManifestView>;
+  return (
+    manifest.assetId === assetId &&
+    typeof manifest.profile === 'string' &&
+    typeof manifest.mode === 'string' &&
+    typeof manifest.cacheHit === 'boolean' &&
+    Array.isArray(manifest.frames) &&
+    Array.isArray(manifest.transitions) &&
+    Array.isArray(manifest.contactSheetFrames) &&
+    Array.isArray(manifest.frameTimeMapping) &&
+    Array.isArray(manifest.degradationFlags) &&
+    manifest.degradationFlags.every((flag) => typeof flag === 'string')
+  );
+}
+
+function isValidContactSheet(
+  value: unknown,
+): value is { mimeType: 'image/webp'; bytes: number[] } {
+  if (!value || typeof value !== 'object') return false;
+  const image = value as { mimeType?: unknown; bytes?: unknown };
+  return (
+    image.mimeType === 'image/webp' &&
+    Array.isArray(image.bytes) &&
+    image.bytes.length >= 12 &&
+    image.bytes.every(
+      (byte) => Number.isInteger(byte) && Number(byte) >= 0 && Number(byte) <= 255,
+    ) &&
+    String.fromCharCode(...image.bytes.slice(0, 4)) === 'RIFF' &&
+    String.fromCharCode(...image.bytes.slice(8, 12)) === 'WEBP'
+  );
+}
+
+function safeSamplingErrorCode(reason: unknown) {
+  const record =
+    reason && typeof reason === 'object'
+      ? (reason as Record<string, unknown>)
+      : null;
+  const rawCode =
+    typeof record?.code === 'string'
+      ? record.code
+      : (reason instanceof Error ? reason.message : String(reason)).match(
+          /^([A-Z][A-Z0-9_]{2,})(?::|$)/,
+        )?.[1];
+  return rawCode && SAMPLING_ERROR_CODES.has(rawCode)
+    ? rawCode
+    : 'SAMPLING_UNAVAILABLE';
 }
 
 export function formatTimecode(frame: number) {
@@ -61,12 +149,21 @@ export default function SourceMonitor({
   const {
     assets,
     evidence: evidenceByAsset,
+    hostAvailable,
+    hostSnapshotReady,
     thumbnailUrls,
   } = useAssetProjection();
+  const samplingRun = window.shadowStudio?.assets?.samplingRun;
+  const contactSheet = window.shadowStudio?.assets?.contactSheet;
   const [playing, setPlaying] = useState(false);
   const [proxy, setProxy] = useState(true);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [hoveredEvidenceId, setHoveredEvidenceId] = useState<string | null>(null);
+  const [samplingStatus, setSamplingStatus] = useState<SamplingStatus>('idle');
+  const [samplingManifest, setSamplingManifest] =
+    useState<SamplingManifestView | null>(null);
+  const [samplingError, setSamplingError] = useState<string | null>(null);
+  const [contactSheetUrl, setContactSheetUrl] = useState<string | null>(null);
   const [marksByAsset, setMarksByAsset] = useState<Record<string, SourceMarks>>(
     () =>
       Object.fromEntries(
@@ -79,7 +176,15 @@ export default function SourceMonitor({
   const scrubbing = useRef(false);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const positionRef = useRef(position);
+  const assetIdRef = useRef(asset?.id ?? null);
+  const assetIdentity = samplingIdentity(asset);
+  const assetIdentityRef = useRef(assetIdentity);
+  const samplingGenerationRef = useRef(0);
+  const samplingInFlightRef = useRef(false);
+  const contactSheetUrlRef = useRef<string | null>(null);
   positionRef.current = position;
+  assetIdRef.current = asset?.id ?? null;
+  assetIdentityRef.current = assetIdentity;
 
   const evidence = useMemo(
     () => (asset ? evidenceByAsset[asset.id] ?? [] : []),
@@ -110,7 +215,29 @@ export default function SourceMonitor({
   useEffect(() => {
     setPlaying(false);
     setHoveredEvidenceId(null);
-  }, [asset?.id]);
+    samplingGenerationRef.current += 1;
+    samplingInFlightRef.current = false;
+    setSamplingStatus('idle');
+    setSamplingManifest(null);
+    setSamplingError(null);
+    if (contactSheetUrlRef.current) {
+      URL.revokeObjectURL(contactSheetUrlRef.current);
+      contactSheetUrlRef.current = null;
+    }
+    setContactSheetUrl(null);
+  }, [assetIdentity]);
+
+  useEffect(
+    () => () => {
+      samplingGenerationRef.current += 1;
+      samplingInFlightRef.current = false;
+      if (contactSheetUrlRef.current) {
+        URL.revokeObjectURL(contactSheetUrlRef.current);
+        contactSheetUrlRef.current = null;
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!playing || !asset?.duration) return;
@@ -160,6 +287,110 @@ export default function SourceMonitor({
     onPositionChange(Math.round(next.start * asset.duration));
   };
 
+  const canRunSampling = Boolean(
+    asset &&
+      asset.type === '视频' &&
+      asset.status !== '离线' &&
+      hostAvailable &&
+      hostSnapshotReady &&
+      samplingRun &&
+      contactSheet,
+  );
+  const samplingLabel = !hostAvailable
+    ? '自适应采样需要桌面 Host'
+    : !hostSnapshotReady
+      ? '等待 Host 素材投影'
+      : asset?.status === '离线'
+        ? '离线素材无法采样'
+        : asset?.type !== '视频'
+          ? '仅视频素材支持自适应采样'
+          : !samplingRun || !contactSheet
+            ? '当前 Host 不支持自适应采样'
+            : samplingStatus === 'running'
+              ? '正在生成 Temporal Contact Sheet'
+              : samplingManifest
+                ? '重新运行自适应采样'
+                : '运行自适应采样';
+
+  const runAdaptiveSampling = async () => {
+    if (
+      !asset ||
+      !canRunSampling ||
+      !samplingRun ||
+      !contactSheet ||
+      samplingInFlightRef.current
+    ) {
+      return;
+    }
+
+    const assetId = asset.id;
+    const requestIdentity = assetIdentity;
+    const generation = ++samplingGenerationRef.current;
+    samplingInFlightRef.current = true;
+    setPlaying(false);
+    setSamplingStatus('running');
+    setSamplingError(null);
+
+    try {
+      const manifest: unknown = await samplingRun(assetId);
+      if (
+        generation !== samplingGenerationRef.current ||
+        assetIdRef.current !== assetId ||
+        assetIdentityRef.current !== requestIdentity
+      ) {
+        return;
+      }
+      if (!isSamplingManifestForAsset(manifest, assetId)) {
+        throw new Error('SAMPLING_UNAVAILABLE');
+      }
+      const image: unknown = await contactSheet(assetId);
+      if (!isValidContactSheet(image)) {
+        throw new Error('CONTACT_SHEET_NOT_AVAILABLE');
+      }
+
+      const nextUrl = URL.createObjectURL(
+        new Blob([Uint8Array.from(image.bytes)], { type: image.mimeType }),
+      );
+      if (
+        generation !== samplingGenerationRef.current ||
+        assetIdRef.current !== assetId ||
+        assetIdentityRef.current !== requestIdentity
+      ) {
+        URL.revokeObjectURL(nextUrl);
+        return;
+      }
+
+      if (contactSheetUrlRef.current) {
+        URL.revokeObjectURL(contactSheetUrlRef.current);
+      }
+      contactSheetUrlRef.current = nextUrl;
+      setContactSheetUrl(nextUrl);
+      setSamplingManifest(manifest);
+      setSamplingStatus('success');
+      onToast(
+        manifest.cacheHit
+          ? '已读取缓存 Contact Sheet'
+          : '已生成 Temporal Contact Sheet',
+      );
+    } catch (reason: unknown) {
+      if (
+        generation !== samplingGenerationRef.current ||
+        assetIdRef.current !== assetId ||
+        assetIdentityRef.current !== requestIdentity
+      ) {
+        return;
+      }
+      const safeCode = safeSamplingErrorCode(reason);
+      setSamplingError(safeCode);
+      setSamplingStatus('error');
+      onToast(`采样失败：${safeCode}`);
+    } finally {
+      if (generation === samplingGenerationRef.current) {
+        samplingInFlightRef.current = false;
+      }
+    }
+  };
+
   if (!asset) {
     return (
       <section className="source-monitor">
@@ -200,19 +431,54 @@ export default function SourceMonitor({
             {asset.status === '离线' ? <i>离线</i> : null}
           </span>
         }
+        actions={
+          <ToolButton
+            label={samplingLabel}
+            icon={samplingStatus === 'running' ? LoaderCircle : ScanSearch}
+            className={samplingStatus === 'running' ? 'is-loading' : ''}
+            active={Boolean(samplingManifest)}
+            disabled={!canRunSampling || samplingStatus === 'running'}
+            onClick={() => void runAdaptiveSampling()}
+          />
+        }
       />
 
-      <div className="source-preview">
-        {thumbnailUrls[asset.id] || asset.media ? (
+      <div
+        className={`source-preview ${contactSheetUrl ? 'contact-sheet-active' : ''}`}
+      >
+        {contactSheetUrl || thumbnailUrls[asset.id] || asset.media ? (
           <img
-            src={thumbnailUrls[asset.id] ?? asset.media}
+            src={contactSheetUrl ?? thumbnailUrls[asset.id] ?? asset.media}
             alt=""
             draggable={false}
+            data-contact-sheet={contactSheetUrl ? 'true' : 'false'}
           />
         ) : (
           <div className="source-audio-placeholder">AUDIO</div>
         )}
         {playing ? <Play className="source-play-overlay" size={34} /> : null}
+        {samplingStatus === 'running' || samplingManifest || samplingError ? (
+          <div className="source-sampling-status" aria-live="polite">
+            {samplingStatus === 'running' ? (
+              <span>正在生成 Contact Sheet</span>
+            ) : null}
+            {samplingManifest ? (
+              <span>
+                {samplingManifest.contactSheetFrames.length} 帧 ·{' '}
+                {samplingManifest.profile} · {samplingManifest.mode} ·{' '}
+                {samplingManifest.cacheHit ? '缓存命中' : '新生成'}
+                {samplingManifest.degradationFlags.length
+                  ? ` · 降级 ${samplingManifest.degradationFlags.join(', ')}`
+                  : ''}
+              </span>
+            ) : null}
+            {samplingError ? (
+              <span className="error" role="alert">
+                {samplingError}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="transport-shell">
@@ -361,7 +627,11 @@ export default function SourceMonitor({
                 <span
                   className={index === 0 ? 'active' : ''}
                   key={stripAsset.id}
-                  style={{ backgroundImage: `url(${stripAsset.media})` }}
+                  style={{
+                    backgroundImage: `url(${
+                      thumbnailUrls[stripAsset.id] ?? stripAsset.media
+                    })`,
+                  }}
                 />
               ))}
             </div>

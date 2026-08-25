@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0WM1MMPP8GZ9BBJ3TYWM5ZK"
+  },
+  "revision": 5,
+  "status": "passed",
+  "requirementsDigest": "sha256:fc7ac246a9495f24d22e3d86595ad20678fdf94595e4da895f9d92bdc79b52ce",
+  "planVersion": 2,
+  "remediationRound": 1,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0WNS2NZBRXVN9C8CNRCRRS8",
+      "criterionId": "01M0WM4J3QVF75RF9N9VT1QA5M",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0WNS2P18PV26F3MYA7CMNNP",
+        "status": "passed",
+        "summary": "Playwright verifies exact asset_sampling_run and asset_contact_sheet_read forwarding with Asset ID as the only argument and validates the returned manifest and WebP DTO surface.",
+        "command": "npm --prefix apps/client run test:e2e -- --grep \"Tauri bridge forwards Asset ID only\"",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T14:39:10.580Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0WNS2P15WM0EPPRRMRJTHXC",
+      "criterionId": "01M0WM4J3RJTMB7VCR44NTXR3D",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0WNS2P1YHABV3T42HGGFD3Q",
+        "status": "passed",
+        "summary": "Playwright proves capability-gated explicit sampling, immediate loading feedback, a disabled running action and synchronous duplicate-submit suppression.",
+        "command": "npm --prefix apps/client run test:e2e -- --grep \"source monitor renders Contact Sheet cache\"",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T14:39:10.580Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0WNS2P2DNWTYA6NQJ320N12",
+      "criterionId": "01M0WM4J3SQA05TNMR3ZW6XX2V",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "01M0WNS2P26T7VXT7N8BD19QHH",
+        "status": "passed",
+        "summary": "Playwright verifies an uncropped Contact Sheet, frame/profile/mode/generated and cache-hit summaries, image refresh, degradation-safe rendering and old Blob URL revocation.",
+        "command": "npm --prefix apps/client run test:e2e -- --grep \"source monitor renders Contact Sheet cache\"",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T14:39:10.580Z"
+      },
+      "manual": {
+        "evidenceId": "01M0WNS2P2088X3653Y16DCYZ3",
+        "status": "passed",
+        "summary": "The live preview was inspected in the in-app browser; the workstation UI remains coherent and the operator confirmed the UI is broadly acceptable before real interaction expansion.",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-25T14:39:10.580Z"
+      }
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0WNS2P2RWKNKBJZFTVV43A1",
+      "criterionId": "01M0WM4J3TWDEVHACTZWQQH1XM",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0WNS2P240TEJ1J0HJZV22X2",
+        "status": "passed",
+        "summary": "Playwright verifies stable safe Host codes, generic fallback for unknown or path-bearing errors, malformed and wrong-asset manifest rejection, and retention of the last verified image after failure.",
+        "command": "npm --prefix apps/client run test:e2e -- --grep \"Contact Sheet cache and safe failure|malformed and unknown sampling\"",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T14:39:10.580Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0WNS2P2221DXK4FFVF83X0T",
+      "criterionId": "01M0WM4J3V9Q1HPM4Z69NNZ5YK",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0WNS2P28G79T0ADFR7KVTA5",
+        "status": "passed",
+        "summary": "Playwright verifies stale asset-switch isolation, Blob URL cleanup, and disabled Fixture, non-video and offline states without issuing a sampling command.",
+        "command": "npm --prefix apps/client run test:e2e -- --grep \"stale sampling result|blocks sampling|deterministic browser fixture\"",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T14:39:10.580Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0WNS2P2FBJDGVAK7DYT64T2",
+      "criterionId": "01M0WM4J3WQ0VFM7DTR0PVMJG1",
+      "required": true,
+      "verificationRequirement": "hybrid",
+      "automated": {
+        "evidenceId": "01M0WNS2P2RWXRRAFD4838WSD4",
+        "status": "passed",
+        "summary": "Client typecheck/build, focused and full Playwright, verify:all, strict Gate D, diff/scope, process and port checks passed; the requested preview remains on 18767 and 18768 is free.",
+        "command": "npm run typecheck:client; npm run build:client; npm run verify:client:browser; npm run verify:all; npm run verify:gate-d:readiness -- --require-ready; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T14:39:10.580Z"
+      },
+      "manual": {
+        "evidenceId": "01M0WNS2P2KYN4BXVN5EBZP06R",
+        "status": "passed",
+        "summary": "The in-app browser rendered the live preview without console warnings or errors, and the operator approved continuing from the broadly accepted UI into real application behavior.",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-25T14:39:10.580Z"
+      }
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:68efa4a41ebd4f28ef783fdfd487a5cb874dd102375683d5843a245aa1068bef",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-25T14:39:10.580Z"
+}

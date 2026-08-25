@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "goal": "完成 Asset Agent Stage 14 / M1-06 首个真实素材 UI 闭环：让用户在源监视器中对当前已登记视频显式运行自适应采样，并通过 Asset ID 回读、查看 Temporal Contact Sheet 及其关键运行状态，同时保持现有 Fixture、Host 降级、虚拟组织和安全边界。",
+  "confirmedScope": [
+    "F-1 scope repository_fact：Stage 13 已完成 asset_sampling_run(assetId) 与 asset_contact_sheet_read(assetId)，并明确将 React/TypeScript bridge 和 M1-06 素材 UI 后置。",
+    "F-2 technical repository_fact：SourceMonitor 已拥有当前选中 Asset、Host Projection 可用状态、缩略图和局部交互状态，适合承载单资产显式采样与 Contact Sheet 预览。",
+    "F-3 acceptance repository_fact：M1-06 要求素材 UI 的加载、错误、离线和可复现状态完整，虚拟组织不得移动源文件或直接写 Premiere Bin。",
+    "TypeScript Host bridge 新增可选 samplingRun(assetId) 和 contactSheet(assetId)，只向 Tauri 传递 Asset ID，并为完整 Sampling Manifest 与 image/webp 字节提供类型。",
+    "SourceMonitor 仅在 Host Projection 已就绪、当前资产在线且类型为视频、两个 Host 命令均存在时启用采样操作。",
+    "用户显式触发后顺序调用 samplingRun 和 contactSheet，显示运行中、成功、缓存命中、降级和安全错误状态。",
+    "有效 Contact Sheet 以 Blob URL 显示在源监视器中，保持完整画面不裁切；素材切换、重复运行和组件卸载时撤销旧 URL 并忽略过期异步结果。",
+    "Fixture、浏览器 Mock、Host 不可用、音频/图片/文档和离线资产继续使用现有预览，不自动运行 FFmpeg，也不因新增可选桥接方法失效。",
+    "客户端自动化覆盖 bridge 精确命令转发、成功显示、缓存状态、失败反馈和素材切换防串线。"
+  ],
+  "excludedScope": [
+    "不修改 Rust、Tauri Host、AdaptiveSamplingPipeline、SQLite、Journal、Domain Event、Projection schema 或冻结 contracts。",
+    "不实现批量采样、后台队列、进度流、取消、并发调度、文件监听或 Process Supervisor。",
+    "不接入 Pi Agent、LLM、多模态上传、Adobe、人物向量、OCR、光流或全局运动补偿。",
+    "不开放客户端自定义绝对路径、source facts、采样配置、profile 或 cache key。",
+    "不在本阶段完成 M1-06 全量树、List/Icon/Freeform、500+ 虚拟化、完整搜索过滤排序或检查器改造。",
+    "不把 Contact Sheet 当作人物身份、最终原帧证据或 Recall >= 0.90 的证明。"
+  ],
+  "technicalDecisions": [
+    "复用现有 window.shadowStudio.assets 可选能力模式，避免破坏浏览器 Fixture 和既有 Host Mock。",
+    "采样状态保留在 SourceMonitor 局部，不扩展 Tier-1 Projection ViewModel，也不把派生缓存状态伪装成业务持久状态。",
+    "每次操作先运行 asset_sampling_run，再运行 asset_contact_sheet_read；读取命令本身不得被 UI 当作隐式修复或生成入口。",
+    "Blob URL 生命周期使用 generation token、Asset ID 校验和显式 revoke，过期 Promise 不得覆盖当前素材。",
+    "只展示用户决策所需的 manifest 摘要：Contact Sheet 帧数、模式/profile、缓存命中和降级；完整 DTO 保留在 bridge 类型中。",
+    "沿用现有零圆角暗色工作站视觉、PanelHeader、ToolButton、Lucide 图标和 CSS token，不新增颜色系统或组件库。"
+  ],
+  "defaults": [
+    "采样是用户显式动作，不在选中素材、Host 加载或重新渲染时自动触发。",
+    "成功后自动显示 Contact Sheet；再次运行会更新 manifest 和图像，失败时保留上一次已验证的 Contact Sheet。",
+    "Host 不可用、快照未就绪、资产离线或非视频时按钮禁用，并通过现有 tooltip 说明原因。",
+    "安全错误优先显示 Host 返回的稳定错误码；未知错误显示通用失败文案，不泄露本地路径。",
+    "预览服务 127.0.0.1:18767 保持运行，Playwright 继续使用独立端口 18768。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标为 Windows 11 x64 Tauri Host 与现有 React/Vite 客户端，浏览器 Fixture 保持可用。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围是 M1-06 的单资产采样和 Contact Sheet UI 纵向闭环，不扩展到完整素材库改造。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "沿用 React、TypeScript、Tauri invoke、现有 SourceMonitor 与 Playwright，不增加依赖。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "manifest 与 Contact Sheet 只作为 Host 派生读取结果存在于当前 UI 会话，不写入 Projection、SQLite 或 Journal。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "单资产同步 Host 调用沿用 Stage 13 超时；UI 提供立即加载反馈和过期结果隔离，后台化留待后续阶段。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "新增 bridge 方法保持可选，既有 Fixture、Mock、缩略图、播放和素材选择行为不变。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "客户端只提交 Asset ID；绝对路径、source facts、profile 和 cache key 不跨 IPC，错误显示不泄露本地路径。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "TypeScript bridge 将 samplingRun 和 contactSheet 精确映射到 asset_sampling_run 与 asset_contact_sheet_read，参数只有 assetId，并正确返回完整 manifest 和 image/webp bytes。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "满足 Host、快照、在线视频和命令能力条件时，用户可显式运行采样；UI 在等待期间显示加载状态且不重复提交。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "成功运行后源监视器显示未裁切的 Contact Sheet、帧数、模式/profile、缓存命中和降级摘要；再次运行可更新 cacheHit。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-4",
+      "description": "Host 安全错误被可见呈现且不造成未捕获错误；已有成功图像在后续失败时保留，未知错误不泄露路径。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "素材切换或组件卸载后，旧请求结果不能覆盖当前素材，旧 Blob URL 被撤销；非视频、离线、Fixture 和 Host 不可用状态不触发采样。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-6",
+      "description": "客户端格式、类型检查、构建、Playwright、根 verify:all、git diff/scope 检查和真实浏览器关键路径通过；18767 保持运行且 18768 在测试后释放。",
+      "required": true,
+      "method": "hybrid"
+    }
+  ]
+}
