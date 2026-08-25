@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "goal": "完成 Asset Agent Stage 13 / M1-05 Host 自适应采样纵向接入：让桌面 Host 能针对 Projection 中已登记的在线视频安全生成或复用 S5 Sampling Manifest，并按 Asset ID 读取对应 Temporal Contact Sheet，而不把绝对路径、任意缓存键或派生数据写入业务持久层。",
+  "confirmedScope": [
+    "F-1 scope repository_fact：S5 Spike 已通过并明确下一阶段进入 M1-05 窄 Host 读取接口和运行编排，M1-06 React 素材 UI 仍后置。",
+    "F-2 technical repository_fact：HostCore 已通过 SQLite Projection 按 Asset ID 读取完整 AssetDescriptor，并持有授权文件源、MediaPipeline 和派生缓存根，但尚未装配 AdaptiveSamplingPipeline。",
+    "F-3 security repository_fact：现有 thumbnail IPC 以已登记 Asset ID 为访问入口；Contact Sheet 也必须保持同等约束，客户端不能提交绝对路径或任意 cache key。",
+    "HostCore 装配 Stage 12 的默认 AdaptiveSamplingPipeline，并只接受当前项目、当前授权源、Projection 中已登记且在线的 VIDEO。",
+    "Host 根据 AssetDescriptor 的 source_relative_path、file_size_bytes 和 modified_unix_ms 构造 AuthorizedVideoInput；缺失或变化的源事实必须返回稳定安全错误。",
+    "新增 asset_sampling_run(assetId) Tauri 命令，返回可序列化 Sampling Manifest，包括模式、状态、帧证据、转换、Frame ID/时间映射、SHA-256、尺寸、降级标记和 cacheHit。",
+    "新增 asset_contact_sheet_read(assetId) Tauri 命令，只按已登记资产和当前默认配置推导缓存键，并在 manifest 版本、profile、采样间隔、帧/Contact Sheet 尺寸、WebP 头和 SHA-256 全部匹配后读取 image/webp 字节。",
+    "Contact Sheet 只读路径拒绝孤立、缺失或被篡改的缓存文件，统一返回 CONTACT_SHEET_NOT_AVAILABLE，且不得为修复缓存隐式启动 FFmpeg。",
+    "真实 Hermes FFmpeg 纵向测试证明 Host 首次运行、缓存复用、Contact Sheet 读取和 Projection revision 不变。"
+  ],
+  "excludedScope": [
+    "不修改 React、TypeScript bridge、MediaWorkspace、AgentPanel 或 M1-06 素材 UI。",
+    "不把 Sampling Manifest、Contact Sheet、Frame Evidence 或缓存键写入 SQLite、Journal、Domain Event 或冻结 contracts。",
+    "不接入 Pi Agent 工具、LLM、多模态上传、Adobe、人物向量、OCR、光流或全局运动补偿。",
+    "不实现批量全库采样、后台队列、文件监听、Process Supervisor、取消、进度流或并发调度。",
+    "不开放客户端自定义绝对路径、source facts、采样配置、profile 或任意 cache key。",
+    "不宣称 Contact Sheet Recall 达到 0.90，也不把 Contact Sheet 当作人物身份或最终原帧证据。"
+  ],
+  "technicalDecisions": [
+    "复用 asset-source-adapter-boundary 的 AuthorizedVideoInput、AdaptiveSamplingPipeline 和内部 Sampling cache 校验，不复制第二套 FFmpeg、manifest parser 或缓存实现。",
+    "AuthorizedFileSystemAssetSource 只向 Host 暴露当前 ProjectId/AssetSourceId 对应的授权 canonical root；绝对路径始终在 Host 进程内构造并由 AuthorizedVideoInput 再次校验。",
+    "Host IPC DTO 在 Tauri 层映射 SamplingManifest，使用稳定大写 wire code；不把 Rust 内部类型或本地绝对路径直接序列化。",
+    "Contact Sheet 读取从 Projection 资产事实和默认 AdaptiveSamplingConfig 重新推导 cache key，再通过 AdaptiveSamplingPipeline 的只读强校验入口核对 manifest、配置、尺寸、WebP 头和 SHA-256；不信任客户端提供的 key。",
+    "M1-05 是可重建派生读取路径，运行前后不追加 Journal event，也不改变 Projection revision。"
+  ],
+  "defaults": [
+    "沿用 Stage 12 默认配置：2 Hz、320x180、最多 120 个探测帧、最多分析 60 秒、4x3 Contact Sheet 和 Generic profile。",
+    "asset_sampling_run 同步执行并沿用现有 MEDIA_TOOL_TIMEOUT；后台任务与取消在后续 Process Supervisor 阶段实现。",
+    "未选择授权源返回 ASSET_SOURCE_NOT_SELECTED；未知资产、离线、非视频和源事实缺失分别返回稳定安全错误。",
+    "Contact Sheet 尚未生成时返回 CONTACT_SHEET_NOT_AVAILABLE，不在读取命令中隐式启动 FFmpeg。",
+    "预览服务 127.0.0.1:18767 保持运行；Stage 13 不修改 UI，也不占用测试端口 18768。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标为 Windows 11 x64 Tauri Host，本地配置使用现有 Hermes FFmpeg/ffprobe。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围只覆盖 M1-05 的单资产 Host 运行与 Contact Sheet 读取，不进入 M1-06 UI。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "沿用 Rust、Tauri、SQLite Projection 只读查询和 Stage 12 adapter，不增加依赖。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "Sampling 工件继续只进入可重建派生缓存，SQLite、Journal、Domain Event 和 contracts 不变。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "沿用 60 秒、120 帧和现有媒体超时预算；本阶段同步执行，不冻结产品级延迟。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "现有 projection、refresh、thumbnail、search、proposal 和 provider IPC 保持不变，仅新增命令。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "客户端只提交 Asset ID；Host 重新读取 Projection 事实与授权根，绝对路径和任意 cache key 不跨 IPC。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "Host 对未知、离线、非视频、源不匹配或源事实缺失的 Asset ID 返回稳定安全错误，并在调用 FFmpeg 前拒绝。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "真实 Hermes FFmpeg Host 测试对已登记授权视频生成完整 Sampling Manifest，第二次运行 cacheHit 为 true，Frame ID/绝对时间映射和 SHA-256 保持一致。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "asset_contact_sheet_read 只按已登记 Asset ID 和当前默认配置读取 manifest、配置、尺寸、WebP 头及 SHA-256 全部有效的 image/webp；孤立或被篡改缓存返回 CONTACT_SHEET_NOT_AVAILABLE，不启动 FFmpeg，客户端无法提交绝对路径或任意 cache key。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "Sampling DTO 暴露模式、状态、双比较指标、保留原因、转换阈值、Contact Sheet 映射、尺寸、降级和 cacheHit，且不包含绝对路径。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "采样运行与 Contact Sheet 读取前后 Projection revision 不变，SQLite、Journal、Domain、React、Pi、Adobe 和冻结 contracts 无 Stage 13 改动。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-6",
+      "description": "Rust workspace、Tauri test/clippy/release build、verify:all、strict Gate D、git diff/scope 检查通过；18767 保持运行且 18768 空闲。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

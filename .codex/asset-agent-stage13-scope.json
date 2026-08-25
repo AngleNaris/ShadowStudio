@@ -1,0 +1,30 @@
+{
+  "include": [
+    ".codex/asset-agent-stage13-*.json",
+    ".codex/asset-agent-stage13-*.md",
+    "crates/asset-source-adapter-boundary/src/adaptive_sampling.rs",
+    "crates/asset-source-adapter-boundary/src/lib.rs",
+    "spikes/desktop-host-tauri/src-tauri/src/lib.rs",
+    "docs/verification/EV-PA0-15-001.md",
+    "verification.md"
+  ],
+  "exclude": [
+    "apps/client/**",
+    "contracts/**",
+    "contracts/baselines/**",
+    "contracts/generated/**",
+    "crates/app-core/**",
+    "crates/domain-kernel/**",
+    "crates/journal-boundary/**",
+    "crates/ports/**",
+    "docs/adobe/**",
+    "services/pi-agent-core/**"
+  ],
+  "modules": [
+    "authorized-source-resolution",
+    "host-sampling-orchestration",
+    "sampling-ipc-view",
+    "contact-sheet-readback",
+    "sampling-cache-integrity"
+  ]
+}

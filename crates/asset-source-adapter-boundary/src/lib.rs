@@ -150,6 +150,17 @@ impl AuthorizedFileSystemAssetSource {
         self
     }
 
+    pub fn authorized_root(
+        &self,
+        project_id: &ProjectId,
+        source_id: &AssetSourceId,
+    ) -> Result<&Path, FileSystemAssetSourceError> {
+        self.roots
+            .get(&(project_id.clone(), source_id.clone()))
+            .map(PathBuf::as_path)
+            .ok_or_else(|| FileSystemAssetSourceError::UnknownSource(source_id.clone()))
+    }
+
     fn scan_root(
         &self,
         source_id: &AssetSourceId,
@@ -419,6 +430,34 @@ mod tests {
             source.inspect_authorized_source(&project_id, &unknown, 10),
             Err(FileSystemAssetSourceError::UnknownSource(source_id))
                 if source_id == unknown
+        ));
+        fs::remove_dir_all(root).expect("remove test directory");
+    }
+
+    #[test]
+    fn resolves_only_the_canonical_root_for_the_authorized_project_source_pair() {
+        let root = temp_dir("authorized-root");
+        let canonical_root = fs::canonicalize(&root).expect("canonical root");
+        let project_id = ProjectId::parse("project-1").expect("valid project id");
+        let source_id = AssetSourceId::parse("source-1").expect("valid source id");
+        let other_project = ProjectId::parse("project-2").expect("valid project id");
+        let source = AuthorizedFileSystemAssetSource::new([(
+            project_id.clone(),
+            source_id.clone(),
+            root.clone(),
+        )])
+        .expect("authorized source");
+
+        assert_eq!(
+            source
+                .authorized_root(&project_id, &source_id)
+                .expect("authorized root"),
+            canonical_root
+        );
+        assert!(matches!(
+            source.authorized_root(&other_project, &source_id),
+            Err(FileSystemAssetSourceError::UnknownSource(unknown))
+                if unknown == source_id
         ));
         fs::remove_dir_all(root).expect("remove test directory");
     }

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0VEZNJRVQXN6ZB824VYB0QS"
+  },
+  "revision": 8,
+  "status": "passed",
+  "requirementsDigest": "sha256:d434403fbb3219c11e621b5f674e9d4f8e5ced3eb5c891f3a9818348ef87db84",
+  "planVersion": 3,
+  "remediationRound": 1,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0VXCZAC95XE2GX3J02K545M",
+      "criterionId": "01M0VW3KZB7STK511WBSA5VKP4",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VXCZACACHV1QFGHAAMTJDC",
+        "status": "passed",
+        "summary": "Host rejection tests cover unknown, non-video, source-mismatched, offline, unselected-source and missing-source-facts assets before media tools run; AuthorizedVideoInput validates the live path and source facts.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked sampling_rejects_unregistered_or_unauthorized_assets_before_media_tools_run",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T07:33:18.795Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0VXCZAC4HX3XE17J23Q1HEF",
+      "criterionId": "01M0VW3KZCQWSRW21N7JEDHW4Q",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VXCZACJ2KRAQ5M3A22NBYF",
+        "status": "passed",
+        "summary": "The configured Hermes Host test proves first-run generation, cache reuse, 12 Frame IDs and time mappings, stable SHA-256 and a 1280x612 Contact Sheet.",
+        "command": "$env:SHADOWSTUDIO_TEST_FFMPEG=...; $env:SHADOWSTUDIO_TEST_FFPROBE=...; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked configured_media_tools_sample_and_reuse_contact_sheet_without_projection_writes -- --nocapture",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T07:33:18.795Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0VXCZACWF3PX6WZB8QH5M9V",
+      "criterionId": "01M0VW3KZDJZCXGXHQMNDSEM5Q",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VXCZAC0MEWV39D2AJS1KQR",
+        "status": "passed",
+        "summary": "Contact Sheet readback re-derives the key and validates the required manifest/configuration fields, dimensions, WebP header and SHA-256; tampered and orphaned cache states are rejected without FFmpeg repair.",
+        "command": "$env:SHADOWSTUDIO_TEST_FFMPEG=...; $env:SHADOWSTUDIO_TEST_FFPROBE=...; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked configured_media_tools_sample_and_reuse_contact_sheet_without_projection_writes -- --nocapture",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T07:33:18.795Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0VXCZACCZ763ETHXAHWY68W",
+      "criterionId": "01M0VW3KZE9HQ0X850SZFHHFJY",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VXCZACD0YQCQ82HR4A7QTJ",
+        "status": "passed",
+        "summary": "Tauri Host tests exercise the complete uppercase Sampling Manifest DTO, including mode, states, dual metrics, retention, transitions, mapping, dimensions, degradation and cache-hit state without an absolute path.",
+        "command": "cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T07:33:18.795Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0VXCZACMA6W7MMS3G3SGT29",
+      "criterionId": "01M0VW3KZF4H7938H12C7XEW1N",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VXCZACGSAW86786ZHQ8ZZG",
+        "status": "passed",
+        "summary": "The real Host test asserts unchanged Projection revision and Journal entry count, while scope diff confirms no SQLite, Domain, React, Pi, Adobe or frozen-contract changes.",
+        "command": "$env:SHADOWSTUDIO_TEST_FFMPEG=...; $env:SHADOWSTUDIO_TEST_FFPROBE=...; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked configured_media_tools_sample_and_reuse_contact_sheet_without_projection_writes -- --nocapture; git diff --name-only",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T07:33:18.795Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0VXCZAC6FDH7N1AW7Y5EFGQ",
+      "criterionId": "01M0VW3KZGTYSP1Y2JMEBM49Y8",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VXCZAC30QG8QV5K9Z25WE7",
+        "status": "passed",
+        "summary": "Workspace and Tauri fmt, tests, clippy and release build, 18 Playwright tests, verify:all, strict Gate D, diff, process and port checks passed; preview PID 37980 remains on 18767 and 18768 is free.",
+        "command": "cargo test --workspace --locked; cargo test --manifest-path spikes/desktop-host-tauri/src-tauri/Cargo.toml --locked; npm run verify:client:browser; npm run verify:all; npm run verify:gate-d:readiness -- --require-ready; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T07:33:18.795Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:f4cfab47ec2764290e1a48ef82a31e82c357fdb17a70138132767c8a1ab9ecb2",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-25T07:33:18.795Z"
+}

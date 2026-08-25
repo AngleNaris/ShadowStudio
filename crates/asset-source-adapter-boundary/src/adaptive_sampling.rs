@@ -369,7 +369,7 @@ impl AdaptiveSamplingPipeline {
             input.source_modified_unix_ms,
             &self.sampling_config,
         );
-        if let Some(record) = self.read_cached_record(&key) {
+        if let Some((record, _)) = self.read_cached_record(&key) {
             return Ok(record.into_manifest(
                 asset_id,
                 source_id,
@@ -424,6 +424,26 @@ impl AdaptiveSamplingPipeline {
             input.source_modified_unix_ms,
             false,
         ))
+    }
+
+    pub fn read_contact_sheet(
+        &self,
+        asset_id: &AssetId,
+        source_id: &AssetSourceId,
+        input: &AuthorizedVideoInput<'_>,
+    ) -> Result<Vec<u8>, &'static str> {
+        input.validate()?;
+        let key = sampling_cache_key(
+            asset_id,
+            source_id,
+            input.source_relative_path,
+            input.source_file_size_bytes,
+            input.source_modified_unix_ms,
+            &self.sampling_config,
+        );
+        self.read_cached_record(&key)
+            .map(|(_, bytes)| bytes)
+            .ok_or("CONTACT_SHEET_NOT_AVAILABLE")
     }
 
     fn cache_root(&self) -> PathBuf {
@@ -620,7 +640,7 @@ impl AdaptiveSamplingPipeline {
         })
     }
 
-    fn read_cached_record(&self, key: &str) -> Option<CachedSamplingRecord> {
+    fn read_cached_record(&self, key: &str) -> Option<(CachedSamplingRecord, Vec<u8>)> {
         if !valid_cache_key(key) {
             return None;
         }
@@ -652,7 +672,7 @@ impl AdaptiveSamplingPipeline {
         if sha256_hex(&bytes) != record.contact_sheet_sha256 {
             return None;
         }
-        Some(record)
+        Some((record, bytes))
     }
 
     fn write_cached_record(

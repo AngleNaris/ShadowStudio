@@ -9,7 +9,10 @@ use shadowstudio_app_core::{
     refresh_asset_index, request_organization_proposal,
 };
 use shadowstudio_asset_source_adapter_boundary::{
-    AuthorizedFileSystemAssetSource, MediaPipeline, MediaPipelineConfig, read_cached_thumbnail,
+    AdaptiveSamplingConfig, AdaptiveSamplingPipeline, AuthorizedFileSystemAssetSource,
+    AuthorizedVideoInput, ContactSheetFrame, FrameEvidence, MediaPipeline, MediaPipelineConfig,
+    SamplingManifest, SamplingProfile, SamplingRunMode, SamplingState, StateTransition,
+    read_cached_thumbnail,
 };
 use shadowstudio_domain_kernel::{
     ApprovalEvidence, ApprovalId, ApproverId, AssetAvailability, AssetId, AssetKind, AssetSourceId,
@@ -551,6 +554,7 @@ pub struct HostCore {
     agent: PiAgentRuntime,
     provider_status: ProviderStatusView,
     media_pipeline: MediaPipeline,
+    sampling_pipeline: AdaptiveSamplingPipeline,
     media_cache_root: PathBuf,
 }
 
@@ -561,12 +565,16 @@ impl HostCore {
         }
         let project_id = ProjectId::parse(config.project_id).map_err(display_error)?;
         let source_id = AssetSourceId::parse(config.source_id).map_err(display_error)?;
-        let media_pipeline = MediaPipeline::new(MediaPipelineConfig {
+        let media_config = MediaPipelineConfig {
             ffprobe_program: config.ffprobe_program,
             ffmpeg_program: config.ffmpeg_program,
             cache_root: config.media_cache_root.clone(),
             timeout: MEDIA_TOOL_TIMEOUT,
-        });
+        };
+        let media_pipeline = MediaPipeline::new(media_config.clone());
+        let sampling_pipeline =
+            AdaptiveSamplingPipeline::new(media_config, AdaptiveSamplingConfig::default())
+                .map_err(str::to_owned)?;
         let source = config
             .source_root
             .map(|source_root| {
@@ -597,6 +605,7 @@ impl HostCore {
             agent,
             provider_status: config.provider_status,
             media_pipeline,
+            sampling_pipeline,
             media_cache_root: config.media_cache_root,
         })
     }
@@ -952,6 +961,97 @@ impl HostCore {
             bytes,
         })
     }
+
+    pub fn run_sampling(&self, asset_id: String) -> Result<SamplingManifestView, String> {
+        let asset = self.resolve_sampling_asset(asset_id)?;
+        let input = asset.authorized_input()?;
+        self.sampling_pipeline
+            .sample_video(&asset.asset_id, &asset.source_id, &input)
+            .map(SamplingManifestView::from)
+            .map_err(str::to_owned)
+    }
+
+    pub fn contact_sheet(&self, asset_id: String) -> Result<AssetContactSheetView, String> {
+        let asset = self.resolve_sampling_asset(asset_id)?;
+        let input = asset.authorized_input()?;
+        let bytes = self
+            .sampling_pipeline
+            .read_contact_sheet(&asset.asset_id, &asset.source_id, &input)
+            .map_err(|_| "CONTACT_SHEET_NOT_AVAILABLE".to_owned())?;
+        Ok(AssetContactSheetView {
+            mime_type: "image/webp",
+            bytes,
+        })
+    }
+
+    fn resolve_sampling_asset(&self, asset_id: String) -> Result<ResolvedSamplingAsset, String> {
+        let asset_id = AssetId::parse(asset_id).map_err(|_| "ASSET_ID_INVALID".to_owned())?;
+        let source = self
+            .source
+            .as_ref()
+            .ok_or_else(|| "ASSET_SOURCE_NOT_SELECTED".to_owned())?;
+        let asset = self
+            .store
+            .asset_by_id(&self.project_id, &asset_id)
+            .map_err(|_| "SAMPLING_UNAVAILABLE".to_owned())?
+            .ok_or_else(|| "ASSET_NOT_FOUND".to_owned())?;
+        if asset.availability() != AssetAvailability::Online {
+            return Err("ASSET_OFFLINE".to_owned());
+        }
+        if asset.kind() != AssetKind::Video {
+            return Err("ASSET_NOT_VIDEO".to_owned());
+        }
+        if asset.source_id() != &self.source_id {
+            return Err("ASSET_SOURCE_MISMATCH".to_owned());
+        }
+        let source_relative_path = asset
+            .source_relative_path()
+            .ok_or_else(|| "ASSET_SOURCE_FACTS_MISSING".to_owned())?
+            .to_owned();
+        let source_file_size_bytes = asset
+            .file_size_bytes()
+            .ok_or_else(|| "ASSET_SOURCE_FACTS_MISSING".to_owned())?;
+        let source_modified_unix_ms = asset
+            .modified_unix_ms()
+            .ok_or_else(|| "ASSET_SOURCE_FACTS_MISSING".to_owned())?;
+        let authorized_root = source
+            .authorized_root(&self.project_id, &self.source_id)
+            .map_err(|_| "ASSET_SOURCE_NOT_SELECTED".to_owned())?
+            .to_path_buf();
+        let absolute_path = authorized_root.join(&source_relative_path);
+        Ok(ResolvedSamplingAsset {
+            asset_id,
+            source_id: self.source_id.clone(),
+            authorized_root,
+            source_relative_path,
+            absolute_path,
+            source_file_size_bytes,
+            source_modified_unix_ms,
+        })
+    }
+}
+
+struct ResolvedSamplingAsset {
+    asset_id: AssetId,
+    source_id: AssetSourceId,
+    authorized_root: PathBuf,
+    source_relative_path: String,
+    absolute_path: PathBuf,
+    source_file_size_bytes: u64,
+    source_modified_unix_ms: u64,
+}
+
+impl ResolvedSamplingAsset {
+    fn authorized_input(&self) -> Result<AuthorizedVideoInput<'_>, String> {
+        AuthorizedVideoInput::new(
+            &self.authorized_root,
+            &self.source_relative_path,
+            &self.absolute_path,
+            self.source_file_size_bytes,
+            self.source_modified_unix_ms,
+        )
+        .map_err(str::to_owned)
+    }
 }
 
 struct StoredProposalQuery {
@@ -1090,6 +1190,214 @@ fn format_media_resolution(asset: &shadowstudio_domain_kernel::AssetDescriptor) 
 pub struct AssetThumbnailView {
     mime_type: &'static str,
     bytes: Vec<u8>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetContactSheetView {
+    mime_type: &'static str,
+    bytes: Vec<u8>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SamplingManifestView {
+    sampling_run_id: String,
+    cache_key: String,
+    asset_id: String,
+    source_id: String,
+    source_relative_path: String,
+    source_file_size_bytes: u64,
+    source_modified_unix_ms: u64,
+    duration_us: u64,
+    pipeline_version: String,
+    profile: &'static str,
+    mode: &'static str,
+    probe_interval_us: u64,
+    frame_width: u32,
+    frame_height: u32,
+    frames: Vec<FrameEvidenceView>,
+    transitions: Vec<StateTransitionView>,
+    contact_sheet_frames: Vec<ContactSheetFrameView>,
+    frame_time_mapping: Vec<FrameTimeMappingView>,
+    contact_sheet_key: String,
+    contact_sheet_sha256: String,
+    contact_sheet_width: u32,
+    contact_sheet_height: u32,
+    degradation_flags: Vec<String>,
+    cache_hit: bool,
+}
+
+impl From<SamplingManifest> for SamplingManifestView {
+    fn from(manifest: SamplingManifest) -> Self {
+        let frame_time_mapping = manifest
+            .frame_time_mapping()
+            .into_iter()
+            .map(|(frame_id, timestamp_us)| FrameTimeMappingView {
+                frame_id,
+                timestamp_us,
+            })
+            .collect();
+        Self {
+            sampling_run_id: manifest.sampling_run_id,
+            cache_key: manifest.cache_key,
+            asset_id: manifest.asset_id,
+            source_id: manifest.source_id,
+            source_relative_path: manifest.source_relative_path,
+            source_file_size_bytes: manifest.source_file_size_bytes,
+            source_modified_unix_ms: manifest.source_modified_unix_ms,
+            duration_us: manifest.duration_us,
+            pipeline_version: manifest.pipeline_version,
+            profile: sampling_profile_wire(manifest.profile),
+            mode: sampling_mode_wire(manifest.mode),
+            probe_interval_us: manifest.probe_interval_us,
+            frame_width: manifest.frame_width,
+            frame_height: manifest.frame_height,
+            frames: manifest
+                .frames
+                .into_iter()
+                .map(FrameEvidenceView::from)
+                .collect(),
+            transitions: manifest
+                .transitions
+                .into_iter()
+                .map(StateTransitionView::from)
+                .collect(),
+            contact_sheet_frames: manifest
+                .contact_sheet_frames
+                .into_iter()
+                .map(ContactSheetFrameView::from)
+                .collect(),
+            frame_time_mapping,
+            contact_sheet_key: manifest.contact_sheet_key,
+            contact_sheet_sha256: manifest.contact_sheet_sha256,
+            contact_sheet_width: manifest.contact_sheet_width,
+            contact_sheet_height: manifest.contact_sheet_height,
+            degradation_flags: manifest.degradation_flags,
+            cache_hit: manifest.cache_hit,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FrameEvidenceView {
+    probe_id: String,
+    probe_index: usize,
+    timestamp_us: u64,
+    state: &'static str,
+    instant_histogram_ppm: u32,
+    instant_ssim_loss_ppm: u32,
+    cumulative_histogram_ppm: u32,
+    cumulative_ssim_loss_ppm: u32,
+    change_score_ppm: u32,
+    retained: bool,
+    retention_reason: String,
+}
+
+impl From<FrameEvidence> for FrameEvidenceView {
+    fn from(frame: FrameEvidence) -> Self {
+        Self {
+            probe_id: frame.probe_id,
+            probe_index: frame.probe_index,
+            timestamp_us: frame.timestamp_us,
+            state: sampling_state_wire(frame.state),
+            instant_histogram_ppm: frame.instant_histogram_ppm,
+            instant_ssim_loss_ppm: frame.instant_ssim_loss_ppm,
+            cumulative_histogram_ppm: frame.cumulative_histogram_ppm,
+            cumulative_ssim_loss_ppm: frame.cumulative_ssim_loss_ppm,
+            change_score_ppm: frame.change_score_ppm,
+            retained: frame.retained,
+            retention_reason: frame.retention_reason,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StateTransitionView {
+    probe_id: String,
+    timestamp_us: u64,
+    from: &'static str,
+    to: &'static str,
+    trigger_score_ppm: u32,
+    threshold_ppm: u32,
+    sample_rate_millihz: u32,
+    pipeline_version: String,
+}
+
+impl From<StateTransition> for StateTransitionView {
+    fn from(transition: StateTransition) -> Self {
+        Self {
+            probe_id: transition.probe_id,
+            timestamp_us: transition.timestamp_us,
+            from: sampling_state_wire(transition.from),
+            to: sampling_state_wire(transition.to),
+            trigger_score_ppm: transition.trigger_score_ppm,
+            threshold_ppm: transition.threshold_ppm,
+            sample_rate_millihz: transition.sample_rate_millihz,
+            pipeline_version: transition.pipeline_version,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ContactSheetFrameView {
+    frame_id: String,
+    probe_id: String,
+    probe_index: usize,
+    timestamp_us: u64,
+    timecode: String,
+}
+
+impl From<ContactSheetFrame> for ContactSheetFrameView {
+    fn from(frame: ContactSheetFrame) -> Self {
+        Self {
+            frame_id: frame.frame_id,
+            probe_id: frame.probe_id,
+            probe_index: frame.probe_index,
+            timestamp_us: frame.timestamp_us,
+            timecode: frame.timecode,
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FrameTimeMappingView {
+    frame_id: String,
+    timestamp_us: u64,
+}
+
+fn sampling_profile_wire(profile: SamplingProfile) -> &'static str {
+    match profile {
+        SamplingProfile::Generic => "GENERIC",
+        SamplingProfile::TalkingHead => "TALKING_HEAD",
+        SamplingProfile::FastAction => "FAST_ACTION",
+        SamplingProfile::PanZoom => "PAN_ZOOM",
+        SamplingProfile::ScreenRecording => "SCREEN_RECORDING",
+        SamplingProfile::Slides => "SLIDES",
+        SamplingProfile::BlackFrame => "BLACK_FRAME",
+        SamplingProfile::LowLight => "LOW_LIGHT",
+    }
+}
+
+fn sampling_state_wire(state: SamplingState) -> &'static str {
+    match state {
+        SamplingState::Static => "STATIC",
+        SamplingState::Watch => "WATCH",
+        SamplingState::Active => "ACTIVE",
+        SamplingState::Burst => "BURST",
+        SamplingState::Cooldown => "COOLDOWN",
+    }
+}
+
+fn sampling_mode_wire(mode: SamplingRunMode) -> &'static str {
+    match mode {
+        SamplingRunMode::Adaptive => "ADAPTIVE",
+        SamplingRunMode::FixedTime => "FIXED_TIME",
+    }
 }
 
 #[derive(Serialize)]
@@ -1460,6 +1768,22 @@ fn asset_thumbnail_read(
 }
 
 #[tauri::command]
+fn asset_sampling_run(
+    asset_id: String,
+    state: State<'_, HostState>,
+) -> Result<SamplingManifestView, String> {
+    state.with_core(|core| core.run_sampling(asset_id))
+}
+
+#[tauri::command]
+fn asset_contact_sheet_read(
+    asset_id: String,
+    state: State<'_, HostState>,
+) -> Result<AssetContactSheetView, String> {
+    state.with_core(|core| core.contact_sheet(asset_id))
+}
+
+#[tauri::command]
 async fn asset_source_select_and_refresh(
     limit: usize,
     app: tauri::AppHandle,
@@ -1546,6 +1870,8 @@ pub fn run() {
             asset_source_refresh,
             asset_source_select_and_refresh,
             asset_thumbnail_read,
+            asset_sampling_run,
+            asset_contact_sheet_read,
             asset_search,
             asset_organization_propose,
             asset_organization_confirm,
@@ -1564,7 +1890,10 @@ mod tests {
         provider_from_lookup,
     };
     use crate::secret_store::{SecretStore, SecretStoreError, SecretValue};
-    use shadowstudio_domain_kernel::ProjectId;
+    use shadowstudio_domain_kernel::{
+        AssetDescriptor, AssetEvent, AssetId, AssetKind, AssetSourceId, DomainEvent, ProjectId,
+        Revision,
+    };
     use shadowstudio_journal_boundary::SqliteAssetStore;
     use shadowstudio_ports::{JournalStore, OrganizationProposalQuery};
     use std::collections::BTreeMap;
@@ -2057,6 +2386,320 @@ mod tests {
 
         drop(core);
         fs::remove_dir_all(&task_dir).expect("remove task directory");
+    }
+
+    #[test]
+    fn sampling_rejects_unregistered_or_unauthorized_assets_before_media_tools_run() {
+        let task_dir = task_directory("sampling-rejections");
+        let media_root = task_dir.join("media");
+        fs::create_dir_all(&media_root).expect("create media root");
+        fs::write(media_root.join("clip.mp4"), b"not real media").expect("write video");
+        fs::write(media_root.join("notes.txt"), b"notes").expect("write document");
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("..");
+        let config = HostConfig {
+            database_path: task_dir.join("project.sqlite3"),
+            source_root: Some(media_root.clone()),
+            media_cache_root: task_dir.join("media-cache"),
+            ffprobe_program: PathBuf::from("stage13-ffprobe-must-not-run"),
+            ffmpeg_program: PathBuf::from("stage13-ffmpeg-must-not-run"),
+            node_program: PathBuf::from("node"),
+            pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
+            pi_working_directory: repo_root.join("services/pi-agent-core"),
+            project_id: "shadowstudio-sampling-rejections".to_owned(),
+            source_id: "local-media".to_owned(),
+            provider: None,
+            provider_status: ProviderStatusView::deterministic(),
+            provider_credential_target: None,
+            provider_initialization_error: None,
+        };
+        let mut core = HostCore::open(config.clone()).expect("open host core");
+        let projection = core.refresh(100).expect("refresh assets");
+        let clip_id = projection
+            .assets
+            .iter()
+            .find(|asset| asset.name == "clip.mp4")
+            .expect("video asset")
+            .id
+            .clone();
+        let notes_id = projection
+            .assets
+            .iter()
+            .find(|asset| asset.name == "notes.txt")
+            .expect("document asset")
+            .id
+            .clone();
+        assert_eq!(
+            core.run_sampling("unknown-asset".to_owned())
+                .err()
+                .expect("unknown asset rejection"),
+            "ASSET_NOT_FOUND"
+        );
+        assert_eq!(
+            core.run_sampling(notes_id)
+                .err()
+                .expect("non-video rejection"),
+            "ASSET_NOT_VIDEO"
+        );
+        assert_eq!(
+            core.contact_sheet(clip_id.clone())
+                .err()
+                .expect("missing contact sheet rejection"),
+            "CONTACT_SHEET_NOT_AVAILABLE"
+        );
+        drop(core);
+
+        let mut mismatched_config = config.clone();
+        mismatched_config.source_id = "other-media".to_owned();
+        let mismatched_core =
+            HostCore::open(mismatched_config).expect("open host with mismatched source");
+        assert_eq!(
+            mismatched_core
+                .run_sampling(clip_id.clone())
+                .err()
+                .expect("source mismatch rejection"),
+            "ASSET_SOURCE_MISMATCH"
+        );
+        drop(mismatched_core);
+
+        let mut core = HostCore::open(config.clone()).expect("reopen host core");
+        fs::remove_file(media_root.join("clip.mp4")).expect("remove indexed video");
+        core.refresh(100).expect("mark video offline");
+        assert_eq!(
+            core.run_sampling(clip_id.clone())
+                .err()
+                .expect("offline asset rejection"),
+            "ASSET_OFFLINE"
+        );
+        drop(core);
+
+        let mut no_source_config = config.clone();
+        no_source_config.source_root = None;
+        let no_source_core = HostCore::open(no_source_config).expect("open host without source");
+        assert_eq!(
+            no_source_core
+                .run_sampling(clip_id)
+                .err()
+                .expect("missing source rejection"),
+            "ASSET_SOURCE_NOT_SELECTED"
+        );
+        drop(no_source_core);
+
+        let missing_facts_database = task_dir.join("missing-facts.sqlite3");
+        let project_id = ProjectId::parse("shadowstudio-missing-facts").expect("valid project id");
+        let source_id = AssetSourceId::parse("local-media").expect("valid source id");
+        let asset = AssetDescriptor::new(
+            AssetId::parse("asset-missing-facts").expect("valid asset id"),
+            source_id.clone(),
+            "missing-facts.mp4",
+            AssetKind::Video,
+            None,
+        )
+        .expect("asset without source facts");
+        let mut store =
+            SqliteAssetStore::open(&missing_facts_database).expect("open missing-facts store");
+        store
+            .append(
+                &project_id,
+                Revision::INITIAL,
+                &[DomainEvent::Asset(AssetEvent::SourceIndexed {
+                    project_id: project_id.clone(),
+                    source_id,
+                    assets: vec![asset],
+                    base_revision: Revision::INITIAL,
+                    resulting_revision: Revision::new(1),
+                })],
+            )
+            .expect("seed asset without source facts");
+        drop(store);
+        let mut missing_facts_config = config;
+        missing_facts_config.database_path = missing_facts_database;
+        missing_facts_config.project_id = project_id.as_str().to_owned();
+        let missing_facts_core =
+            HostCore::open(missing_facts_config).expect("open missing-facts host");
+        assert_eq!(
+            missing_facts_core
+                .run_sampling("asset-missing-facts".to_owned())
+                .err()
+                .expect("missing facts rejection"),
+            "ASSET_SOURCE_FACTS_MISSING"
+        );
+        drop(missing_facts_core);
+        fs::remove_dir_all(task_dir).expect("remove task directory");
+    }
+
+    #[test]
+    fn configured_media_tools_sample_and_reuse_contact_sheet_without_projection_writes() {
+        let Some(ffmpeg_program) = std::env::var_os("SHADOWSTUDIO_TEST_FFMPEG").map(PathBuf::from)
+        else {
+            return;
+        };
+        let Some(ffprobe_program) =
+            std::env::var_os("SHADOWSTUDIO_TEST_FFPROBE").map(PathBuf::from)
+        else {
+            return;
+        };
+        let task_dir = task_directory("host-adaptive-sampling");
+        let media_root = task_dir.join("media");
+        fs::create_dir_all(&media_root).expect("create media root");
+        let clip_path = media_root.join("synthetic.mp4");
+        let status = Command::new(&ffmpeg_program)
+            .args([
+                "-v",
+                "error",
+                "-nostdin",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=320x180:rate=25",
+                "-t",
+                "6",
+                "-c:v",
+                "mpeg4",
+            ])
+            .arg(&clip_path)
+            .status()
+            .expect("run configured ffmpeg");
+        assert!(
+            status.success(),
+            "configured ffmpeg must generate the sampling fixture"
+        );
+
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("..");
+        let config = HostConfig {
+            database_path: task_dir.join("project.sqlite3"),
+            source_root: Some(media_root),
+            media_cache_root: task_dir.join("media-cache"),
+            ffprobe_program,
+            ffmpeg_program,
+            node_program: PathBuf::from("node"),
+            pi_host_script: repo_root.join("services/pi-agent-core/src/agent-host.mjs"),
+            pi_working_directory: repo_root.join("services/pi-agent-core"),
+            project_id: "shadowstudio-host-sampling".to_owned(),
+            source_id: "local-media".to_owned(),
+            provider: None,
+            provider_status: ProviderStatusView::deterministic(),
+            provider_credential_target: None,
+            provider_initialization_error: None,
+        };
+        let mut core = HostCore::open(config).expect("open host core");
+        let projection = core.refresh(100).expect("refresh real media");
+        let revision_before = projection.revision;
+        let journal_count_before = core
+            .store
+            .journal_entry_count(&core.project_id)
+            .expect("journal count before sampling");
+        let asset_id = projection.assets[0].id.clone();
+        assert_eq!(
+            core.contact_sheet(asset_id.clone())
+                .err()
+                .expect("contact sheet must not start sampling"),
+            "CONTACT_SHEET_NOT_AVAILABLE"
+        );
+
+        let first = core
+            .run_sampling(asset_id.clone())
+            .expect("first host sampling run");
+        assert!(!first.cache_hit);
+        assert_eq!(first.asset_id, asset_id);
+        assert_eq!(first.profile, "GENERIC");
+        assert_eq!(first.mode, "ADAPTIVE");
+        assert_eq!(first.frames.len(), 12);
+        assert_eq!(first.contact_sheet_frames.len(), 12);
+        assert_eq!(first.frame_time_mapping.len(), 12);
+        assert_eq!(first.contact_sheet_sha256.len(), 64);
+        assert_eq!(first.contact_sheet_width, 1280);
+        assert_eq!(first.contact_sheet_height, 612);
+        assert!(
+            first
+                .contact_sheet_frames
+                .iter()
+                .zip(&first.frame_time_mapping)
+                .all(|(frame, mapping)| {
+                    frame.frame_id == mapping.frame_id && frame.timestamp_us == mapping.timestamp_us
+                })
+        );
+        assert!(!first.source_relative_path.contains(':'));
+
+        let contact_sheet = core
+            .contact_sheet(asset_id.clone())
+            .expect("read generated contact sheet");
+        assert_eq!(contact_sheet.mime_type, "image/webp");
+        assert_eq!(&contact_sheet.bytes[0..4], b"RIFF");
+        assert_eq!(&contact_sheet.bytes[8..12], b"WEBP");
+
+        let second = core
+            .run_sampling(asset_id)
+            .expect("cached host sampling run");
+        assert!(second.cache_hit);
+        assert_eq!(second.cache_key, first.cache_key);
+        assert_eq!(second.contact_sheet_key, first.contact_sheet_key);
+        assert_eq!(second.contact_sheet_sha256, first.contact_sheet_sha256);
+        assert_eq!(
+            second
+                .frame_time_mapping
+                .iter()
+                .map(|mapping| (&mapping.frame_id, mapping.timestamp_us))
+                .collect::<Vec<_>>(),
+            first
+                .frame_time_mapping
+                .iter()
+                .map(|mapping| (&mapping.frame_id, mapping.timestamp_us))
+                .collect::<Vec<_>>()
+        );
+
+        let cache_root = core.media_cache_root.join("adaptive-v1");
+        let contact_sheet_path = cache_root.join(format!("{}.webp", first.contact_sheet_key));
+        let manifest_path = cache_root.join(format!("{}.manifest", first.contact_sheet_key));
+        let mut tampered_bytes = contact_sheet.bytes.clone();
+        let tamper_index = tampered_bytes.len() / 2;
+        tampered_bytes[tamper_index] ^= 0x01;
+        fs::write(&contact_sheet_path, &tampered_bytes).expect("tamper cached contact sheet");
+        assert_eq!(
+            core.contact_sheet(first.asset_id.clone())
+                .err()
+                .expect("tampered contact sheet rejection"),
+            "CONTACT_SHEET_NOT_AVAILABLE"
+        );
+        assert_eq!(
+            fs::read(&contact_sheet_path).expect("read tampered cache"),
+            tampered_bytes,
+            "readback must not invoke FFmpeg to repair a tampered cache"
+        );
+
+        fs::write(&contact_sheet_path, &contact_sheet.bytes).expect("restore cached contact sheet");
+        fs::remove_file(&manifest_path).expect("remove cached manifest");
+        assert_eq!(
+            core.contact_sheet(first.asset_id)
+                .err()
+                .expect("orphaned contact sheet rejection"),
+            "CONTACT_SHEET_NOT_AVAILABLE"
+        );
+        assert_eq!(
+            fs::read(&contact_sheet_path).expect("read orphaned cache"),
+            contact_sheet.bytes,
+            "readback must not invoke FFmpeg to repair an orphaned cache"
+        );
+        assert_eq!(
+            core.projection()
+                .expect("projection after sampling")
+                .revision,
+            revision_before
+        );
+        assert_eq!(
+            core.store
+                .journal_entry_count(&core.project_id)
+                .expect("journal count after sampling"),
+            journal_count_before
+        );
+        drop(core);
+        fs::remove_dir_all(task_dir).expect("remove task directory");
     }
 
     #[test]

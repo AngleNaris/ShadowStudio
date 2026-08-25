@@ -427,3 +427,37 @@ Date: 2026-08-25
   screening evidence and require original-frame or short-clip review.
 - The Playwright-owned Vite process exited, port `18768` is free, and the live
   preview remains intentionally available on `127.0.0.1:18767`, PID `37980`.
+
+## Asset Agent Stage 13
+
+Date: 2026-08-25
+
+- Evidence: `docs/verification/EV-PA0-15-001.md`.
+- Task: `local:01M0VEZNJRVQXN6ZB824VYB0QS`.
+- The Tauri Host now assembles the default S5 adaptive-sampling pipeline and
+  resolves requests only from registered, online VIDEO assets in the active
+  authorized source.
+- Clients submit only Asset ID. Projection-owned relative path, size and
+  modification-time facts are reconstructed and revalidated inside the Host;
+  absolute paths, custom profiles, source facts and arbitrary cache keys do not
+  cross IPC.
+- `asset_sampling_run` exposes a complete serializable Sampling Manifest.
+  `asset_contact_sheet_read` re-derives the cache key and validates manifest,
+  pipeline/configuration fields, dimensions, WebP header and SHA-256 without
+  launching FFmpeg.
+- The real Hermes Host test proved first-run generation, deterministic cache
+  reuse, 12 Frame Evidence entries and mappings, a 1280x612 Contact Sheet,
+  tampered/orphaned cache rejection and unchanged Projection revision and
+  Journal count.
+- Rust workspace: 57 tests passed. Asset source adapter: 17 tests passed.
+  Focused Tauri Host: 12 tests passed. Playwright: 18 tests passed.
+- Workspace and Tauri fmt/clippy, Tauri release build, `verify:all`, strict Gate
+  D and `git diff --check` passed.
+- Strict Gate D remains `READY / FROZEN`, D1-D10 passed, 0 blockers. React, Pi,
+  SQLite, Journal, Domain, Adobe, frozen contracts and generated bindings have
+  no Stage 13 diff.
+- The Pi verification child and Playwright-owned Vite process exited, port
+  `18768` is free, and the live preview remains intentionally available on
+  `127.0.0.1:18767`, PID `37980`.
+- Existing local path TOCTOU and stronger hostile-cache manifest authentication
+  remain later production hardening.
