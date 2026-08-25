@@ -1,0 +1,31 @@
+{
+  "include": [
+    ".codex/asset-agent-stage12-*.json",
+    ".codex/asset-agent-stage12-*.md",
+    "crates/asset-source-adapter-boundary/src/adaptive_sampling.rs",
+    "crates/asset-source-adapter-boundary/src/lib.rs",
+    "crates/asset-source-adapter-boundary/src/media.rs",
+    "docs/spikes/S5-Adaptive-Sampling-v0.1.md",
+    "docs/verification/EV-PA0-14-001.md",
+    "verification.md"
+  ],
+  "exclude": [
+    "apps/client/**",
+    "contracts/**",
+    "contracts/baselines/**",
+    "contracts/generated/**",
+    "crates/app-core/**",
+    "crates/domain-kernel/**",
+    "crates/journal-boundary/**",
+    "crates/ports/**",
+    "services/pi-agent-core/**",
+    "spikes/desktop-host-tauri/**",
+    "docs/adobe/**"
+  ],
+  "modules": [
+    "s5-adaptive-sampling",
+    "temporal-contact-sheet",
+    "sampling-evidence-cache",
+    "deterministic-fixture-calibration"
+  ]
+}

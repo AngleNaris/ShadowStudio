@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "canonicalizationVersion": "mancode-jcs-v1",
+  "taskRef": {
+    "namespace": "local",
+    "taskId": "01M0VBVZ6C3MQ05KN3E3FTW928"
+  },
+  "revision": 4,
+  "status": "passed",
+  "requirementsDigest": "sha256:fc6127f68712a4ca8216dcc19355d2fda8e19fbf73d28bb5aa5443592567b34e",
+  "planVersion": 2,
+  "remediationRound": 0,
+  "checks": [
+    {
+      "displayId": "AC-1",
+      "legacyId": "AC-1",
+      "checkId": "01M0VEKPP3T9AY9016QNQK8T1M",
+      "criterionId": "01M0VC4PFDVYP8AY403MG829TC",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VEKPP624QF4BRT7V37RRA1",
+        "status": "passed",
+        "summary": "Seven deterministic fixtures repeat exactly and collectively cover STATIC, WATCH, ACTIVE, BURST and COOLDOWN with complete transition evidence.",
+        "command": "cargo test -p shadowstudio-asset-source-adapter-boundary --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T03:15:00.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-2",
+      "legacyId": "AC-2",
+      "checkId": "01M0VEKPP667E38SRQR5E2BD8Y",
+      "criterionId": "01M0VC4PFE9D95JNJBK73JC32V",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VEKPP6M7SAQXGNTV2K64PP",
+        "status": "passed",
+        "summary": "Frame evidence, absolute timestamps, dual-comparison metrics and source/config/version-bound cache invalidation passed deterministic and configured tests.",
+        "command": "cargo test -p shadowstudio-asset-source-adapter-boundary --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T03:15:00.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-3",
+      "legacyId": "AC-3",
+      "checkId": "01M0VEKPP6CCC9K10QWM3DGYP8",
+      "criterionId": "01M0VC4PFF0EB94G5MH5RMDV7Z",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VEKPP6FVFQ8W15R4ZDDQDC",
+        "status": "passed",
+        "summary": "Hermes FFmpeg generated and reused a valid 1280x612 lossless WebP contact sheet with 12 Frame IDs, time mapping and SHA-256.",
+        "command": "$env:SHADOWSTUDIO_TEST_FFMPEG=...; $env:SHADOWSTUDIO_TEST_FFPROBE=...; cargo test -p shadowstudio-asset-source-adapter-boundary --locked configured_ffmpeg_pipeline -- --nocapture",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T03:15:00.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-4",
+      "legacyId": "AC-4",
+      "checkId": "01M0VEKPP6KQ3Z3817404ME6QA",
+      "criterionId": "01M0VC4PFGHTX1DSYS2DS4NM2P",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VEKPP6PP3A5RYCW2MPG9YA",
+        "status": "passed",
+        "summary": "Fixed-time fallback is deterministic and exposes FIXED_TIME_SAMPLING while unavailable advanced stages remain explicit degradation flags.",
+        "command": "cargo test -p shadowstudio-asset-source-adapter-boundary --locked",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T03:15:00.000Z"
+      },
+      "manual": null
+    },
+    {
+      "displayId": "AC-5",
+      "legacyId": "AC-5",
+      "checkId": "01M0VEKPP66KA5ZF7SYSG58NQ7",
+      "criterionId": "01M0VC4PFHEVMQWMXAKQMT7AT1",
+      "required": true,
+      "verificationRequirement": "manual",
+      "automated": null,
+      "manual": {
+        "evidenceId": "01M0VEKPP6GDHW4GRDRMRTZNM1",
+        "status": "passed",
+        "summary": "Spike and verification documents explicitly preserve the unmeasured Recall boundary, original-frame review rule and derived-cache isolation.",
+        "command": null,
+        "exitCode": null,
+        "artifactRef": null,
+        "confirmedByActorId": "01KZZ0QFH2RAW1AZMVS2DJSFDV",
+        "confirmationSource": "actor",
+        "updatedAt": "2026-08-25T03:15:00.000Z"
+      }
+    },
+    {
+      "displayId": "AC-6",
+      "legacyId": "AC-6",
+      "checkId": "01M0VEKPP61Y2T1MMWK68GS5HG",
+      "criterionId": "01M0VC4PFJ6KK6EZW2YCA11N0N",
+      "required": true,
+      "verificationRequirement": "automated",
+      "automated": {
+        "evidenceId": "01M0VEKPP6NWB8G3FWEANTJXY7",
+        "status": "passed",
+        "summary": "Workspace, Tauri, browser and verify:all gates passed; final fmt, focused adapter tests, strict Gate D, diff/scope and live preview port checks also passed.",
+        "command": "cargo fmt --all -- --check; cargo test -p shadowstudio-asset-source-adapter-boundary --locked; npm run verify:all; npm run verify:gate-d:readiness -- --require-ready; git diff --check",
+        "exitCode": 0,
+        "artifactRef": null,
+        "confirmedByActorId": null,
+        "confirmationSource": null,
+        "updatedAt": "2026-08-25T03:15:00.000Z"
+      },
+      "manual": null
+    }
+  ],
+  "legacySource": null,
+  "contentDigest": "sha256:4c8ec38ae07629ef1512093cf4e0f4ac4b9ff3b335c0965063e61a9a79d1053e",
+  "lastOperationId": null,
+  "updatedAt": "2026-08-25T03:15:00.000Z"
+}

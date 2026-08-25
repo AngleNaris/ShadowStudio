@@ -401,3 +401,29 @@ Date: 2026-08-24
   full MediaWorkspace Host filter controls remain later stages.
 - Test port `18768` is free. The live preview remains intentionally available on
   `127.0.0.1:18767`, PID `37980`, for ongoing review.
+
+## Asset Agent Stage 12
+
+Date: 2026-08-25
+
+- Evidence: `docs/verification/EV-PA0-14-001.md`.
+- Task: `local:01M0VBVZ6C3MQ05KN3E3FTW928`.
+- Added an isolated S5 adaptive-sampling module beside the authorized media
+  pipeline without wiring Tauri, React, Pi Agent, SQLite, Journal or Adobe.
+- Bounded FFmpeg RGB probes are compared against both the previous probe and the
+  previous retained frame using quantized histogram and SSIM-loss metrics.
+- Seven deterministic fixtures collectively cover `STATIC`, `WATCH`, `ACTIVE`,
+  `BURST` and `COOLDOWN`; fixed-time fallback and unavailable advanced analysis
+  stages remain explicit degradation evidence.
+- The real Hermes FFmpeg test generated a 1280x612, 4x3, 12-frame lossless WebP
+  Temporal Contact Sheet with Frame IDs, absolute-time mapping, SHA-256 and
+  deterministic cache reuse.
+- Rust workspace: 56 tests passed. Asset source adapter: 16 tests passed.
+  Focused Tauri host: 10 tests passed. Playwright: 18 tests passed.
+- Workspace and Tauri fmt/clippy, Tauri release build, `verify:all`, strict Gate
+  D and `git diff --check` passed.
+- Recall `>= 0.90` remains an unmeasured candidate until the S5 dataset,
+  annotations, metrics and thresholds are frozen. Contact Sheets remain
+  screening evidence and require original-frame or short-clip review.
+- The Playwright-owned Vite process exited, port `18768` is free, and the live
+  preview remains intentionally available on `127.0.0.1:18767`, PID `37980`.

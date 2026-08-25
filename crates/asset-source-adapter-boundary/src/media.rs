@@ -78,7 +78,7 @@ impl MediaPipeline {
         inspection
     }
 
-    fn probe(
+    pub(crate) fn probe(
         &self,
         absolute_path: &Path,
         kind: AssetKind,
@@ -242,11 +242,23 @@ fn run_output<const N: usize>(
     Ok(output)
 }
 
-fn run_status(mut command: Command, timeout: Duration) -> bool {
+fn run_status(command: Command, timeout: Duration) -> bool {
+    run_status_result(command, timeout).is_ok()
+}
+
+pub(crate) fn run_status_result(
+    mut command: Command,
+    timeout: Duration,
+) -> Result<(), &'static str> {
     let Ok(mut child) = command.spawn() else {
-        return false;
+        return Err("MEDIA_TOOL_UNAVAILABLE");
     };
-    wait_for_child(&mut child, timeout).is_ok_and(|status| status.success())
+    let status = wait_for_child(&mut child, timeout)?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("MEDIA_TOOL_FAILED")
+    }
 }
 
 fn wait_for_child(

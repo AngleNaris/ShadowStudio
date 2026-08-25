@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "goal": "完成 Asset Agent Stage 12 / S5 自适应采样 Spike：在现有授权本地媒体与 FFmpeg 派生缓存边界内，证明可复现的双比较采样状态机、七类素材校准夹具、固定时间降级和带 Frame ID/绝对时间码的 Temporal Contact Sheet。",
+  "confirmedScope": [
+    "F-1 scope repository_fact：项目路线图明确要求 S5 自适应采样先于 M1-05，Stage 12 必须先完成 Spike 证据，不能直接把未校准算法接成生产素材 UI。",
+    "F-2 technical repository_fact：Stage 10 已有授权本地媒体、直接 FFmpeg/ffprobe、超时等待、WebP 校验和派生缓存，但现有缓存键、媒体模型与 thumbnail DTO 不包含采样配置、Frame Evidence 或 Contact Sheet。",
+    "F-3 acceptance repository_fact：S5 必须覆盖静态口播、快动作、摇镜、屏录、幻灯片、黑帧和低照；Contact Sheet Recall 0.90 仍是未冻结候选，本阶段只能报告观察值。",
+    "只处理授权本地 VIDEO 的低分辨率探测帧，不上传完整视频，不读取未授权路径。",
+    "实现当前探测帧对比上一个探测帧和上一个已保留关键帧的双比较策略，并记录 STATIC、WATCH、ACTIVE、BURST、COOLDOWN 状态变化。",
+    "建立七类确定性 S5 夹具，记录触发指标、阈值、采样率、管线版本、保留原因和降级标记。",
+    "生成确定性 4x3、12 帧 Temporal Contact Sheet；每格包含独立 Frame ID 和绝对时间码预留带，并同时返回文本 Frame ID 到时间映射。",
+    "采样与 Contact Sheet 工件写入独立派生缓存命名空间，缓存键绑定源事实、采样配置和管线版本，返回 SHA-256 与可复核 manifest。",
+    "提供真实配置 FFmpeg 的本地纵向测试，证明视频探测、采样、Contact Sheet WebP 生成、缓存命中和源/config 变化失效。"
+  ],
+  "excludedScope": [
+    "不把 Spike 接入 Tauri、React、AgentPanel、MediaWorkspace、Pi 工具或生产任务队列。",
+    "不修改 SQLite Projection、Journal、Domain AssetDescriptor、冻结 contracts、baselines 或 generated bindings。",
+    "不实现或声称完整全局运动补偿、残差光流、OCR、人物确认、embedding、人脸或声纹向量。",
+    "不把 Contact Sheet 当作完整视频理解、人物向量来源或最终原帧证据。",
+    "不上传 Contact Sheet、原始视频、音频、绝对路径、API 密钥或其他本地敏感数据。",
+    "不实现 Adobe 交互、生产 Process Supervisor/Windows Job Object、后台 Worker、文件监听或批量全库采样。",
+    "不宣称 Contact Sheet 候选重要区间 Recall 已达到 0.90，除非后续冻结数据集、统计口径和阈值。"
+  ],
+  "technicalDecisions": [
+    "在 asset-source-adapter-boundary 内新增独立 adaptive_sampling 模块，复用 MediaPipelineConfig、FFmpeg 直接进程、超时等待和 WebP 校验，不复制第二套媒体宿主。",
+    "FFmpeg 将授权视频解码为有界 320x180 RGB 探测帧；Rust 使用量化直方图距离与 SSIM loss 计算可解释变化分数，避免新增图像依赖。",
+    "所有分数、阈值、时间和排序使用量化整数；缓存键包含 source ID、相对路径、文件大小、mtime、完整采样配置和管线版本。",
+    "状态机使用 STATIC、WATCH、ACTIVE、BURST、COOLDOWN，双比较分数分别来自上一探测帧与上一已保留帧；每次转换保留触发值和阈值。",
+    "Contact Sheet 先由 Rust 组装带标签预留区的 PPM，再用现有 FFmpeg drawtext 和 WebP 编码输出；Frame ID 与绝对时间码同时保存在结构化 manifest。",
+    "无法使用变化检测但仍有有效探测帧时，显式降级为 FIXED_TIME_SAMPLING；未实现的高阶确认能力进入 degradationFlags，不伪装为已完成。",
+    "Spike 工件只进入 Host 管理的可重建派生缓存，不写 SQLite、Journal、Agent Context 或冻结契约。"
+  ],
+  "defaults": [
+    "管线版本为 s5-adaptive-v1，默认探测频率 2 Hz，最大 120 个探测帧，单个 Spike 视频最多分析 60 秒。",
+    "探测帧固定为 320x180 RGB；Contact Sheet 固定为 4x3、12 格，每格 320x180 画面加 24 像素标签预留带。",
+    "Frame ID 使用 F01 至 F12，时间码格式为 HH:MM:SS.mmm；不足 12 个探测帧时返回实际可用数量并报告 CONTACT_SHEET_PARTIAL。",
+    "默认 Generic 阈值由 S5 夹具校准并固化在代码中；不同素材策略仅作为显式 profile 输入，不在本阶段实现自动分类。",
+    "真实 FFmpeg 测试使用 SHADOWSTUDIO_TEST_FFMPEG 与 SHADOWSTUDIO_TEST_FFPROBE；未配置时普通 workspace 测试跳过外部工具测试，但纯算法夹具必须始终运行。",
+    "现有预览服务 127.0.0.1:18767 保持运行；Stage 12 不修改其 UI，也不占用测试端口 18768。"
+  ],
+  "blockingUnknowns": [],
+  "coverage": [
+    {
+      "dimension": "platform",
+      "status": "confirmed",
+      "rationale": "目标为 Windows 11 x64 本地媒体 Spike，纯算法在 Rust workspace 运行，真实路径使用现有 Hermes FFmpeg/ffprobe。"
+    },
+    {
+      "dimension": "core_scope",
+      "status": "confirmed",
+      "rationale": "范围只覆盖 S5 自适应采样与 Temporal Contact Sheet 证据，不提前进入生产 M1-05/M1-06 接入。"
+    },
+    {
+      "dimension": "technical_stack",
+      "status": "confirmed",
+      "rationale": "沿用 Rust、现有 asset-source adapter、FFmpeg/ffprobe、SHA-256 和 WebP，不增加 Agent 框架或图像数据库。"
+    },
+    {
+      "dimension": "data_and_persistence",
+      "status": "confirmed",
+      "rationale": "帧与 Contact Sheet 是可重建派生缓存；SQLite、Journal、Domain Projection 与冻结契约不变。"
+    },
+    {
+      "dimension": "performance",
+      "status": "defaulted",
+      "rationale": "2 Hz、320x180、最多 120 帧和 60 秒输入构成明确预算；本阶段记录耗时但不冻结产品级延迟阈值。"
+    },
+    {
+      "dimension": "compatibility",
+      "status": "confirmed",
+      "rationale": "现有 inspect/thumbnail API 与缓存格式保持兼容；新采样缓存使用独立命名空间和版本键。"
+    },
+    {
+      "dimension": "security",
+      "status": "confirmed",
+      "rationale": "只处理已授权路径，进程不经 shell，绝对路径和媒体字节不跨 IPC、不进入 Journal/Agent/云端。"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "双比较状态机对七类确定性 S5 夹具产生可复现的 STATIC/WATCH/ACTIVE/BURST/COOLDOWN 状态、保留帧与转换记录，每次转换包含指标、阈值、采样率和管线版本。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "采样 manifest 为每个探测帧提供稳定 Frame ID、绝对时间码、瞬时与累计变化分数、状态和保留原因；缓存键随源事实、配置或管线版本变化，并在相同输入下稳定。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "真实 FFmpeg 纵向测试生成有效 4x3 Temporal Contact Sheet WebP，包含最多 12 个带 Frame ID/时间码预留带的画面、文本时间映射和 SHA-256，重复运行命中缓存。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "变化检测不可用时对有效探测帧执行固定时间采样并记录 FIXED_TIME_SAMPLING；未实现的运动/OCR/人物/embedding 能力以稳定 degradationFlags 暴露。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "Spike 文档记录 S5 七类素材、算法与限制、观察结果、Recall 未冻结边界、原帧复核要求，以及派生缓存不进入 SQLite、Journal、Agent、云端和人物向量的安全边界。",
+      "required": true,
+      "method": "manual"
+    },
+    {
+      "id": "AC-6",
+      "description": "Rust workspace fmt/test/clippy、真实 S5 FFmpeg 测试、verify:all、strict Gate D 和 git diff 检查通过；预览 18767 保持运行且 18768 空闲。",
+      "required": true,
+      "method": "automated"
+    }
+  ]
+}

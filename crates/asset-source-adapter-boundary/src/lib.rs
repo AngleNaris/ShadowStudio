@@ -1,5 +1,11 @@
+mod adaptive_sampling;
 mod media;
 
+pub use adaptive_sampling::{
+    AdaptiveSamplingConfig, AdaptiveSamplingPipeline, AuthorizedVideoInput, ContactSheetFrame,
+    FrameEvidence, SAMPLING_PIPELINE_VERSION, SamplingManifest, SamplingProfile, SamplingRunMode,
+    SamplingState, StateTransition, read_cached_contact_sheet, sampling_cache_key,
+};
 pub use media::{MediaPipeline, MediaPipelineConfig, read_cached_thumbnail};
 
 use sha2::{Digest, Sha256};
