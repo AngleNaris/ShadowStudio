@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "goal": "完成 Asset Agent Stage 15 / M1-06 素材工作区真实查询纵切：让非空搜索使用现有 Host FTS5/降级检索结果，同时保持当前画布、素材箱、自由画布变暗筛选、本地专属筛选和浏览器 Fixture 的既有交互。",
+  "confirmedScope": [
+    "Stage 11 已提供受 Projection revision 和 context digest 约束的 asset_search Host 契约，Stage 14 已完成首个真实素材 UI 纵切。",
+    "MediaWorkspace 非空搜索优先调用可选 window.shadowStudio.assets.search；空查询不调用 Host，并继续显示当前画布。",
+    "素材类型映射到 assetKinds，离线筛选映射到 availabilities，名称与时长排序映射到 Host canonical sort；人物、质量、NG、画布顺序和类型顺序保留本地语义。",
+    "Host match ID 必须重新与当前 Projection、当前画布和 active bin 求交集；未知或越界 Asset ID 被忽略。",
+    "自由画布中不匹配素材继续变暗并不可选择，Grid/List 继续只显示匹配素材。",
+    "搜索使用短延迟合并、generation token、Projection revision 和基础响应契约校验；旧响应、错误、同步抛错或无效响应不得覆盖当前结果。",
+    "Host 不可用或失败时回退到本地文件名匹配，错误文案不得泄露本地路径。"
+  ],
+  "excludedScope": [
+    "不修改 Rust、Tauri Host、SQLite、Journal、Domain Event、Projection schema 或冻结 contracts。",
+    "不扩展 Host 搜索契约，不新增 people、quality、NG、bin membership 或空查询全量扫描能力。",
+    "不实现 500+ 素材虚拟化、分页、完整 Inspector、批量操作或后台索引进度。",
+    "不接入 Adobe、Pi Agent 新工具、LLM、多模态上传、embeddings、人物向量或 OCR。",
+    "不把 Host 全局匹配结果直接注入当前画布，不合成 Projection 中不存在的 Asset。"
+  ],
+  "technicalDecisions": [
+    "复用现有可选 bridge，浏览器 Fixture 和没有 search 能力的 Host 继续使用本地匹配。",
+    "Host 只处理非空查询和其正式支持的过滤/排序字段；当前画布、active bin 和本地 facets 仍由 React 组合。",
+    "响应必须匹配当前 query、requested sort 和 Projection revision，并满足 MATCHED/EMPTY 与 matches 数量的一致性。",
+    "手工与类型排序使用 Host match set 过滤后保留本地顺序；名称与时长排序采用 Host 返回顺序。",
+    "失败只显示稳定通用回退状态，不向 UI 透传异常文本或路径。"
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "非空查询调用现有 Host search，参数使用 canonical query、filters、sort 和 limit；空查询不调用 Host。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-2",
+      "description": "Host 匹配结果仅在当前 Projection revision 生效，并与当前画布和 active bin 求交集；未知 Asset ID 被忽略。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-3",
+      "description": "自由画布中的被过滤素材保持可见但变暗且不可选择，Grid/List 和既有选择行为不回归。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-4",
+      "description": "快速连续查询的旧响应不能覆盖新响应；Projection revision 不匹配或响应契约无效时安全回退。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-5",
+      "description": "Host 缺失、异步拒绝或同步抛错时保留本地文件名匹配，显示通用回退状态且不泄露异常路径。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-6",
+      "description": "客户端类型检查、生产构建、全量 Playwright、verify:all、严格 Gate D、diff/scope 和端口检查通过；18767 预览保持运行。",
+      "required": true,
+      "method": "hybrid"
+    }
+  ]
+}

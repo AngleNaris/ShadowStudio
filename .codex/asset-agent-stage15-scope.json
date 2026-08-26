@@ -1,0 +1,26 @@
+{
+  "include": [
+    ".codex/asset-agent-stage15-*.json",
+    ".codex/asset-agent-stage15-*.md",
+    "apps/client/src/components/MediaWorkspace.tsx",
+    "apps/client/tests/client-smoke.spec.ts",
+    "docs/verification/EV-PA0-17-001.md",
+    "verification.md"
+  ],
+  "exclude": [
+    "spikes/desktop-host-tauri/**",
+    "crates/**",
+    "contracts/**",
+    "contracts/baselines/**",
+    "contracts/generated/**",
+    "services/pi-agent-core/**",
+    "docs/adobe/**"
+  ],
+  "modules": [
+    "media-workspace-host-search",
+    "search-stale-response-isolation",
+    "search-safe-local-fallback",
+    "stage15-browser-contract",
+    "stage15-verification"
+  ]
+}

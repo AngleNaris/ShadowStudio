@@ -102,6 +102,83 @@ function makeSamplingProjection() {
   };
 }
 
+function makeWorkspaceSearchProjection(revision = 80) {
+  return {
+    schemaVersion: 1,
+    revision,
+    contextDigest: `host:projection:${revision}`,
+    assets: [
+      {
+        id: 'host-interview',
+        name: 'HOST_人物采访.mp4',
+        type: '视频',
+        duration: 420,
+        size: '128 MB',
+        resolution: '1920x1080',
+        bins: ['host-bin'],
+        ng: 2,
+        people: ['人物甲'],
+        source: '宿主索引',
+        updated: '刚刚',
+        status: '已分析',
+        mediaStatus: 'READY',
+        mediaErrorCode: null,
+        thumbnailAvailable: false,
+      },
+      {
+        id: 'host-related',
+        name: 'HOST_关联镜头.mp4',
+        type: '视频',
+        duration: 240,
+        size: '96 MB',
+        resolution: '1920x1080',
+        bins: ['host-bin'],
+        ng: 0,
+        people: [],
+        source: '宿主索引',
+        updated: '刚刚',
+        status: '已分析',
+        mediaStatus: 'READY',
+        mediaErrorCode: null,
+        thumbnailAvailable: false,
+      },
+      {
+        id: 'host-city',
+        name: 'HOST_城市空镜.mp4',
+        type: '视频',
+        duration: 180,
+        size: '80 MB',
+        resolution: '1920x1080',
+        bins: ['host-bin'],
+        ng: 0,
+        people: [],
+        source: '宿主索引',
+        updated: '刚刚',
+        status: '已分析',
+        mediaStatus: 'READY',
+        mediaErrorCode: null,
+        thumbnailAvailable: false,
+      },
+    ],
+    bins: [
+      {
+        id: 'host-bin',
+        label: '宿主素材',
+        assetIds: ['host-interview', 'host-related', 'host-city'],
+      },
+    ],
+    smartBins: [],
+    defaultUserBins: [],
+    evidence: {},
+    chatHistory: [],
+    initialPositions: {
+      'host-interview': { x: 32, y: 32, z: 1 },
+      'host-related': { x: 268, y: 32, z: 2 },
+      'host-city': { x: 504, y: 32, z: 3 },
+    },
+  };
+}
+
 test.beforeEach(async ({ page }) => {
   const issues: string[] = [];
   pageIssues.set(page, issues);
@@ -1154,6 +1231,264 @@ test('collection navigation scopes the canvas and clears stale host bins', async
   await expect(collection).toHaveCount(0);
   await expect(workspace).toHaveAttribute('data-active-bin-id', '');
   await expect(broll).toHaveAttribute('data-filtered-out', 'false');
+});
+
+test('MediaWorkspace uses Host search results inside the current canvas', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ({ projection }) => {
+      const hostWindow = window as Window & {
+        __workspaceSearchCalls?: Array<Record<string, unknown>>;
+      };
+      hostWindow.__workspaceSearchCalls = [];
+      window.shadowStudio = {
+        projection: {
+          read: async () => projection,
+        },
+        assets: {
+          refresh: async () => projection,
+          selectSource: async () => null,
+          search: async (request) => {
+            hostWindow.__workspaceSearchCalls!.push(request);
+            return {
+              query: request.query,
+              status: 'MATCHED',
+              revision: projection.revision,
+              contextDigest: 'host:search:80',
+              mode: 'FTS5',
+              degradation: null,
+              appliedFilters: {
+                assetKinds: request.assetKinds ?? [],
+                availabilities: request.availabilities ?? [],
+                mediaStatuses: request.mediaStatuses ?? [],
+              },
+              sort: request.sort ?? 'RELEVANCE',
+              matches: [
+                {
+                  assetId: 'host-related',
+                  displayName: 'HOST_关联镜头.mp4',
+                  reasonCodes: ['DISPLAY_NAME_FTS'],
+                  evidenceRefs: ['projection:80:asset:host-related:display-name'],
+                },
+                {
+                  assetId: 'host-interview',
+                  displayName: 'HOST_人物采访.mp4',
+                  reasonCodes: ['DISPLAY_NAME_FTS'],
+                  evidenceRefs: ['projection:80:asset:host-interview:display-name'],
+                },
+                {
+                  assetId: 'outside-current-projection',
+                  displayName: '越界结果.mp4',
+                  reasonCodes: ['DISPLAY_NAME_FTS'],
+                  evidenceRefs: ['projection:80:asset:outside:display-name'],
+                },
+              ],
+            };
+          },
+          propose: async () => {
+            throw new Error('not used');
+          },
+          confirm: async () => {
+            throw new Error('not used');
+          },
+        },
+      };
+    },
+    { projection: makeWorkspaceSearchProjection() },
+  );
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const workspace = page.getByRole('region', { name: '素材画布' });
+  await page.getByPlaceholder('搜索本画布…').fill('采访');
+
+  await expect(workspace).toHaveAttribute('data-search-state', 'ready');
+  await expect(workspace).toHaveAttribute('data-search-mode', 'FTS5');
+  await expect(page.locator('.toolbar-summary')).toContainText('2/3');
+  await expect(page.locator('[data-asset-id="host-related"]')).toHaveAttribute(
+    'data-filtered-out',
+    'false',
+  );
+  await expect(page.locator('[data-asset-id="host-interview"]')).toHaveAttribute(
+    'data-filtered-out',
+    'false',
+  );
+  await expect(page.locator('[data-asset-id="host-city"]')).toHaveAttribute(
+    'data-filtered-out',
+    'true',
+  );
+  await expect(page.locator('[data-asset-id="host-city"]')).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __workspaceSearchCalls?: Array<Record<string, unknown>>;
+            }
+          ).__workspaceSearchCalls,
+      ),
+    )
+    .toEqual([
+      {
+        query: '采访',
+        assetKinds: [],
+        availabilities: [],
+        mediaStatuses: [],
+        sort: 'RELEVANCE',
+        limit: 200,
+      },
+    ]);
+});
+
+test('MediaWorkspace ignores stale Host search responses', async ({ page }) => {
+  await page.addInitScript(
+    ({ projection }) => {
+      const hostWindow = window as Window & {
+        __workspaceSearchCalls?: string[];
+      };
+      hostWindow.__workspaceSearchCalls = [];
+      window.shadowStudio = {
+        projection: {
+          read: async () => projection,
+        },
+        assets: {
+          refresh: async () => projection,
+          selectSource: async () => null,
+          search: async (request) => {
+            hostWindow.__workspaceSearchCalls!.push(request.query);
+            const isFirst = request.query === 'first';
+            await new Promise((resolve) => window.setTimeout(resolve, isFirst ? 360 : 20));
+            const assetId = isFirst ? 'host-interview' : 'host-related';
+            return {
+              query: request.query,
+              status: 'MATCHED',
+              revision: projection.revision,
+              contextDigest: `host:search:${request.query}`,
+              mode: 'FTS5',
+              degradation: null,
+              appliedFilters: {
+                assetKinds: [],
+                availabilities: [],
+                mediaStatuses: [],
+              },
+              sort: 'RELEVANCE',
+              matches: [
+                {
+                  assetId,
+                  displayName: assetId,
+                  reasonCodes: ['DISPLAY_NAME_FTS'],
+                  evidenceRefs: [`projection:81:asset:${assetId}:display-name`],
+                },
+              ],
+            };
+          },
+          propose: async () => {
+            throw new Error('not used');
+          },
+          confirm: async () => {
+            throw new Error('not used');
+          },
+        },
+      };
+    },
+    { projection: makeWorkspaceSearchProjection(81) },
+  );
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const search = page.getByPlaceholder('搜索本画布…');
+  await search.fill('first');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __workspaceSearchCalls?: string[];
+            }
+          ).__workspaceSearchCalls,
+      ),
+    )
+    .toEqual(['first']);
+  await search.fill('second');
+
+  const workspace = page.getByRole('region', { name: '素材画布' });
+  await expect(workspace).toHaveAttribute('data-search-state', 'ready');
+  await expect(page.locator('[data-asset-id="host-related"]')).toHaveAttribute(
+    'data-filtered-out',
+    'false',
+  );
+  await expect(page.locator('[data-asset-id="host-interview"]')).toHaveAttribute(
+    'data-filtered-out',
+    'true',
+  );
+  await page.waitForTimeout(420);
+  await expect(page.locator('[data-asset-id="host-related"]')).toHaveAttribute(
+    'data-filtered-out',
+    'false',
+  );
+  await expect(page.locator('[data-asset-id="host-interview"]')).toHaveAttribute(
+    'data-filtered-out',
+    'true',
+  );
+});
+
+test('MediaWorkspace falls back to local filename matching after Host search failure', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ({ projection }) => {
+      window.shadowStudio = {
+        projection: {
+          read: async () => projection,
+        },
+        assets: {
+          refresh: async () => projection,
+          selectSource: async () => null,
+          search: () => {
+            throw new Error('C:\\sensitive\\host-search.db is unavailable');
+          },
+          propose: async () => {
+            throw new Error('not used');
+          },
+          confirm: async () => {
+            throw new Error('not used');
+          },
+        },
+      };
+    },
+    { projection: makeWorkspaceSearchProjection(82) },
+  );
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+
+  const workspace = page.getByRole('region', { name: '素材画布' });
+  await page.getByPlaceholder('搜索本画布…').fill('人物采访');
+  await expect(workspace).toHaveAttribute('data-search-state', 'fallback');
+  await expect(page.locator('.toolbar-summary')).toContainText('1/3');
+  await expect(page.locator('.toolbar-summary')).toContainText('本地回退');
+  await expect(page.locator('.toolbar-summary')).toHaveAttribute(
+    'title',
+    'Host 检索暂不可用，已显示本地名称匹配',
+  );
+  await expect(page.locator('.toolbar-summary')).not.toHaveAttribute(
+    'title',
+    /sensitive|host-search\.db/,
+  );
+  await expect(page.locator('[data-asset-id="host-interview"]')).toHaveAttribute(
+    'data-filtered-out',
+    'false',
+  );
+  await expect(page.locator('[data-asset-id="host-related"]')).toHaveAttribute(
+    'data-filtered-out',
+    'true',
+  );
 });
 
 test('Tauri bridge forwards canonical search configuration to search and proposal commands', async ({

@@ -30,6 +30,12 @@ import {
   type AssetType,
   type BinNode,
 } from '../data';
+import {
+  type AssetKindFilter,
+  type AssetSearchDegradation,
+  type AssetSearchMode,
+  type AssetSearchSort,
+} from '../host/tauriBridge';
 import { useAssetProjection } from '../projection/AssetProjectionProvider';
 import { PanelHeader, ToolButton } from './Controls';
 import { TREE_MIME } from './ProjectPanel';
@@ -37,6 +43,15 @@ import { formatTimecode } from './SourceMonitor';
 
 type ViewMode = 'freeform' | 'grid' | 'list';
 type Facet = 'people' | 'quality' | 'ng' | 'offline' | null;
+type WorkspaceSearchState = 'idle' | 'loading' | 'ready' | 'fallback';
+
+interface HostSearchResult {
+  signature: string;
+  revision: number;
+  assetIds: string[];
+  mode: AssetSearchMode;
+  degradation: AssetSearchDegradation | null;
+}
 
 interface Position {
   x: number;
@@ -110,6 +125,21 @@ const MIN_CANVAS_SCALE = 0.45;
 const MAX_CANVAS_SCALE = 2.2;
 const CANVAS_ZOOM_STEP = 0.1;
 const CANVAS_ZOOM_FRAME_STEP = 0.01;
+const HOST_SEARCH_DEBOUNCE_MS = 140;
+const ASSET_KIND_BY_TYPE: Record<AssetType, AssetKindFilter> = {
+  视频: 'VIDEO',
+  音频: 'AUDIO',
+  图片: 'IMAGE',
+  文档: 'DOCUMENT',
+};
+
+function toHostSearchSort(
+  sort: PersistedWorkspaceState['sort'],
+): AssetSearchSort {
+  if (sort === 'name') return 'NAME_ASCENDING';
+  if (sort === 'duration') return 'DURATION_DESCENDING';
+  return 'RELEVANCE';
+}
 
 function pickDefaultAssetIds(assets: Asset[]) {
   const knownAssetIds = new Set(assets.map((asset) => asset.id));
@@ -314,7 +344,13 @@ export default function MediaWorkspace({
   command,
   activeBin,
 }: MediaWorkspaceProps) {
-  const { assets, bins, initialPositions, thumbnailUrls } = useAssetProjection();
+  const {
+    assets,
+    bins,
+    initialPositions,
+    revision,
+    thumbnailUrls,
+  } = useAssetProjection();
   const knownAssetIds = useMemo(
     () => new Set(assets.map((asset) => asset.id)),
     [assets],
@@ -338,6 +374,11 @@ export default function MediaWorkspace({
     initialWorkspace.sort,
   );
   const [thumbSize, setThumbSize] = useState(initialWorkspace.thumbSize);
+  const [hostSearchStatus, setHostSearchStatus] =
+    useState<WorkspaceSearchState>('idle');
+  const [hostSearchResult, setHostSearchResult] =
+    useState<HostSearchResult | null>(null);
+  const [hostSearchError, setHostSearchError] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(
     () => {
       const canvas =
@@ -390,6 +431,7 @@ export default function MediaWorkspace({
   const initialSelectionSyncedRef = useRef(false);
   const arrangeTimerRef = useRef<number | null>(null);
   const wheelDeltaRef = useRef(0);
+  const hostSearchGenerationRef = useRef(0);
   const zoomAnimationRef = useRef<{
     frameId: number;
     canvasId: string;
@@ -406,6 +448,26 @@ export default function MediaWorkspace({
     canvases.find((canvas) => canvas.id === activeCanvasId) ?? canvases[0];
   const activeCanvasRef = useRef(activeCanvas);
   activeCanvasRef.current = activeCanvas;
+  const normalizedSearch = search.trim();
+  const hostSearchOfflineOnly = facet === 'offline';
+  const hostSearchSort = toHostSearchSort(sort);
+  const hostSearchSignature = useMemo(
+    () =>
+      JSON.stringify({
+        query: normalizedSearch,
+        assetKind: type === 'all' ? null : ASSET_KIND_BY_TYPE[type],
+        availability: hostSearchOfflineOnly ? 'OFFLINE' : null,
+        sort: hostSearchSort,
+        revision,
+      }),
+    [
+      hostSearchOfflineOnly,
+      hostSearchSort,
+      normalizedSearch,
+      revision,
+      type,
+    ],
+  );
 
   useEffect(() => {
     setCanvases((current) => {
@@ -490,6 +552,87 @@ export default function MediaWorkspace({
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    const generation = hostSearchGenerationRef.current + 1;
+    hostSearchGenerationRef.current = generation;
+    const searchAssets = window.shadowStudio?.assets?.search;
+
+    if (!normalizedSearch) {
+      setHostSearchStatus('idle');
+      setHostSearchResult(null);
+      setHostSearchError(null);
+      return;
+    }
+    if (!searchAssets) {
+      setHostSearchStatus('fallback');
+      setHostSearchResult(null);
+      setHostSearchError(null);
+      return;
+    }
+
+    setHostSearchStatus('loading');
+    setHostSearchResult(null);
+    setHostSearchError(null);
+    const timer = window.setTimeout(() => {
+      const request = {
+        query: normalizedSearch,
+        assetKinds: type === 'all' ? [] : [ASSET_KIND_BY_TYPE[type]],
+        availabilities: hostSearchOfflineOnly ? ['OFFLINE' as const] : [],
+        mediaStatuses: [],
+        sort: hostSearchSort,
+        limit: 200,
+      };
+      void Promise.resolve()
+        .then(() => searchAssets(request))
+        .then((result) => {
+          if (hostSearchGenerationRef.current !== generation) return;
+          if (result.revision !== revision) {
+            setHostSearchStatus('fallback');
+            setHostSearchError('检索结果已过期，已显示本地名称匹配');
+            return;
+          }
+          const responseShapeValid =
+            result.query === normalizedSearch &&
+            result.sort === hostSearchSort &&
+            ((result.status === 'EMPTY' && result.matches.length === 0) ||
+              (result.status === 'MATCHED' && result.matches.length > 0));
+          if (!responseShapeValid) {
+            setHostSearchStatus('fallback');
+            setHostSearchError('Host 检索结果无效，已显示本地名称匹配');
+            return;
+          }
+          setHostSearchResult({
+            signature: hostSearchSignature,
+            revision: result.revision,
+            assetIds: result.matches.map((match) => match.assetId),
+            mode: result.mode,
+            degradation: result.degradation,
+          });
+          setHostSearchStatus('ready');
+        })
+        .catch(() => {
+          if (hostSearchGenerationRef.current !== generation) return;
+          setHostSearchStatus('fallback');
+          setHostSearchResult(null);
+          setHostSearchError('Host 检索暂不可用，已显示本地名称匹配');
+        });
+    }, HOST_SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+      if (hostSearchGenerationRef.current === generation) {
+        hostSearchGenerationRef.current += 1;
+      }
+    };
+  }, [
+    hostSearchOfflineOnly,
+    hostSearchSignature,
+    hostSearchSort,
+    normalizedSearch,
+    revision,
+    type,
+  ]);
+
   const updateActiveCanvas = (updater: (canvas: CanvasState) => CanvasState) => {
     setCanvases((current) =>
       current.map((canvas) => (canvas.id === activeCanvasId ? updater(canvas) : canvas)),
@@ -505,15 +648,36 @@ export default function MediaWorkspace({
     return items;
   }, [activeCanvas.assetIds, assets, sort]);
 
+  const effectiveHostSearch =
+    hostSearchResult?.signature === hostSearchSignature &&
+    hostSearchResult.revision === revision
+      ? hostSearchResult
+      : null;
+
   const visibleAssets = useMemo(() => {
     let items = canvasAssets;
     if (activeBin) {
       const memberIds = new Set(activeBin.assetIds);
       items = items.filter((asset) => memberIds.has(asset.id));
     }
-    const normalized = search.trim().toLocaleLowerCase();
-    if (normalized) {
-      items = items.filter((asset) => asset.name.toLocaleLowerCase().includes(normalized));
+    if (normalizedSearch) {
+      if (effectiveHostSearch) {
+        const scopedAssets = new Map(items.map((asset) => [asset.id, asset]));
+        const matchedIds = new Set(effectiveHostSearch.assetIds);
+        if (sort === 'name' || sort === 'duration') {
+          items = effectiveHostSearch.assetIds.flatMap((assetId) => {
+            const asset = scopedAssets.get(assetId);
+            return asset ? [asset] : [];
+          });
+        } else {
+          items = items.filter((asset) => matchedIds.has(asset.id));
+        }
+      } else {
+        const normalized = normalizedSearch.toLocaleLowerCase();
+        items = items.filter((asset) =>
+          asset.name.toLocaleLowerCase().includes(normalized),
+        );
+      }
     }
     if (facet === 'people') items = items.filter((asset) => asset.people.length);
     if (facet === 'quality') items = items.filter((asset) => asset.ng > 0);
@@ -521,7 +685,15 @@ export default function MediaWorkspace({
     if (facet === 'offline') items = items.filter((asset) => asset.status === '离线');
     if (type !== 'all') items = items.filter((asset) => asset.type === type);
     return items;
-  }, [activeBin, canvasAssets, facet, search, type]);
+  }, [
+    activeBin,
+    canvasAssets,
+    effectiveHostSearch,
+    facet,
+    normalizedSearch,
+    sort,
+    type,
+  ]);
 
   const visibleAssetIds = useMemo(
     () => new Set(visibleAssets.map((asset) => asset.id)),
@@ -1212,6 +1384,9 @@ export default function MediaWorkspace({
       className="media-workspace"
       aria-label="素材画布"
       data-active-bin-id={activeBin?.id ?? ''}
+      data-search-state={normalizedSearch ? hostSearchStatus : 'idle'}
+      data-search-mode={effectiveHostSearch?.mode ?? ''}
+      data-search-degradation={effectiveHostSearch?.degradation ?? ''}
     >
       <PanelHeader className="canvas-tab-header">
         <div className="canvas-tabs" role="tablist" aria-label="素材画布标签">
@@ -1332,10 +1507,18 @@ export default function MediaWorkspace({
               <MenuItem value="duration">时长</MenuItem>
             </Select>
           </div>
-          <span className="toolbar-summary">
+          <span
+            className="toolbar-summary"
+            aria-live="polite"
+            title={hostSearchError ?? undefined}
+          >
             {visibleAssets.length}/{activeCanvas.assetIds.length}
             {activeBin ? ` · ${activeBin.label}` : ''}
             {visibleSelectedCount ? ` · 已选 ${visibleSelectedCount}` : ''}
+            {normalizedSearch && hostSearchStatus === 'loading' ? ' · 检索中' : ''}
+            {normalizedSearch && hostSearchStatus === 'fallback' && hostSearchError
+              ? ' · 本地回退'
+              : ''}
           </span>
         </div>
 

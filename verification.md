@@ -495,3 +495,31 @@ Date: 2026-08-25
   `20016`, listener PID `20240`.
 - Contact Sheets remain screening evidence rather than identity, final-frame
   or measured-recall evidence.
+
+## Asset Agent Stage 15
+
+Date: 2026-08-26
+
+- Evidence: `docs/verification/EV-PA0-17-001.md`.
+- Execution mode: default Solo.
+- MediaWorkspace non-empty queries now use the existing optional Host
+  `asset_search` capability with canonical type, offline and sort mapping.
+- Host matches are mapped back through the current Projection and intersected
+  with the active canvas and bin. Unknown Asset IDs never enter the workspace.
+- People, quality, NG, manual order and type order remain local. Freeform
+  non-matches remain visible, dimmed and non-selectable.
+- A 140 ms debounce, generation token, Projection revision check and response
+  contract validation prevent stale or malformed results from committing.
+- Missing Host search, synchronous throws and rejected requests retain local
+  filename matching and expose only a generic fallback state.
+- Client typecheck and production build passed. Three focused MediaWorkspace
+  tests and the full 26-test Playwright suite passed.
+- `npm run verify:all` passed, including 57 Rust workspace tests, Pi Agent
+  verification and cleanup, frozen baselines and the client build.
+- Strict Gate D remains `READY / FROZEN`, D1-D10 passed, 0 blockers.
+- `git diff --check` and scope inspection passed; Rust, Tauri, contracts,
+  generated bindings, Pi, SQLite, Journal, Domain and Adobe have no Stage 15
+  diff.
+- Automated in-app-browser reload was blocked by the local URL policy, so it
+  was not bypassed. The preview still returns HTTP 200 on port `18767`, and
+  Playwright port `18768` is free.
