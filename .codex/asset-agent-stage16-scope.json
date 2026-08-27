@@ -1,0 +1,24 @@
+{
+  "include": [
+    ".codex/asset-agent-stage16-*.json",
+    ".codex/asset-agent-stage16-*.md",
+    "docs/verification/EV-PA0-18-001.md",
+    "verification.md"
+  ],
+  "exclude": [
+    "output/runtime/**",
+    "apps/**",
+    "spikes/**",
+    "crates/**",
+    "contracts/**",
+    "services/**",
+    "docs/adobe/**"
+  ],
+  "modules": [
+    "tauri-webview2-ui-ipc-smoke",
+    "sqlite-projection-fts-readback",
+    "pi-agent-search-propose-confirm",
+    "virtual-collection-materialization",
+    "stage16-runtime-evidence"
+  ]
+}

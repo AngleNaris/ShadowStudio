@@ -523,3 +523,41 @@ Date: 2026-08-26
 - Automated in-app-browser reload was blocked by the local URL policy, so it
   was not bypassed. The preview still returns HTTP 200 on port `18767`, and
   Playwright port `18768` is free.
+
+## Asset Agent Stage 16
+
+Date: 2026-08-26
+
+- Evidence: `docs/verification/EV-PA0-18-001.md`.
+- Execution mode: default Solo.
+- A real Tauri/WebView2-to-Host vertical slice imported the bounded
+  `docs/ui/low-fidelity/assets/media` source through the Windows native folder
+  dialog and rendered all eight assets in React.
+- SQLite revision 1 contained 8 Projection rows, 8 FTS5 rows and the
+  `ASSET_SOURCE_INDEXED` Journal event. All assets were `IMAGE / ONLINE /
+  READY`, and the selected source displayed real media dimensions and size.
+- The Agent query `interview` used Host search to match four files and started
+  the deterministic Pi child. Revision 2 recorded a `PENDING` virtual-only
+  proposal while materialized collection tables remained empty.
+- Explicit UI approval produced revision 3 and
+  `ASSET_ORGANIZATION_CONFIRMED`, changed the proposal to `CONFIRMED`, and
+  materialized one `interview` collection with four ordered memberships.
+- The UI reloaded that confirmed Projection into
+  `用户自定义素材箱 -> interview -> 4` and displayed the approval toast and
+  audit revision.
+- The focused Tauri suite passed 12 tests. `npm run verify:all` passed with 57
+  Rust workspace tests, Pi Agent verification and cleanup, frozen baseline
+  checks, client typecheck and the production build.
+- Strict Gate D remains `READY / FROZEN`; D1-D10 passed with zero blockers.
+  The existing 559.68 kB Vite chunk warning remains non-blocking.
+- All eight source files retained the same names, lengths and SHA-256 values.
+  Their sorted aggregate digest remained
+  `BD016030F4302FC6CCBB016AAE101F6A02538D7C66FBDB885450E4579CE1AC03`.
+- The authorized absolute path stayed inside the Rust Host; React displayed
+  only `local-media` and relative names. No source file or Adobe Bin changed.
+- The existing preview remains on `127.0.0.1:18767`. The isolated Tauri runtime
+  remains on `127.0.0.1:18769` with root PID `9240`, native PID `20444`,
+  listener PID `18024`, Pi child PID `5600`, and its dedicated live database
+  under `output/runtime/stage16-tauri-live/`.
+- The Tauri candidate is not the production desktop shell, and M1-06 500+ item
+  virtualization remains separate follow-up work.

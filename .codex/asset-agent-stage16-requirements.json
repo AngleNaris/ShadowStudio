@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "goal": "完成 Asset Agent Stage 16 的真实桌面纵切验证：在隔离的 Tauri/WebView2 候选壳中，从原生目录授权导入 8 个素材，经 Host IPC 写入 SQLite Projection 与 FTS5，再由确定性 Pi Agent 执行搜索优先的虚拟整理提案、显式批准和素材箱回显。",
+  "confirmedScope": [
+    "保留现有 18767 浏览器预览，并使用 18769 的隔离 Tauri spike 和专用 output/runtime/stage16-tauri-live/shadowstudio.db 进行真实 UI-to-IPC 验证。",
+    "通过原生文件夹选择器授权 docs/ui/low-fidelity/assets/media，验证 8 个素材进入 React UI、SQLite Projection、FTS5 和 Journal。",
+    "Agent 查询使用文件名关键词 interview，经 Host asset_search 命中 4 项后启动确定性 Pi Agent，生成只影响 ShadowStudio 虚拟组织的待批准提案。",
+    "批准前提案必须为 PENDING，virtual collection 必须为空；只有点击批准虚拟整理后才允许记录确认事件并物化集合。",
+    "批准后 UI 与 SQLite 必须回显 interview 虚拟素材箱 1 个、成员 4 个、确认修订 3，且原始素材文件哈希保持不变。",
+    "运行期间保留精确进程、端口、数据库和日志证据；用户要求实时查看，因此完成后继续保留 18767 与 Tauri runtime。"
+  ],
+  "excludedScope": [
+    "不把 spikes/desktop-host-tauri 宣称为生产桌面壳，不实现安装包、更新器、崩溃恢复或发布能力。",
+    "不修改 React、Rust、Tauri Host、Pi Agent、SQLite schema、Journal、Domain Event、frozen contracts 或 Adobe 集成。",
+    "不接入真实 OpenAI-compatible Provider，不写入凭据，不发送网络请求或媒体数据。",
+    "不实现 M1-06 的 500+ 素材虚拟化、分页或性能验收。",
+    "不提交 output/runtime、SQLite、WAL、SHM、derived cache 或运行日志。"
+  ],
+  "technicalDecisions": [
+    "使用现有 Tauri spike 的真实 Rust Host、SQLite Projection、FTS5 和 Pi runtime；Provider 保持默认 deterministic，数据级别为 DISABLED。",
+    "通过 Windows 原生目录对话框完成授权，不用预绑定环境变量替代真实 UI 交互。",
+    "使用只读 Node 24 node:sqlite 查询 live WAL 数据库，不执行 checkpoint、VACUUM 或其他写操作。",
+    "以 UI 可见状态、Journal revision、proposal 状态、virtual collection 物化和源文件 SHA-256 共同构成闭环证据。",
+    "仅提交 Stage 16 治理与验证文档，live runtime 继续保持未跟踪状态。"
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "description": "原生目录授权后，Tauri UI 显示 8 个素材和导入成功提示；SQLite revision=1、asset_projection=8、FTS5=8、Journal 包含 ASSET_SOURCE_INDEXED。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-2",
+      "description": "Agent 查询 interview 通过真实 Host search 命中 4 项并生成 1 个 requiresApproval=true、physicalFileChanges=false 的虚拟整理提案。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-3",
+      "description": "批准前 proposal=PENDING、revision=2 且 virtual collection 为空；UI 只显示批准操作，不提前物化结果。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-4",
+      "description": "显式批准后 proposal=CONFIRMED、revision=3，Journal 包含 ASSET_ORGANIZATION_CONFIRMED，interview 集合和 4 个成员在 SQLite 与 UI 中一致回显。",
+      "required": true,
+      "method": "hybrid"
+    },
+    {
+      "id": "AC-5",
+      "description": "8 个源文件在操作前后的名称、长度与 SHA-256 聚合摘要一致；React 只显示 sourceId 与相对信息，不显示绝对授权路径。",
+      "required": true,
+      "method": "automated"
+    },
+    {
+      "id": "AC-6",
+      "description": "Tauri focused tests、workspace verify:all、严格 Gate D、diff/scope 和端口/进程检查通过；18767 与 18769 按用户要求保持运行。",
+      "required": true,
+      "method": "hybrid"
+    }
+  ]
+}
