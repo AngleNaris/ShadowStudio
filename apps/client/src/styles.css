@@ -2829,11 +2829,30 @@ body.resizing-row * {
 .asset-grid {
   position: absolute;
   inset: 0;
-  display: grid;
-  align-content: start;
-  gap: 8px;
+  display: block;
   overflow: auto;
   padding: 10px;
+}
+
+.asset-virtual-spacer {
+  position: relative;
+  min-width: 0;
+}
+
+.asset-grid .asset-virtual-window {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.asset-grid .grid-asset {
+  min-height: 0;
+  height: 100%;
+}
+
+.asset-list-view .asset-virtual-window {
+  min-width: 700px;
 }
 
 .grid-asset {

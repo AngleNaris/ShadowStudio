@@ -119,6 +119,59 @@ interface SelectionMarquee {
   height: number;
 }
 
+interface VirtualWindow {
+  start: number;
+  end: number;
+  offset: number;
+  totalSize: number;
+}
+
+function useVirtualWindow(
+  itemCount: number,
+  itemSize: number,
+  columns: number,
+  viewportRef: React.MutableRefObject<HTMLDivElement | null>,
+): VirtualWindow {
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(640);
+  const rowCount = Math.ceil(itemCount / Math.max(1, columns));
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const update = () => {
+      setScrollTop(viewport.scrollTop);
+      setViewportHeight(viewport.clientHeight || 640);
+    };
+    update();
+    viewport.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(viewport);
+    return () => {
+      viewport.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, [viewportRef, itemCount, itemSize, columns]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    viewport.scrollTop = 0;
+    setScrollTop(0);
+  }, [viewportRef, itemCount, columns, itemSize]);
+
+  const overscan = 3;
+  const firstRow = Math.max(0, Math.floor(scrollTop / itemSize) - overscan);
+  const visibleRows = Math.ceil(viewportHeight / itemSize) + overscan * 2;
+  const endRow = Math.min(rowCount, firstRow + visibleRows);
+  return {
+    start: firstRow * columns,
+    end: Math.min(itemCount, endRow * columns),
+    offset: firstRow * itemSize,
+    totalSize: rowCount * itemSize,
+  };
+}
+
 const FIXTURE_DEFAULT_ASSET_IDS = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a13'];
 const WORKSPACE_KEY = 'shadowstudio.client.media-workspace.v1';
 const MIN_CANVAS_SCALE = 0.45;
@@ -407,6 +460,8 @@ export default function MediaWorkspace({
   const [context, setContext] = useState<ContextTarget | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const collectionViewportRef = useRef<HTMLDivElement | null>(null);
+  const [gridColumns, setGridColumns] = useState(4);
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -703,6 +758,28 @@ export default function MediaWorkspace({
     () => [...selectedIds].filter((assetId) => visibleAssetIds.has(assetId)).length,
     [selectedIds, visibleAssetIds],
   );
+  useEffect(() => {
+    const viewport = collectionViewportRef.current;
+    if (!viewport) return;
+    const updateColumns = () => {
+      const availableWidth = Math.max(1, viewport.clientWidth - 20);
+      setGridColumns(Math.max(1, Math.floor((availableWidth + 8) / (thumbSize + 8))));
+    };
+    updateColumns();
+    const observer = new ResizeObserver(updateColumns);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [mode, thumbSize]);
+  const virtualWindow = useVirtualWindow(
+    visibleAssets.length,
+    mode === 'grid' ? Math.round(thumbSize * 0.58) + 58 : 28,
+    gridColumns,
+    collectionViewportRef,
+  );
+  const virtualAssets =
+    mode === 'freeform'
+      ? visibleAssets
+      : visibleAssets.slice(virtualWindow.start, virtualWindow.end);
 
   const raiseAsset = (assetId: string) => {
     updateActiveCanvas((canvas) => {
@@ -1757,29 +1834,42 @@ export default function MediaWorkspace({
         {mode === 'grid' ? (
           <div
             className="asset-grid"
-            style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${thumbSize}px, 1fr))` }}
+            ref={collectionViewportRef}
+            data-virtualized="true"
+            style={{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }}
           >
-            {visibleAssets.map((asset) => (
-              <button
-                type="button"
-                className={`grid-asset ${selectedIds.has(asset.id) ? 'selected' : ''}`}
-                key={asset.id}
-                onClick={(event) => selectAsset(asset.id, event.shiftKey)}
+            <div className="asset-virtual-spacer" style={{ height: virtualWindow.totalSize }}>
+              <div
+                className="asset-virtual-window"
+                style={{
+                  transform: `translateY(${virtualWindow.offset}px)`,
+                  gridAutoRows: `${Math.round(thumbSize * 0.58) + 58}px`,
+                  gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`,
+                }}
               >
-                <span className="grid-thumb" style={{ height: Math.round(thumbSize * 0.58) }}>
-                  {thumbnailUrls[asset.id] || asset.media ? (
-                    <img src={thumbnailUrls[asset.id] ?? asset.media} alt="" />
-                  ) : fileIcon(asset)}
-                </span>
-                <strong>{asset.name}</strong>
-                <small>{asset.type} · {asset.size}</small>
-              </button>
-            ))}
+                {virtualAssets.map((asset) => (
+                  <button
+                    type="button"
+                    className={`grid-asset ${selectedIds.has(asset.id) ? 'selected' : ''}`}
+                    key={asset.id}
+                    onClick={(event) => selectAsset(asset.id, event.shiftKey)}
+                  >
+                    <span className="grid-thumb" style={{ height: Math.round(thumbSize * 0.58) }}>
+                      {thumbnailUrls[asset.id] || asset.media ? (
+                        <img src={thumbnailUrls[asset.id] ?? asset.media} alt="" />
+                      ) : fileIcon(asset)}
+                    </span>
+                    <strong>{asset.name}</strong>
+                    <small>{asset.type} · {asset.size}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         ) : null}
 
         {mode === 'list' ? (
-          <div className="asset-list-view">
+          <div className="asset-list-view" ref={collectionViewportRef} data-virtualized="true">
             <div className="asset-list-head">
               <span>名称</span>
               <span>类型</span>
@@ -1787,20 +1877,31 @@ export default function MediaWorkspace({
               <span>状态</span>
               <span>更新时间</span>
             </div>
-            {visibleAssets.map((asset) => (
-              <button
-                type="button"
-                className={`asset-list-row ${selectedIds.has(asset.id) ? 'selected' : ''}`}
-                key={asset.id}
-                onClick={(event) => selectAsset(asset.id, event.shiftKey)}
+            <div className="asset-virtual-spacer" style={{ height: virtualWindow.totalSize }}>
+              <div
+                className="asset-virtual-window"
+                style={{
+                  transform: `translateY(${virtualWindow.offset}px)`,
+                  gridAutoRows: `${Math.round(thumbSize * 0.58) + 58}px`,
+                  gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`,
+                }}
               >
-                <span>{fileIcon(asset)} <b>{asset.name}</b></span>
-                <span>{asset.type}</span>
-                <span>{asset.duration ? formatTimecode(asset.duration) : '—'}</span>
-                <span>{asset.status}</span>
-                <span>{asset.updated}</span>
-              </button>
-            ))}
+                {virtualAssets.map((asset) => (
+                  <button
+                    type="button"
+                    className={`asset-list-row ${selectedIds.has(asset.id) ? 'selected' : ''}`}
+                    key={asset.id}
+                    onClick={(event) => selectAsset(asset.id, event.shiftKey)}
+                  >
+                    <span>{fileIcon(asset)} <b>{asset.name}</b></span>
+                    <span>{asset.type}</span>
+                    <span>{asset.duration ? formatTimecode(asset.duration) : '—'}</span>
+                    <span>{asset.status}</span>
+                    <span>{asset.updated}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         ) : null}
 
