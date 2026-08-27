@@ -2979,10 +2979,70 @@ body.resizing-row * {
   text-overflow: ellipsis;
 }
 
+.asset-runtime-status {
+  position: absolute;
+  z-index: 60;
+  top: 8px;
+  left: 50%;
+  display: flex;
+  max-width: calc(100% - 20px);
+  min-height: 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 7px;
+  border: 1px solid var(--color-line-strong);
+  background: color-mix(in srgb, var(--color-panel) 96%, transparent);
+  color: var(--color-fg-secondary);
+  box-shadow: 0 7px 18px
+    color-mix(in srgb, var(--color-canvas) 30%, transparent);
+  font-size: 9.5px;
+  transform: translateX(-50%);
+}
+
+.asset-runtime-status span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asset-runtime-status.is-error {
+  border-color: color-mix(in srgb, var(--color-danger) 55%, var(--color-line));
+  color: var(--color-danger);
+}
+
+.asset-runtime-status.is-offline {
+  border-color: color-mix(in srgb, var(--color-warning) 55%, var(--color-line));
+  color: var(--color-warning);
+}
+
+.asset-runtime-status button {
+  display: inline-flex;
+  height: 20px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.asset-runtime-status .spinning {
+  animation: source-sampling-spin 0.9s linear infinite;
+}
+
 .asset-empty {
   position: absolute;
   inset: 0;
   z-index: 10;
+}
+
+.asset-empty small {
+  color: var(--color-fg-muted);
+  font-size: 9.5px;
 }
 
 .asset-empty button {

@@ -561,3 +561,43 @@ Date: 2026-08-26
   under `output/runtime/stage16-tauri-live/`.
 - The Tauri candidate is not the production desktop shell, and M1-06 500+ item
   virtualization remains separate follow-up work.
+
+## Asset Agent Stage 17
+
+Date: 2026-08-27
+
+- Execution mode: default Solo.
+- M1-06 grid and list views now render through a bounded virtual window with
+  overscan. The freeform canvas retains full absolute-position rendering for
+  drag, marquee and stacking behavior.
+- Grid column count follows the live container width and thumbnail size.
+  View, filter, sort, thumbnail and selection state continue to persist through
+  the existing workspace state contract.
+- MediaWorkspace now exposes initial Projection loading, last-good degraded
+  state with retry, empty-canvas guidance and visible offline-result status.
+  Offline filtering continues to dim and disable non-matches instead of
+  removing them from the freeform canvas.
+- Focused browser assertions cover grid/list virtualization markers and the
+  degraded Projection alert. Browser interaction verification used the Codex
+  in-app browser against the retained `127.0.0.1:18767` preview.
+- In-app verification confirmed:
+  - offline filtering retained 7 cards, dimmed 6 and left 1 selectable;
+  - the offline status reported one unavailable asset and stayed inside the
+    workspace at 255 x 28 pixels;
+  - grid and list views exposed `data-virtualized="true"`;
+  - list mode and one selected row survived reload;
+  - no new browser warning or error was recorded after the Vite HMR host fix.
+- `npm run verify:all` passed, including 57 Rust workspace tests, Pi Agent
+  verification and cleanup, frozen baseline checks, Gate D D1-D10 and the
+  client production build.
+- Client typecheck, production build, `git diff --check` and scoped diff review
+  passed. The existing Vite chunk-size warning remains non-blocking.
+- The deterministic fixture contains 7 assets in the active canvas, so a
+  dedicated 500+ asset stress fixture remains required before claiming the
+  quantitative M1-06 performance acceptance.
+- The stale Stage 16 native Host tree was removed. The retained browser preview
+  returns HTTP 200 on port `18767` with listener PID `30648`; the restored
+  Tauri client returns HTTP 200 on port `18769` with listener PID `6200` and
+  native Host PID `12660`.
+- `output/runtime/` remains intentionally untracked. No source media, SQLite
+  schema, Journal contract, Pi Agent behavior or Adobe integration changed.

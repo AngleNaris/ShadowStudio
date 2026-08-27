@@ -1,14 +1,17 @@
 import {
+  AlertTriangle,
   Check,
   Film,
   Grid2X2,
   Image,
   List,
+  LoaderCircle,
   Maximize,
   MousePointer2,
   Music2,
   Plus,
   Redo2,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -400,8 +403,12 @@ export default function MediaWorkspace({
   const {
     assets,
     bins,
+    error: projectionError,
+    hostSnapshotReady,
     initialPositions,
+    reloadFromHost,
     revision,
+    status: projectionStatus,
     thumbnailUrls,
   } = useAssetProjection();
   const knownAssetIds = useMemo(
@@ -757,6 +764,10 @@ export default function MediaWorkspace({
   const visibleSelectedCount = useMemo(
     () => [...selectedIds].filter((assetId) => visibleAssetIds.has(assetId)).length,
     [selectedIds, visibleAssetIds],
+  );
+  const offlineVisibleCount = useMemo(
+    () => visibleAssets.filter((asset) => asset.status === '离线').length,
+    [visibleAssets],
   );
   useEffect(() => {
     const viewport = collectionViewportRef.current;
@@ -1694,6 +1705,52 @@ export default function MediaWorkspace({
           }
         }}
       >
+        {projectionStatus === 'loading' ? (
+          <div
+            className={`asset-runtime-status ${
+              hostSnapshotReady ? 'is-refreshing' : 'is-loading'
+            }`}
+            role="status"
+            aria-live="polite"
+          >
+            <LoaderCircle className="spinning" size={14} />
+            <span>
+              {hostSnapshotReady ? '正在刷新素材投影' : '正在读取素材投影'}
+            </span>
+          </div>
+        ) : null}
+
+        {projectionStatus === 'degraded' ? (
+          <div className="asset-runtime-status is-error" role="alert">
+            <AlertTriangle size={14} />
+            <span title={projectionError ?? undefined}>
+              素材投影读取失败，已保留上一次可用内容
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                void reloadFromHost().catch(() => {
+                  onToast('素材投影重试失败，已继续保留当前内容');
+                });
+              }}
+            >
+              <RefreshCw size={12} />
+              重试
+            </button>
+          </div>
+        ) : null}
+
+        {projectionStatus !== 'loading' &&
+        projectionStatus !== 'degraded' &&
+        offlineVisibleCount > 0 ? (
+          <div className="asset-runtime-status is-offline" role="status">
+            <AlertTriangle size={14} />
+            <span>
+              当前结果包含 {offlineVisibleCount} 项离线素材，可整理但无法读取媒体
+            </span>
+          </div>
+        ) : null}
+
         {mode === 'freeform' ? (
           <div
             className={`canvas-viewport ${isPanning ? 'panning' : ''}`}
@@ -1905,7 +1962,15 @@ export default function MediaWorkspace({
           </div>
         ) : null}
 
-        {!visibleAssets.length && mode !== 'freeform' ? (
+        {!canvasAssets.length ? (
+          <div className="asset-empty">
+            <Film size={24} strokeWidth={1.3} />
+            <span>当前素材画布为空</span>
+            <small>从左侧项目树拖入素材或素材箱</small>
+          </div>
+        ) : null}
+
+        {canvasAssets.length && !visibleAssets.length && mode !== 'freeform' ? (
           <div className="asset-empty">
             <SlidersHorizontal size={24} strokeWidth={1.3} />
             <span>当前条件下没有素材</span>

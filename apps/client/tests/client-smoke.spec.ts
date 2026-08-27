@@ -229,6 +229,17 @@ test('projection provider preserves the deterministic browser fixture', async ({
   await expect(
     page.getByRole('button', { name: '自适应采样需要桌面 Host' }),
   ).toBeDisabled();
+
+  await page.getByRole('button', { name: '网格视图' }).click();
+  await expect(page.locator('.asset-grid')).toHaveAttribute(
+    'data-virtualized',
+    'true',
+  );
+  await page.getByRole('button', { name: '列表视图' }).click();
+  await expect(page.locator('.asset-list-view')).toHaveAttribute(
+    'data-virtualized',
+    'true',
+  );
 });
 
 test('host projection replaces fixture assets across the client workspace', async ({
@@ -894,6 +905,10 @@ test('projection read failure keeps the fixture and exposes degraded state', asy
       .getByRole('contentinfo')
       .getByText('素材 18 项 · 投影降级', { exact: true }),
   ).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText(
+    '素材投影读取失败，已保留上一次可用内容',
+  );
+  await expect(page.getByRole('button', { name: '重试', exact: true })).toBeVisible();
   await expect(
     page.getByRole('button', {
       name: '选择素材 A001_C002_侧面采访.mp4',
