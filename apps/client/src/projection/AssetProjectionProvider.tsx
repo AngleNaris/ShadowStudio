@@ -20,6 +20,10 @@ import {
   type BinNode,
   type Evidence,
 } from '../data';
+import {
+  buildDevelopmentStressProjection,
+  getDevelopmentAssetStressCount,
+} from './developmentStressProjection';
 
 export type ProjectionStatus = 'fixture' | 'loading' | 'host' | 'degraded';
 
@@ -182,14 +186,20 @@ function parseProjectionSnapshot(value: unknown): AssetProjectionSnapshot {
 export function AssetProjectionProvider({ children }: { children: ReactNode }) {
   const bridge = window.shadowStudio?.projection;
   const assetBridge = window.shadowStudio?.assets;
-  const [snapshot, setSnapshot] = useState(FIXTURE_PROJECTION);
+  const [initialProjection] = useState(() => {
+    const stressCount = bridge ? null : getDevelopmentAssetStressCount();
+    return stressCount
+      ? buildDevelopmentStressProjection(FIXTURE_PROJECTION, stressCount)
+      : FIXTURE_PROJECTION;
+  });
+  const [snapshot, setSnapshot] = useState(initialProjection);
   const [status, setStatus] = useState<ProjectionStatus>(
     bridge ? 'loading' : 'fixture',
   );
   const [error, setError] = useState<string | null>(null);
   const [hostSnapshotReady, setHostSnapshotReady] = useState(false);
   const [thumbnailUrls, setThumbnailUrls] = useState<Record<string, string>>({});
-  const snapshotRef = useRef(FIXTURE_PROJECTION);
+  const snapshotRef = useRef(initialProjection);
   const hostSnapshotReadyRef = useRef(false);
   const requestGenerationRef = useRef(0);
   const thumbnailGenerationRef = useRef(0);

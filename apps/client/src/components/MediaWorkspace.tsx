@@ -40,6 +40,7 @@ import {
   type AssetSearchSort,
 } from '../host/tauriBridge';
 import { useAssetProjection } from '../projection/AssetProjectionProvider';
+import { getDevelopmentAssetStressCount } from '../projection/developmentStressProjection';
 import { PanelHeader, ToolButton } from './Controls';
 import { TREE_MIME } from './ProjectPanel';
 import { formatTimecode } from './SourceMonitor';
@@ -176,7 +177,10 @@ function useVirtualWindow(
 }
 
 const FIXTURE_DEFAULT_ASSET_IDS = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a13'];
-const WORKSPACE_KEY = 'shadowstudio.client.media-workspace.v1';
+const DEVELOPMENT_ASSET_STRESS_COUNT = getDevelopmentAssetStressCount();
+const WORKSPACE_KEY = DEVELOPMENT_ASSET_STRESS_COUNT
+  ? `shadowstudio.client.media-workspace.stress-${DEVELOPMENT_ASSET_STRESS_COUNT}.v1`
+  : 'shadowstudio.client.media-workspace.v1';
 const MIN_CANVAS_SCALE = 0.45;
 const MAX_CANVAS_SCALE = 2.2;
 const CANVAS_ZOOM_STEP = 0.1;
@@ -198,6 +202,9 @@ function toHostSearchSort(
 }
 
 function pickDefaultAssetIds(assets: Asset[]) {
+  if (DEVELOPMENT_ASSET_STRESS_COUNT) {
+    return assets.map((asset) => asset.id);
+  }
   const knownAssetIds = new Set(assets.map((asset) => asset.id));
   const preferred = FIXTURE_DEFAULT_ASSET_IDS.filter((id) => knownAssetIds.has(id));
   const remaining = assets
@@ -307,7 +314,7 @@ function readWorkspaceState(
     activeCanvasId: 'canvas-1',
     closedCanvases: [],
     canvasSequence: 1,
-    mode: 'freeform',
+    mode: DEVELOPMENT_ASSET_STRESS_COUNT ? 'grid' : 'freeform',
     facet: null,
     type: 'all',
     sort: 'manual',
