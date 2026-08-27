@@ -592,9 +592,19 @@ Date: 2026-08-27
   client production build.
 - Client typecheck, production build, `git diff --check` and scoped diff review
   passed. The existing Vite chunk-size warning remains non-blocking.
-- The deterministic fixture contains 7 assets in the active canvas, so a
-  dedicated 500+ asset stress fixture remains required before claiming the
-  quantitative M1-06 performance acceptance.
+- A development-only `?assetStress=600` fixture now provides deterministic
+  500+ item pressure evidence without changing production or ordinary preview
+  behavior. Stress workspace state uses an isolated local-storage key.
+- Codex in-app browser pressure verification confirmed:
+  - the grid mounted 54 items initially and 36 at the bottom while reaching
+    `STRESS_0600`; its scroll extent remained stable at 15,020 pixels;
+  - the list mounted 18 rows initially and 14 at the bottom while reaching
+    `STRESS_0600`; its scroll extent remained stable at 16,828 pixels;
+  - switching views and reloading preserved the stress workspace view;
+  - the browser console reported zero warnings and errors.
+- Pressure interaction exposed and fixed two virtualization defects: list mode
+  now uses one virtual column, and grid row stepping includes the existing
+  8-pixel row gap. M1-06 quantitative 500+ item acceptance is now covered.
 - The stale Stage 16 native Host tree was removed. The retained browser preview
   returns HTTP 200 on port `18767` with listener PID `30648`; the restored
   Tauri client returns HTTP 200 on port `18769` with listener PID `6200` and

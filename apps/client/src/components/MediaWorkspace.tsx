@@ -788,10 +788,11 @@ export default function MediaWorkspace({
     observer.observe(viewport);
     return () => observer.disconnect();
   }, [mode, thumbSize]);
+  const gridRowHeight = Math.round(thumbSize * 0.58) + 58;
   const virtualWindow = useVirtualWindow(
     visibleAssets.length,
-    mode === 'grid' ? Math.round(thumbSize * 0.58) + 58 : 28,
-    gridColumns,
+    mode === 'grid' ? gridRowHeight + 8 : 28,
+    mode === 'grid' ? gridColumns : 1,
     collectionViewportRef,
   );
   const virtualAssets =
@@ -1907,7 +1908,7 @@ export default function MediaWorkspace({
                 className="asset-virtual-window"
                 style={{
                   transform: `translateY(${virtualWindow.offset}px)`,
-                  gridAutoRows: `${Math.round(thumbSize * 0.58) + 58}px`,
+                  gridAutoRows: `${gridRowHeight}px`,
                   gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`,
                 }}
               >
@@ -1946,8 +1947,6 @@ export default function MediaWorkspace({
                 className="asset-virtual-window"
                 style={{
                   transform: `translateY(${virtualWindow.offset}px)`,
-                  gridAutoRows: `${Math.round(thumbSize * 0.58) + 58}px`,
-                  gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`,
                 }}
               >
                 {virtualAssets.map((asset) => (
