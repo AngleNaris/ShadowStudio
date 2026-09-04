@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+  <title>ShadowStudio</title>
+  <rect width="200" height="200" fill="#000000" />
+  <path fill="#FFFFFF" d="M36 36H124V48H48V124H36Z" />
+  <path fill="#FFFFFF" d="M56 56H144V68H68V144H56Z" />
+  <path fill="#FFFFFF" fill-rule="evenodd" d="M76 76H164V164H76ZM88 88V152H152V88Z" />
+
+  <rect x="96" y="100" width="10" height="10" fill="#FFFFFF" />
+  <rect x="114" y="102" width="28" height="6" fill="#FFFFFF" />
+  <rect x="96" y="122" width="10" height="10" fill="#FFFFFF" />
+  <rect x="114" y="124" width="16" height="5" fill="#FFFFFF" />
+  <rect x="136" y="124" width="6" height="5" fill="#FFFFFF" />
+</svg>

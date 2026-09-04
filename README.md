@@ -1,99 +1,125 @@
-# ShadowStudio
+<p align="center">
+  <img src="./docs/icon.svg" width="168" alt="ShadowStudio">
+</p>
 
-ShadowStudio 是 Windows 本地优先的媒体素材整理 Agent。产品唯一使用 Pi Agent Core 作为 Agent 引擎，先交付素材导入、搜索、分析与虚拟组织能力；Premiere Pro 与 After Effects 作为后置编辑执行与事实来源。
+<h1 align="center">ShadowStudio</h1>
 
-Gate D 已于 2026-08-23 正式通过，Tier-1 契约集现为 `FROZEN / READY`。ADR-016 已确定 `@earendil-works/pi-agent-core` 为唯一 Agent 引擎；下一阶段优先推进素材 Agent 的真实纵向切片，Adobe 交互继续后置。当前冻结只覆盖治理、契约和验证基线，不代表 Pi 生产进程、素材 IO、Journal 持久化、数据库、模型网络、Adobe 或 UI 真实业务状态已经接入。
+<p align="center">让素材先被看见、理解和组织，再把经过批准的计划交给真正的编辑工具执行。</p>
 
-`apps/client/` 已提供 React + TypeScript + MUI 的媒体管理器交互实现，但只消费确定性 Mock。它是纯桌面应用，UI 验收基准为 `1920x1080`，不提供移动端适配。仓库仍不包含 Tauri/Electron 桌面宿主、Adobe 插件、数据库、模型服务、网络接入或真实 Adapter。
+<p align="center">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.1.0--candidate.1-7057a8?style=for-the-badge&labelColor=121015">
+  <img alt="Platform" src="https://img.shields.io/badge/Target-Windows_11-a38bd2?style=for-the-badge&labelColor=121015">
+  <img alt="Client" src="https://img.shields.io/badge/Client-React_·_MUI-a38bd2?style=for-the-badge&labelColor=121015">
+  <a href="./LICENSE"><img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-7057a8?style=for-the-badge&labelColor=121015"></a>
+</p>
 
-## React 客户端
+<p align="center">
+  <a href="#当前边界"><strong>当前边界</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#素材工作流">素材工作流</a>
+  &nbsp;·&nbsp;
+  <a href="#本地运行">本地运行</a>
+  &nbsp;·&nbsp;
+  <a href="./docs/verification/EV-CLIENT-UI-001.md">客户端证据</a>
+</p>
+
+<p align="center">
+  <img src="./output/playwright/shadowstudio-client-1920x1080.png" width="900" alt="ShadowStudio 媒体素材工作台">
+</p>
+
+---
+
+## 这是什么
+
+ShadowStudio 是 Windows 本地优先的媒体素材整理 Agent。它聚焦素材导入、搜索、分析、证据回指与虚拟组织，让创作者先在一个工作台中看清素材，再把获准的编辑计划交给 Premiere Pro 或 After Effects。
+
+ShadowStudio 不建设第二套非线性编辑器，也不替代 Premiere 时间线或 After Effects 合成与关键帧系统。它负责规划、权限、编排、审计、恢复和评审；Adobe 宿主始终是最终编辑事实来源。
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>素材工作台</b><br><sub>在项目树、素材画布、源监视器和详情面板之间保持稳定选择与上下文。</sub></td>
+    <td width="33%" valign="top"><b>虚拟素材箱</b><br><sub>通过标签、集合和自由画布组织素材，不移动、重命名或篡改原始媒体。</sub></td>
+    <td width="33%" valign="top"><b>证据回指</b><br><sub>把人物、画面、时间点与置信度带回源素材，支持人工复核与保留意见。</sub></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>受控 Agent</b><br><sub>区分会话、任务和历史，先提出计划与权限请求，再执行获准动作并记录审计。</sub></td>
+    <td valign="top"><b>可恢复工作区</b><br><sub>布局、面板、画布和命名工作区状态可保存并恢复，不打断当前素材上下文。</sub></td>
+    <td valign="top"><b>Adobe 后置执行</b><br><sub>未来通过能力探测和受限 Adapter 读取或执行；未验证能力只输出计划或交换文件。</sub></td>
+  </tr>
+</table>
+
+## 素材工作流
+
+1. **导入与登记**：建立素材身份和来源，不改变磁盘上的原始文件。
+2. **搜索与分析**：按文本、标签、人物、画面或时间证据定位素材。
+3. **虚拟组织**：把结果放入虚拟素材箱、自由画布或用户集合。
+4. **审查候选**：查看 Agent 计划、证据、置信度和权限要求，决定批准、拒绝或修改。
+5. **后置执行**：只有能力已被实机验证且用户明确授权时，才允许向 Adobe 宿主提交受限写入。
+
+## 当前边界
+
+Gate D 已通过，Tier-1 契约集为 `FROZEN / READY`。这表示治理、Schema、跨语言绑定和验证基线已冻结，不表示全部生产能力已经接入。
+
+当前 React / MUI 客户端仍以确定性 Mock 展示工作流，面向 `1920x1080` 桌面验收，不提供移动端布局。UI 中出现的素材、分析、任务和权限状态是可重复 Fixture；界面可见不等于真实文件 IO、数据库、模型网络或 Adobe Adapter 已经可用。
+
+当前能力边界如下：
+
+- Pi Agent Core 是唯一 Agent 引擎；隔离服务默认使用 deterministic faux Provider，不联网。
+- Rust workspace 已提供素材 Domain、Ports、Application facade 和结构 boundary，但真实持久化与生产装配仍按切片接入。
+- 仓库中的 Tauri 与 Adobe 内容属于 Spike 或设计基线，不能当作已发布桌面宿主或插件。
+- Premiere / AE 观测与写入必须来自同一快照、通过能力探测并接受权限门禁；未通过时只生成 `EditPlan`、`MotionPlan`、EDL、XML 或 JSON。
+
+## 技术结构
+
+| 层 | 技术与职责 |
+| --- | --- |
+| 交互客户端 | React 18、TypeScript、Vite、MUI / Emotion、Lucide |
+| 核心领域 | Rust 2024 workspace，素材身份、上下文、提案、权限与审批证据 |
+| Agent 服务 | `@earendil-works/pi-agent-core`，受限 Asset Context Package 与 Provider 隔离 |
+| 契约基线 | Tier-1 JSON Schema、Fixture Catalog、TypeScript / Rust / Python / UXP 绑定 |
+| Adobe 边界 | Premiere / AE Observation、ContextCompiler、Review / Patch 与能力 Spike |
+
+## 本地运行
+
+安装根工作区依赖并执行完整确定性验证：
 
 ```powershell
 npm install
 npm run verify:all
+```
+
+启动 React 客户端：
+
+```powershell
 npm run dev:client -- --host 127.0.0.1 --port 18767 --strictPort
 ```
 
-客户端实现与边界见 [apps/client/README.md](./apps/client/README.md)。当前视觉与交互证据见 [EV-CLIENT-UI-001](./docs/verification/EV-CLIENT-UI-001.md)。
+访问 `http://127.0.0.1:18767`。该客户端只消费本地 Fixture，不需要数据库、模型密钥或 Adobe 应用。
 
-## Rust Core 底座
-
-`crates/domain-kernel/`、`crates/ports/` 与 `crates/app-core/` 已提供素材
-注册、带来源与 Projection 快照的 Asset Context、受上下文约束的虚拟整理提案，
-以及携带审批证据的确认 typed facade。四个
-`*-boundary` crate 只提供 D3-D6 源码依赖图证据，不包含真实 IO 或运行时
-装配。`JournalStore` 仍只有 Port 和 P2 owner marker，不包含持久化实现。
+单独验证 Rust Core：
 
 ```powershell
 npm run verify:core
 ```
 
-## 当前文档基线
+`verify:all` 会执行契约测试、Gate D readiness、Pi Agent 服务验证和客户端生产构建。当前客户端验证证据见 [`EV-CLIENT-UI-001`](./docs/verification/EV-CLIENT-UI-001.md)。
 
-- [需求与技术规格 v0.2](./Agent-Media-Production-Requirements-v0.2.md)
-- [整体结构 v0.2](./Agent-Media-Production-Overall-Structure-v0.2.md)
-- [项目交付规划 v0.1](./Agent-Media-Production-Project-Plan-v0.1.md)
-- [架构评审 v0.1](./Agent-Media-Production-Architecture-Review-v0.1.md)
-- [ADR 索引](./docs/decisions/README.md)
+## 文档入口
+
+- [需求与技术规格](./Agent-Media-Production-Requirements-v0.2.md)
+- [整体结构](./Agent-Media-Production-Overall-Structure-v0.2.md)
+- [项目交付规划](./Agent-Media-Production-Project-Plan-v0.1.md)
 - [V1 范围基线](./docs/product/V1-Scope-Baseline-v0.1.md)
-- [M0A-02 信息架构](./docs/ui/M0A-02-Information-Architecture-v0.1.md)
-- [M0A-03 Tier-1 契约目录设计](./docs/contracts/M0A-03-Tier-1-Contract-Directory-Design-v0.1.md)
-- [M0A-04 低保真 UI](./docs/ui/low-fidelity/index.html)
-- [M0A-05 视觉系统](./docs/ui/high-fidelity/M0A-05-Visual-System-v0.1.md)
-- [媒体管理器高保真母版 v0.2](./docs/ui/high-fidelity/media-manager-v0.2.html)
-- [M0A-06 连续工作流与双向动效](./docs/ui/high-fidelity/M0A-06-Continuous-Workflow-and-Motion-v0.1.md)
-- [高保真关键页原型 v0.3](./docs/ui/high-fidelity/media-manager-v0.3.html)
-- [M0A-07 Fixture Catalog 与覆盖设计](./docs/fixtures/M0A-07-Fixture-Catalog-and-Coverage-Design-v0.1.md)
-- [M0A-07 Fixture 设计索引](./docs/fixtures/README.md)
-- [M0A-08 Tier-1 候选契约](./contracts/README.md)
-- [M0A-08 浏览器契约沙盒](./apps/contract-sandbox/index.html)
-- [M0A-08 正式目录 Fixture Catalog](./fixtures/catalog.json)
-- [React 交互客户端](./apps/client/README.md)
-- [CR-2026-002 提前启动 React 交互客户端](./docs/changes/CR-2026-002-React-Interaction-Client.md)
-- [编辑时空世界模型 v0.1](./docs/architecture/Editorial-Spatiotemporal-World-Model-v0.1.md)
-- [批注与 Patch 闭环 v0.1](./docs/product/Review-Annotation-and-Patch-Workflow-v0.1.md)
-- [开源自动剪辑与动效项目审计 v0.1](./docs/research/Open-Source-Auto-Editing-and-Motion-Audit-v0.1.md)
-- [CR-2026-001 编辑世界模型与批注闭环](./docs/changes/CR-2026-001-Editorial-World-Model-and-Review-Loop.md)
-- [ADR-015 Canonical 世界模型与多模态 Context](./docs/decisions/ADR-015.md)
-- [ADR-016 Pi Agent Core 唯一引擎与素材 Agent 优先](./docs/decisions/ADR-016.md)
-- [ADR-017 Gate D 前零 IO 结构证据骨架](./docs/decisions/ADR-017.md)
-- [CR-2026-004 Pi Agent Core 与素材 Agent 优先](./docs/changes/CR-2026-004-Pi-Agent-Core-and-Asset-Agent-First.md)
-- [CR-2026-005 Gate D 零 IO 结构骨架](./docs/changes/CR-2026-005-Gate-D-Structural-Skeletons.md)
-- [Agent Runtime 与 Adobe Spike 索引](./docs/spikes/README.md)
-- [Pi Agent Core Windows Spike](./docs/spikes/Pi-Agent-Core-Windows-v0.1.md)
-- [S1A Premiere 时间线观测设计](./docs/spikes/S1-Premiere-Timeline-Observation-v0.1.md)
-- [S2A AE 合成观测设计](./docs/spikes/S2-AE-Composition-Observation-v0.1.md)
-- [S9 编辑世界上下文与批注设计](./docs/spikes/S9-Editorial-Context-and-Annotation-v0.1.md)
-- [Gate A 证据](./docs/verification/EV-GATE-A-001.md)
-- [M0A-04 初始验证证据](./docs/verification/EV-M0A-04-001.md)
-- [M0A-04 素材箱修订证据](./docs/verification/EV-M0A-04-002.md)
-- [M0A-05 高保真验证证据](./docs/verification/EV-M0A-05-001.md)
-- [M0A-06 高保真关键页验证证据](./docs/verification/EV-M0A-06-001.md)
-- [M0A-07 Fixture 设计验证证据](./docs/verification/EV-M0A-07-001.md)
-- [M0A-08 契约沙盒验证证据](./docs/verification/EV-M0A-08-001.md)
-- [M0A-09 第一候选验证切片](./docs/verification/EV-M0A-09-001.md)
-- [M0A-09 守卫与候选基线证据](./docs/verification/EV-M0A-09-002.md)
-- [M0A-09 D3-D6 结构骨架与素材核心证据](./docs/verification/EV-M0A-09-004.md)
-- [Gate C 产品接受证据](./docs/verification/EV-GATE-C-002.md)
-- [M0A-09 Gate D 冻结候选证据](./docs/verification/EV-M0A-09-005.md)
-- [M0A-09 Gate D 正式冻结证据](./docs/verification/EV-M0A-09-006.md)
-- [React 交互客户端验证证据](./docs/verification/EV-CLIENT-UI-001.md)
+- [ADR 索引](./docs/decisions/README.md)
+- [Tier-1 契约](./contracts/README.md)
+- [Fixture Catalog](./docs/fixtures/README.md)
+- [Agent Runtime 与 Adobe Spike](./docs/spikes/README.md)
+- [React 客户端](./apps/client/README.md)
 
-历史版本统一保存在 [docs/archive](./docs/archive/README.md)。当前版本引用但尚未重述的历史章节仍可从归档中追溯。
+历史版本统一保存在 [`docs/archive`](./docs/archive/README.md)。
 
-## 项目状态
+## 许可
 
-- 目标平台：Windows 11 x64
-- Adobe 基线：Premiere Pro 25.6.x、After Effects 25.x
-- 当前计划状态：Gate A `PASSED`；M0A-04 `ACCEPTED`；Gate C/M0A-06 `ACCEPTED`；M0A-05 `READY_FOR_REVIEW`；M0A-07 `READY_FOR_REVIEW`；M0A-08 `READY_FOR_REVIEW`；M0A-09 `ACCEPTED`；Gate D `PASSED`；Tier-1 `FROZEN / READY`
-- 编辑上下文状态：Canonical 编辑时空世界模型、`TemporalLocus`、ContextCompiler、Review Annotation/Patch 与开源项目审计已形成 `DESIGN_BASELINE / NOT_IMPLEMENTED`；Premiere/AE 仍是编辑事实来源，ShadowStudio 不建设第二套时间线或关键帧编辑器
-- Adobe Spike 状态：S1A/S2A/S9 已有设计稿，S1B/S2B/S3 只有计划级边界，全部为 `DESIGN_ONLY / NOT_STARTED`；S1A 目标包含 Premiere C++ 内存序列帧/音频，S2A 目标包含 AEGP 精确矩阵/内存像素/音频；必须先证明结构、时间/空间、画面和声音来自同一快照，才允许写入或自动 Patch
-- 当前实现状态：静态高保真原型、React/MUI 交互客户端、7-crate Rust workspace、素材 Domain/Ports/Application typed facade、D3-D6 零 IO structural boundary、Pi Agent Core 0.84.2 隔离 Windows Spike、20 个冻结 Tier-1 Schema、7 个 M0A-09 核心实例、97 份生成 Fixture、D1-D10 Gate D 证据、TypeScript/Rust/Python/UXP 可执行绑定、4 个跨语言 canonicalization 向量、12 个跨语言条件 Schema 向量、198 项确定性候选治理基线、Gate D 严格就绪审计、真实纯函数 Policy Kernel 与 Mock Adapter；`m0a09-candidate-baseline.json` 保留 `PRE_FREEZE` 候选信封，但哈希清单记录最终冻结兼容源集，Pi Spike 与 boundary 不属于外部能力，`JournalStore` 没有持久化实现，尚未创建素材索引服务、Premiere/AE Adapter、Adobe 插件、桌面宿主、数据库、模型服务或外部 API 接入
-- React 客户端状态：自由素材画布、项目树拖入、源监视器、Agent 三视图、候选 Policy 决策预览、Fixture 驱动任务状态、右键菜单、双向关闭/恢复、面板拖拽、命名布局与画布工作区本地持久化已实现；所有业务内容仍为 Mock
-- 本地验证：运行 `npm run verify:all` 会验证 Rust Core、契约沙盒，并执行 React 客户端类型检查与生产构建
-- Git 状态：项目使用现有 Git 仓库，`main` 跟踪 `origin/main`
-- 远程仓库：[AngleNaris/ShadowStudio](https://github.com/AngleNaris/ShadowStudio)
+ShadowStudio 基于 [Apache License 2.0](./LICENSE)。第三方代码、模型权重、训练数据和独立素材继续服从各自条款。
 
-## 许可证
-
-核心项目采用 [Apache License 2.0](./LICENSE)。第三方代码、模型权重、训练数据和独立素材继续服从各自条款。
+项目仓库：[AngleNaris/ShadowStudio](https://github.com/AngleNaris/ShadowStudio)
